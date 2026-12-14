@@ -121,5 +121,7 @@ extern freq_t cal_frequency0, cal_frequency1;
 void set_bandwidth(uint16_t b);
 uint32_t get_bandwidth_frequency(uint16_t b);
 void ui_touch_cal_exec(void);
+bool lcd_is_st7789(void);
+#define VNA_MODE_STICK_TOUCH 15
 #define BOARD_NAME "NanoVNA-H"
 #define __STICK_UI__

@@ -17,11 +17,11 @@ SETUP -> Info shows the board (from EasyVNA 0.3.0 on).
 
 ## Status
 
-Version 0.3.0. The classic NanoVNA-D user interface is removed; everything is
+Version 0.3.1. The classic NanoVNA-D user interface is removed; everything is
 done in the Stick style user interface. Not yet tested on all hardware.
 
-Firmware files are named with the version: `EasyVNA_H_v0.3.0.bin`,
-`EasyVNA_H4_v0.3.0.bin`. Build them with `tools/release.sh` (output in `release/`).
+Firmware files are named with the version: `EasyVNA_H_v0.3.1.bin`,
+`EasyVNA_H4_v0.3.1.bin`. Build them with `tools/release.sh` (output in `release/`).
 
 ## Menu
 
@@ -46,8 +46,8 @@ The Stick Pro has six keys, the NanoVNA a jog switch and a touch screen:
 | - / + | touch left / right third of the screen |
 | OK | touch center of the screen |
 
-Main menu: touch a tile to start it, touch the top or bottom tab to change the
-page. Touch the frequency at the top of Single, Free style screens or StubT to
+Main menu: touch a tile to start it; the tab at the bottom shows the page,
+touch its left or right half (or jog long push) to change the page. Touch the frequency at the top of Single, Free style screens or StubT to
 enter it digit by digit; touch the band name in HAM mode to change the band.
 
 Lists (Calib, Memory, Config): < / > select a row, push runs it,
@@ -74,6 +74,8 @@ touch a row to select it, touch it again: left - / middle OK / right +.
 * **Memory**: load / save calibration and settings slots.
 * **Config**: rotate 180 degrees, IF bandwidth, velocity factor, brightness (H4),
   date and time, touch calibration, DFU mode, save settings.
+  After the touch calibration tap the box top left once: this checks the touch
+  direction in portrait and corrects it if needed.
 
 USB control (NanoVNA-Saver, NanoVNA-App via console commands) is kept.
 

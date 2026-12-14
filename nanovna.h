@@ -1315,6 +1315,7 @@ void lcd_vector_draw(int x, int y, const vector_data *v);
 uint32_t lcd_send_register(uint8_t cmd, uint8_t len, const uint8_t *data);
 void     lcd_set_flip(bool flip);
 void     lcd_set_rotation(uint8_t r);
+bool     lcd_is_st7789(void);
 
 // SD Card support, discio functions for FatFS lib implemented in ili9341.c
 #ifdef  __USE_SD_CARD__
@@ -1424,6 +1425,8 @@ void ui_init(void);
 void ui_process(void);
 #ifdef __STICK_UI__
 extern uint8_t stick_ui_active;
+// Free bit of config._vna_mode: touch turned by 180 degree (set by touch check)
+#define VNA_MODE_STICK_TOUCH  15
 void stick_ui_init(void);
 void stick_ui_input(void);
 void stick_ui_draw(bool completed);

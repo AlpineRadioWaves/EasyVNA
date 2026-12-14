@@ -491,6 +491,9 @@ static const uint8_t *get_lcd_init(void) {
   return lcd_type == ili9341_type ? ili9341_init_seq : ST7789V_init_seq;
 }
 
+// EasyVNA: ST7789 portrait rotation is turned by 180 degree compared to ILI9341
+bool lcd_is_st7789(void) {return lcd_type == st7789v;}
+
 void lcd_set_rotation(uint8_t r) {
   static const uint8_t lcd_rotation_const[]={
     // ILI9341 LCD_MADCTL rotation settings
@@ -539,6 +542,8 @@ static const uint8_t ST7796S_init_seq[] = {               // ST7996s init sequen
 static const uint8_t *get_lcd_init(void) {
   return ST7796S_init_seq;
 }
+
+bool lcd_is_st7789(void) {return false;}
 
 void lcd_set_rotation(uint8_t r) {
   static const uint8_t ST7796S_rotation_const[]={

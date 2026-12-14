@@ -12,6 +12,7 @@ int caldata_save(uint32_t id){(void)id;return 0;} int caldata_recall(uint32_t id
 void cal_collect(uint16_t t){(void)t;} void cal_done(void){}
 void set_bandwidth(uint16_t b){config._bandwidth=b;} uint32_t get_bandwidth_frequency(uint16_t b){return 8000/(b+1);}
 void ui_touch_cal_exec(void){}
+bool lcd_is_st7789(void){return false;}
 uint16_t props_mode; uint8_t velocity_factor = 66;
 freq_t get_sweep_frequency(int t){return t==ST_START?f0:t==ST_SPAN?f1-f0:f1;}
 freq_t getFrequency(uint16_t i){return f0 + (uint64_t)(f1-f0)*i/(sweep_points-1);}
