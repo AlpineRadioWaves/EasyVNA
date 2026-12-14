@@ -425,6 +425,30 @@ static void s_goto(const s_screen_t *scr);
 #define CH_LINE2_Y     (SH - SC(52))
 #define CH_VALUE_Y     (SH - SC(46))
 
+// BACK button (top left corner of every screen except the main menu)
+#define BK_X           SC(2)
+#define BK_Y           SC(3)
+#define BK_W           SC(36)
+#define BK_H           SC(44)
+#define TITLE_CX       ((BK_X + BK_W + SW) / 2)        // title center right of the button
+#define TITLE_W        (SW - BK_X - BK_W - SC(6))
+
+static void s_draw_back(void) {
+  s_rect(BK_X, BK_Y, BK_W, BK_H, 2, C_FG);
+  s_triangle(BK_X + BK_W / 2 - SC(7), BK_Y + SC(5), SC(14), SC(18), false, C_WHITE);
+  s_text_c(BK_X + BK_W / 2, BK_Y + BK_H - SC(5) - FONT_GET_HEIGHT, "BACK", 1, 1, C_WHITE);
+}
+
+static bool s_back_hit(int x, int y) {
+  return x < BK_X + BK_W + SC(6) && y < BK_Y + BK_H + SC(6);
+}
+
+// Title right of the BACK button
+static void s_title(const char *t) {
+  s_draw_back();
+  s_text_fit(TITLE_CX, CH_TITLE_Y, t, T_BIG, TITLE_W, C_FG);
+}
+
 // Default touch zones: left third = -, right third = +, middle = OK, top = OK long
 static uint8_t s_tap_default(int x, int y) {
   (void)y;
@@ -472,7 +496,7 @@ static void s_draw_swr_chart(freq_t band_lo, freq_t band_hi, int marker_idx, int
 }
 
 static void s_draw_chart_frame(const char *title, const char *value) {
-  s_text_fit(SW / 2, CH_TITLE_Y, title, T_BIG, SW - 4, C_FG);
+  s_title(title);
   s_fill(0, CH_LINE1_Y, SW, 2, C_WHITE);
   s_fill(0, CH_LINE2_Y, SW, 2, C_WHITE);
   s_text_fit(SW / 2, CH_VALUE_Y, value, T_BIG, SW - 4, C_FG);
@@ -635,8 +659,8 @@ static int fe_digit_x(int i, int *w) {
 }
 
 static void fe_draw(void) {
-  s_text_c(SW / 2, SC(10), fe_title, T_BIG, C_FG);
-  s_fill(0, SC(56), SW, 2, C_WHITE);
+  s_title(fe_title);
+  s_fill(0, CH_LINE1_Y, SW, 2, C_WHITE);
   uint32_t v = fe_khz, div = 1000000;
   for (int i = 0; i < FE_DIGITS; i++, div /= 10) {
     int w, x = fe_digit_x(i, &w);
@@ -736,9 +760,10 @@ static void sg_draw(void) {
   char buf[24], buf2[24];
   uint32_t khz = (sg_freq + 500) / 1000;
   plot_printf(buf, sizeof buf, "%u.%03u", khz / 1000, khz % 1000);
-  s_text_fit(SW / 2 - SC(14), CH_TITLE_Y, buf, T_BIG, SW - SC(40), C_FG);
+  s_draw_back();
+  s_text_fit(TITLE_CX - SC(8), CH_TITLE_Y, buf, T_BIG, TITLE_W - SC(18), C_FG);
   s_text_r(SW - SC(4), CH_TITLE_Y + s_text_h(T_BIG) - s_text_h(T_SMALL), "M", T_SMALL, C_FG);
-  if (sweep_mode & SWEEP_ENABLE) s_fill(SC(4), SC(8), SC(8), SC(8), (chVTGetSystemTimeX() >> 9) & 1 ? C_FG : C_BG);
+  if (sweep_mode & SWEEP_ENABLE) s_fill(SW - SC(12), SC(6), SC(8), SC(8), (chVTGetSystemTimeX() >> 9) & 1 ? C_FG : C_BG);
   s_fill(0, CH_LINE1_Y, SW, 2, C_WHITE);
   // page indicator
   plot_printf(buf, sizeof buf, G_LARR " %d of 5 " G_RARR, sg_page + 1);
@@ -853,7 +878,7 @@ static void ham_draw(void) {
     plot_printf(value, sizeof value, s_loop ? "loop..." : "...");
   s_draw_chart_frame(title, value);
   s_draw_swr_chart(s_bands[ham_band].start, s_bands[ham_band].stop, -1, ham_valid ? ham_min_idx : -1, ham_valid);
-  if (s_loop) s_text(SC(2), SC(2), "L", T_SMALL, C_WHITE);
+  if (s_loop) s_text(SW - SC(14), SC(2), "L", T_SMALL, C_WHITE);
 }
 
 static void free_set_center_span(freq_t c, freq_t span);
@@ -934,7 +959,7 @@ static void free_draw(void) {
     plot_printf(value, sizeof value, s_loop ? "loop..." : "...");
   s_draw_chart_frame(title, value);
   s_draw_swr_chart(0, 0, fr_valid ? mid : -1, fr_valid ? fr_min_idx : -1, fr_valid);
-  if (s_loop) s_text(SC(2), SC(2), "L", T_SMALL, C_WHITE);
+  if (s_loop) s_text(SW - SC(14), SC(2), "L", T_SMALL, C_WHITE);
 }
 
 static void free_key(uint8_t key, uint8_t rep) {
@@ -1024,7 +1049,7 @@ static void mu_star(int cx, int cy, int r, bool filled, pixel_t c) {
 
 static void mu_draw(void) {
   char buf[24], f[12];
-  s_text_c(SW / 2, CH_TITLE_Y, "Multi", T_BIG, C_FG);
+  s_title("Multi");
   s_fill(0, CH_LINE1_Y, SW, 2, C_WHITE);
   if (mu_scanning) {
     int n = mu_scan < S_BANDS_N ? mu_scan : S_BANDS_N - 1;
@@ -1083,8 +1108,8 @@ static const s_screen_t s_scr_multi = {mu_start, mu_draw, mu_key, mu_tap, mu_dat
 //                                Info screen
 //------------------------------------------------------------------------------
 static void info_draw(void) {
-  s_text_c(SW / 2, SC(10), "EasyVNA", T_BIG, C_FG);
-  s_fill(0, SC(56), SW, 2, C_WHITE);
+  s_title("EasyVNA");
+  s_fill(0, CH_LINE1_Y, SW, 2, C_WHITE);
   static const char * const t[] = {
     "Version " EASYVNA_VERSION, "Stick style UI", "", "based on", "NanoVNA-D 1.2.52", "by DiSlord", "", "GPL v3",
   };
@@ -1207,7 +1232,9 @@ static void s_process_touch(void) {
   if (status != EVT_TOUCH_PRESSED) return;
   int x, y;
   s_touch_pos(&x, &y);
-  uint8_t key = s_scr->tap ? s_scr->tap(x, y) : s_tap_default(x, y);
+  uint8_t key;
+  if (s_scr != &s_scr_menu && s_back_hit(x, y)) key = K_BACK;
+  else key = s_scr->tap ? s_scr->tap(x, y) : s_tap_default(x, y);
   if (key == K_NONE) {
     if (s_dirty) {s_render_all(); s_dirty = 0;}
     touch_wait_release();

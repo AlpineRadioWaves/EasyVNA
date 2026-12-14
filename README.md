@@ -10,6 +10,11 @@ TAKAHASHI Tomohiro (edy555). It is licensed under the GNU GPL v3.
 
 Supported hardware: NanoVNA-H (STM32F072, 2.8") and NanoVNA-H4 (STM32F303, 4").
 
+Choose the firmware by the processor, not by the label on the case: some
+4" devices sold as "H4" use the NanoVNA-H board (STM32F072, 320x240 display).
+The "Board:" line in Classic -> CONFIG -> VERSION shows it.
+`EasyVNA_H.bin` is for STM32F072, `EasyVNA_H4.bin` for STM32F303.
+
 ## Status
 
 Version 0.1, stage 1: main menu, Single, Multi, HAM and Free mode.
@@ -25,7 +30,7 @@ The Stick Pro has six keys, the NanoVNA a jog switch and a touch screen:
 | < / > | jog left / right (hold to repeat) |
 | OK (start/stop, confirm) | jog push |
 | Double OK (measure in a loop) | jog double push |
-| Back / main menu | jog long push |
+| Back / main menu | jog long push, or the BACK button top left |
 | - / + | touch left / right third of the screen |
 | OK | touch center of the screen |
 
