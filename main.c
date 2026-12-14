@@ -235,10 +235,15 @@ static THD_FUNCTION(Thread1, arg)
  * UI (menu, touch, buttons) and plot initialize
  */
   ui_init();
+#ifdef __EASY_ONLY__
+  // EasyVNA: no classic plot, draw the Stick style UI at once
+  stick_ui_init();
+#else
   //Initialize graph plotting
   plot_init();
 #ifdef __STICK_UI__
   stick_ui_init();
+#endif
 #endif
   while (1) {
     bool completed = false;

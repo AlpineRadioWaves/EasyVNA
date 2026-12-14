@@ -59,6 +59,7 @@ int plot_printf(char *s, int n, const char *fmt, ...){
 #define EVT_TOUCH_RELEASED 3
 #define OP_LEVER 1
 #define OP_TOUCH 2
+static int16_t last_touch_x, last_touch_y;
 static uint16_t last_button; static systime_t last_button_down_ticks; static uint8_t operation_requested;
 static uint16_t get_buttons(void){return 0;}
 static uint16_t btn_check(void){return 0;}
@@ -88,7 +89,7 @@ static void save(const char*name){
   char p[64]; sprintf(p,"%s.ppm",name); FILE*f=fopen(p,"wb"); fprintf(f,"P6 %d %d 255\n",PW,PH);
   for(int i=0;i<PW*PH;i++){uint16_t c=fb[i]; fputc((c>>8)&0xf8,f); fputc((c>>3)&0xfc,f); fputc((c<<3)&0xf8,f);} fclose(f);
 }
-int main(void){
+int main(void){ int tx, ty;
   cal_status = CALSTAT_APPLY;
   s_goto(&s_scr_menu); s_render_all(); save("01_menu");
   s_page=1; s_tile=2; s_dirty=1; s_render_all(); save("02_menu_tools");
@@ -123,6 +124,8 @@ int main(void){
   s_goto(&s_scr_cfg); ls_sel=1; s_render_all(); save("29_config");
   s_message="Calibration saved"; s_render_all(); save("30_popup"); s_message=NULL;
   s_page=4; s_tile=0; s_goto(&s_scr_menu); s_render_all(); save("31_menu_setup");
+  tc_step=0; s_touch_map(CALIBRATION_OFFSET, CALIBRATION_OFFSET, &tx, &ty); tc_x=tx; tc_y=ty; s_draw_fn=tc_draw; s_render_all(); save("32_touchcal");
+  s_draw_fn=NULL; s_message="DFU: reset to exit"; s_render_all(); save("33_dfu"); s_message=NULL;
   s_goto(&s_scr_tdr); for(int i=0;i<sweep_points;i++){float d=td_dist(i); float v=0.08f*expf(-i*0.8f)+0.85f*expf(-(d-31.5f)*(d-31.5f)/2.0f); measured[0][i][0]=v; measured[0][i][1]=0;} td_data(); s_render_all(); save("18_tdr");
   return 0;
 }

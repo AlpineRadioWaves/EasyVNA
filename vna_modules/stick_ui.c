@@ -49,11 +49,11 @@
 #endif
 
 #define C_BG          RGB565(  0,   0,   0)
-#define C_FG          RGB565(255, 110,   0)      // EasyVNA orange
+#define C_FG          RGB565(255, 135,  10)      // EasyVNA orange
 #define C_WHITE       RGB565(255, 255, 255)
 #define C_GRID        RGB565( 80,  80,  80)
 #define C_DIM         RGB565( 80,  30,   0)      // out of band stripes
-#define C_SEL         RGB565(130,  45,   0)      // selected tile
+#define C_SEL         RGB565(135,  58,   0)      // selected tile
 #define C_MARK        RGB565(255,  64,  64)      // minimum marker
 #define C_LOW         RGB565(255,   0,   0)      // battery low / warnings
 #define C_OK          RGB565(  0, 220,   0)      // good result
@@ -66,7 +66,7 @@
 #define G_AT          "\x05"                     // "@"
 
 // Calibration range used when calibration is started from EasyVNA
-#define EASYVNA_VERSION     "0.3.1"
+#define EASYVNA_VERSION     "0.3.2"
 #define STICK_CAL_START     50000U
 #define STICK_CAL_STOP  450000000U
 
@@ -256,12 +256,11 @@ static void s_draw_popup(void) {
 }
 
 static void s_render(int y0, int y1) {
-  if (s_draw_fn == NULL) return;
   for (int y = y0; y < y1; y += SBAND_H) {
     band_y0 = y;
     band_y1 = y + SBAND_H > y1 ? y1 : y + SBAND_H;
     s_fill(0, band_y0, SW, band_y1 - band_y0, C_BG);
-    s_draw_fn();
+    if (s_draw_fn) s_draw_fn();
     if (s_message) s_draw_popup();
     lcd_bulk(0, band_y0, SW, band_y1 - band_y0);
   }
@@ -439,8 +438,8 @@ static void s_goto(const s_screen_t *scr);
 
 static void s_set_portrait(void);
 static void s_popup(const char *msg);
-static void s_touch_check(void);
 static void s_touch_pos(int *x, int *y);
+void stick_touch_cal(void);
 
 // Shared layout of chart screens
 #define CH_TITLE_Y     SC(4)
@@ -1834,17 +1833,13 @@ static void cf_action(int i, int d) {
 #endif
     case CF_TOUCH:
       if (d) return;
-      lcd_set_flip(VNA_MODE(VNA_MODE_FLIP_DISPLAY));      // touch calibration runs in landscape
-      ui_touch_cal_exec();
-      s_set_portrait();
-      s_touch_check();
+      stick_touch_cal();
       config_save();
       s_message = "Touch calibrated";
       break;
 #ifdef __DFU_SOFTWARE_MODE__
     case CF_DFU:
       if (d) return;
-      lcd_set_flip(VNA_MODE(VNA_MODE_FLIP_DISPLAY));
       ui_enter_dfu();
       break;
 #endif
@@ -1858,26 +1853,6 @@ static void cf_action(int i, int d) {
 
 static const s_list_t cf_list = {"Config", CF_COUNT, cf_label, cf_value, cf_action};
 
-// Touch check in portrait: tap the box top left, turn touch by 180 degree if needed
-static void tc_draw(void) {
-  s_rect(SC(8), SC(8), SC(40), SC(40), 3, C_FG);
-  s_fill(SC(24), SC(24), SC(8), SC(8), C_FG);
-  s_text_c(SW / 2, SH / 2 - SC(30), "Touch check", T_MED, C_FG);
-  s_text_c(SW / 2, SH / 2 + SC(10), "tap the box", T_MED, C_WHITE);
-  s_text_c(SW / 2, SH / 2 + SC(40), "top left", T_MED, C_WHITE);
-}
-
-static void s_touch_check(void) {
-  int x, y;
-  s_draw_fn = tc_draw;
-  s_render_all();
-  while (touch_check() != EVT_TOUCH_PRESSED) chThdSleepMilliseconds(10);
-  s_touch_pos(&x, &y);
-  if (x > SW / 2 && y > SH / 2)                          // tap landed opposite: turn it
-    config._vna_mode ^= 1 << VNA_MODE_STICK_TOUCH;
-  touch_wait_release();
-  s_draw_fn = ls_draw;
-}
 S_LIST_SCREEN(s_scr_cfg, cf_list)
 
 //==============================================================================
@@ -1907,15 +1882,81 @@ void stick_ui_init(void) {
 // Map touch (landscape coordinates) to portrait coordinates.
 // ILI9341 / ST7796S: x = ly, y = W-1-lx; ST7789 portrait is turned by 180 degree.
 // The touch check in Config can turn it once more (VNA_MODE_STICK_TOUCH).
-static void s_touch_pos(int *x, int *y) {
-  int lx, ly;
-  touch_position(&lx, &ly);
+static void s_touch_map(int lx, int ly, int *x, int *y) {
   *x = ly;
   *y = LCD_WIDTH - 1 - lx;
   if (lcd_is_st7789() ^ (VNA_MODE(VNA_MODE_STICK_TOUCH) != 0)) {
     *x = SW - 1 - *x;
     *y = SH - 1 - *y;
   }
+}
+
+static void s_touch_pos(int *x, int *y) {
+  int lx, ly;
+  touch_position(&lx, &ly);                       // landscape, flip applied
+  s_touch_map(lx, ly, x, y);
+}
+
+// Touch calibration in portrait. The crosses are placed with the same mapping
+// that is used for touches later, so touch is right on every display type.
+static int16_t tc_x, tc_y;
+static uint8_t tc_step;
+
+static void tc_draw(void) {
+  char buf[12];
+  s_text_c(SW / 2, SH / 2 - SC(40), "Touch cal", T_BIG, C_FG);
+  plot_printf(buf, sizeof buf, "%d of 2", tc_step + 1);
+  s_text_c(SW / 2, SH / 2 + SC(14), "tap the cross", T_MED, C_WHITE);
+  s_text_c(SW / 2, SH / 2 + SC(44), buf, T_MED, C_WHITE);
+  s_fill(tc_x - SC(12), tc_y - 1, SC(25), 3, C_WHITE);
+  s_fill(tc_x - 1, tc_y - SC(12), 3, SC(25), C_WHITE);
+  s_rect(tc_x - SC(6), tc_y - SC(6), SC(13), SC(13), 2, C_FG);
+}
+
+void stick_touch_cal(void) {
+  // calibration points in unflipped landscape coordinates (as touch_position expects)
+  const int16_t lx[2] = {CALIBRATION_OFFSET, LCD_WIDTH  - 1 - CALIBRATION_OFFSET};
+  const int16_t ly[2] = {CALIBRATION_OFFSET, LCD_HEIGHT - 1 - CALIBRATION_OFFSET};
+  void (*old)(void) = s_draw_fn;
+  s_set_portrait();
+  s_message = NULL;
+  s_draw_fn = tc_draw;
+  for (tc_step = 0; tc_step < 2; tc_step++) {
+    int fx = lx[tc_step], fy = ly[tc_step], x, y;
+#ifdef __FLIP_DISPLAY__
+    if (VNA_MODE(VNA_MODE_FLIP_DISPLAY)) {fx = LCD_WIDTH - 1 - fx; fy = LCD_HEIGHT - 1 - fy;}
+#endif
+    s_touch_map(fx, fy, &x, &y);
+    tc_x = x; tc_y = y;
+    s_render_all();
+    while (touch_check() != EVT_TOUCH_PRESSED) chThdSleepMilliseconds(10);
+    chThdSleepMilliseconds(50);
+    touch_check();                                // read again when settled
+    config._touch_cal[2 * tc_step + 0] = last_touch_x;
+    config._touch_cal[2 * tc_step + 1] = last_touch_y;
+    touch_wait_release();
+  }
+  s_draw_fn = old;
+  s_dirty = 1;
+}
+
+// Message from USB console or SD card script: popup, closed after delay (ms)
+void stick_ui_message(const char *text, uint32_t delay) {
+  if (text == NULL) return;
+  s_message = text;
+  s_render_all();
+  if (delay) {
+    chThdSleepMilliseconds(delay);
+    s_message = NULL;
+    s_render_all();
+  }
+}
+
+void stick_dfu_message(void) {
+  s_set_portrait();
+  s_draw_fn = NULL;
+  s_message = "DFU: reset to exit";
+  s_render_all();
 }
 
 // Show a popup message now (also before a long blocking operation)

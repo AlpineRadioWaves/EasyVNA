@@ -513,6 +513,12 @@ static void ui_draw_button(uint16_t x, uint16_t y, uint16_t w, uint16_t h, butto
 }
 
 // Draw message box function
+#ifdef __EASY_ONLY__
+void stick_ui_message(const char *text, uint32_t delay);
+void ui_message_box(const char *header, const char *text, uint32_t delay) {
+  stick_ui_message(text ? text : header, delay);
+}
+#else
 void ui_message_box(const char *header, const char *text, uint32_t delay) {
   button_t b;
   int x , y;
@@ -539,6 +545,7 @@ void ui_message_box(const char *header, const char *text, uint32_t delay) {
     chThdSleepMilliseconds(delay == 0 ? 50 : delay);
   } while (delay == 0 && btn_check() != EVT_BUTTON_SINGLE_CLICK && touch_check() != EVT_TOUCH_PRESSED);
 }
+#endif // __EASY_ONLY__
 
 static void getTouchPoint(uint16_t x, uint16_t y, const char *name, int16_t *data) {
   // Clear screen and ask for press
@@ -552,6 +559,12 @@ static void getTouchPoint(uint16_t x, uint16_t y, const char *name, int16_t *dat
   data[1] = last_touch_y;
 }
 
+#ifdef __EASY_ONLY__
+void stick_touch_cal(void);
+void stick_dfu_message(void);
+void ui_touch_cal_exec(void) {stick_touch_cal();}
+void ui_touch_draw_test(void) {}
+#else
 void ui_touch_cal_exec(void) {
   const uint16_t x1 = CALIBRATION_OFFSET - TOUCH_MARK_X;
   const uint16_t y1 = CALIBRATION_OFFSET - TOUCH_MARK_Y;
@@ -564,6 +577,7 @@ void ui_touch_cal_exec(void) {
   getTouchPoint(x1, y1, "UPPER LEFT", &config._touch_cal[p1]);
   getTouchPoint(x2, y2, "LOWER RIGHT", &config._touch_cal[p2]);
 }
+#endif // __EASY_ONLY__
 
 static void touch_position(int *x, int *y) {
 #ifdef __REMOTE_DESKTOP__
@@ -588,6 +602,7 @@ static void touch_position(int *x, int *y) {
   *y = ty;
 }
 
+#ifndef __EASY_ONLY__
 void ui_touch_draw_test(void) {
   int x0, y0;
   int x1, y1;
@@ -610,6 +625,7 @@ void ui_touch_draw_test(void) {
     }
   }
 }
+#endif // __EASY_ONLY__
 
 #ifdef QR_CODE_DRAW
 // 31x31 QR code image
@@ -704,6 +720,11 @@ static void ui_show_version(void) {
 #ifdef __DFU_SOFTWARE_MODE__
 void ui_enter_dfu(void) {
   touch_stop_watchdog();
+#ifdef __EASY_ONLY__
+  stick_dfu_message();
+  boardDFUEnter();
+  return;
+#endif
   int x = 5, y = 20;
   lcd_set_colors(LCD_FG_COLOR, LCD_BG_COLOR);
   // leave a last message 

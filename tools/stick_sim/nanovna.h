@@ -85,7 +85,8 @@ void set_sweep_frequency(int t, freq_t f);
 #define CALSTAT_APPLY (1<<8)
 extern uint16_t cal_status;
 int16_t adc_vbat_read(void);
-struct {uint32_t _vna_mode; uint16_t _bandwidth;} extern config;
+struct {uint32_t _vna_mode; uint16_t _bandwidth; int16_t _touch_cal[4];} extern config;
+#define CALIBRATION_OFFSET 16
 #define VNA_MODE_FLIP_DISPLAY 3
 #define VNA_MODE(i) (config._vna_mode&(1<<(i)))
 void lcd_set_rotation(uint8_t r);
