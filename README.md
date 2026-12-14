@@ -77,8 +77,10 @@ touch a row to select it, touch it again: left - / middle OK / right +.
   (NanoVNA-H: 3 slots, the area of slots 4 and 5 is used for program code;
   after updating from older versions calibrate again and save).
 * **Config**: Range for calibration (50 kHz to 60 ... 1500 MHz),
-  Theme (Orange, Black/White, White/Black, Green; saved at once), rotate 180 degrees, IF bandwidth, velocity factor, brightness (H4),
-  date and time, touch calibration, DFU mode, save settings.
+  Theme (Orange, Black/White, White/Black, Green; saved at once), rotate 180 degrees,
+  IF bandwidth, velocity factor, Start (screen after power on: Menu, Free, HAM,
+  Multi, Single; saved at once), Date/Time (sub menu), brightness (H4),
+  touch calibration, DFU mode, save settings.
   Touch calibration runs in portrait: tap the two crosses.
 
 USB control (NanoVNA-Saver, NanoVNA-App via console commands) is kept.
