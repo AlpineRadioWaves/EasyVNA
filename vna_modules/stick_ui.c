@@ -66,7 +66,7 @@
 #define G_AT          "\x05"                     // "@"
 
 // Calibration range used when calibration is started from EasyVNA
-#define EASYVNA_VERSION     "0.3.2"
+#define EASYVNA_VERSION     "0.3.3"
 #define STICK_CAL_START     50000U
 #define STICK_CAL_STOP  450000000U
 
