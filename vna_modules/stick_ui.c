@@ -84,7 +84,7 @@ static void s_theme_apply(void) {memcpy(s_col, s_themes[s_theme()], sizeof s_col
 #define G_AT          "\x05"                     // "@"
 
 // Calibration range used when calibration is started from EasyVNA
-#define EASYVNA_VERSION     "0.4.2"
+#define EASYVNA_VERSION     "0.4.3"
 #define STICK_CAL_START     50000U
 
 uint8_t stick_ui_active = 1;
@@ -465,7 +465,8 @@ void stick_touch_cal(void);
 // Shared layout of chart screens
 #define CH_TITLE_Y     SC(4)
 #define CH_LINE1_Y     SC(50)
-#define CH_TOP         SC(60)
+static int16_t s_ch_top = SC(60);                 // chart top, HAM mode moves it down
+#define CH_TOP         s_ch_top
 #define CH_BOTTOM      (SH - SC(62))
 #define CH_LEFT        SC(40)
 #define CH_RIGHT       (SW - SC(6))
@@ -576,6 +577,7 @@ static void s_set_swr_axis(void) {ch_lin = false;}
 static void s_set_lin_axis(float lo, float hi) {ch_lin = true; ch_lo = lo; ch_hi = hi;}
 
 static void s_draw_chart_frame(const char *title, const char *value) {
+  s_ch_top = SC(60);
   s_title(title);
   s_fill(0, CH_LINE1_Y, SW, 2, C_WHITE);
   s_fill(0, CH_LINE2_Y, SW, 2, C_WHITE);
@@ -926,6 +928,31 @@ static void ham_data(void) {
   s_dirty = 1;
 }
 
+// Antenna length hint: resonance (minimum SWR) compared with the band.
+// Resonance below the band center: antenna too long, above: too short.
+// Length and resonance frequency are inversely proportional: dL/L = -df/f.
+static void ham_hint(void) {
+  char pct[12];
+  const char *msg;
+  pixel_t c;
+  freq_t lo = s_bands[ham_band].start, hi = s_bands[ham_band].stop;
+  freq_t fc = (lo + hi) / 2, fr = getFrequency(ham_min_idx), q = (hi - lo) / 4;
+  float dev = (float)fr / fc - 1.0f;
+  bool edge = ham_min_idx == 0 || ham_min_idx == sweep_points - 1;   // resonance outside the chart
+  pct[0] = 0;
+  if (!edge && fr >= lo + q && fr <= hi - q) {msg = "OK"; c = C_OK;}
+  else {
+    if (dev < 0) {msg = "too long, shorten";   c = C_FG;}
+    else         {msg = "too short, lengthen"; c = C_LOW;}
+    if (!edge) plot_printf(pct, sizeof pct, "by %.1f%%", vna_fabsf(dev) * 100.0f);
+  }
+  if (pct[0]) {
+    s_text_fit(SW / 2, CH_LINE1_Y + SC(4), msg, T_SMALL, SW - SC(8), c);
+    s_text_fit(SW / 2, CH_LINE1_Y + SC(4) + s_text_h(T_SMALL) + SC(2), pct, T_SMALL, SW - SC(8), c);
+  } else
+    s_text_fit(SW / 2, CH_LINE1_Y + SC(8), msg, T_MED, SW - SC(8), c);
+}
+
 static void ham_draw(void) {
   char title[20], value[24], f[12];
   plot_printf(title, sizeof title, "SWR " G_AT " %s", s_bands[ham_band].name);
@@ -937,8 +964,10 @@ static void ham_draw(void) {
   } else
     plot_printf(value, sizeof value, s_loop ? "loop..." : "...");
   s_draw_chart_frame(title, value);
+  s_ch_top = SC(102);                                                              // room for the hint
   s_triangle(SC(4), CH_TITLE_Y + SC(4), SC(26), SC(34), false, C_WHITE);           // band down
   s_triangle(SW - SC(30), CH_TITLE_Y + SC(4), SC(26), SC(34), true, C_WHITE);      // band up
+  if (ham_valid) ham_hint();
   s_set_swr_axis();
   s_chart_band(s_bands[ham_band].start, s_bands[ham_band].stop);
   s_chart_grid(0, NULL);

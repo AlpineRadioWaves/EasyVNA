@@ -1,6 +1,6 @@
 # EasyVNA – Handbuch
 
-**Version 0.4.2** · Firmware für NanoVNA-H und NanoVNA-H4 · Autor: OE4JHW ·
+**Version 0.4.3** · Firmware für NanoVNA-H und NanoVNA-H4 · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA macht aus dem NanoVNA einen einfach bedienbaren Antennenanalysator im Stil
@@ -37,8 +37,8 @@ Die Firmware-Dateien tragen die Versionsnummer im Namen:
 
 | Datei | Prozessor | Gerät |
 |---|---|---|
-| `EasyVNA_H_v0.4.2.bin` | STM32F072 | NanoVNA-H (2,8″ und viele 4″-Geräte) |
-| `EasyVNA_H4_v0.4.2.bin` | STM32F303 | NanoVNA-H4 |
+| `EasyVNA_H_v0.4.3.bin` | STM32F072 | NanoVNA-H (2,8″ und viele 4″-Geräte) |
+| `EasyVNA_H4_v0.4.3.bin` | STM32F303 | NanoVNA-H4 |
 
 **Wählen Sie nach dem Prozessor, nicht nach der Beschriftung des Gehäuses.** Viele
 Geräte mit 4″-Display, die als „H4“ verkauft werden, haben die Platine des NanoVNA-H
@@ -68,7 +68,7 @@ Er lässt sich mit dem Programm Zadig installieren.
 2. **Flashen**, zum Beispiel mit `dfu-util`:
 
    ```
-   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D EasyVNA_H_v0.4.2.bin
+   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D EasyVNA_H_v0.4.3.bin
    ```
 
    Alternativ geht es mit dem Firmware-Update von NanoVNA-App oder mit STM32CubeProgrammer
@@ -193,7 +193,7 @@ Wird keine Resonanz gefunden, ist das SWR überall über 3. Antenne und Kabel pr
 
 ### HAM – SWR-Kurve eines Bandes
 
-<img src="images/ham.png" width="200">
+<img src="images/ham.png" width="180"> <img src="images/ham_long.png" width="180"> <img src="images/ham_short.png" width="180">
 
 SWR-Kurve über ein Amateurfunkband (IARU Region 1): 2200 m, 630 m, 160 m, 80 m, 60 m,
 40 m, 30 m, 20 m, 17 m, 15 m, 12 m, 11 m (CB), 10 m, 6 m, 2 m, 70 cm.
@@ -201,6 +201,18 @@ SWR-Kurve über ein Amateurfunkband (IARU Region 1): 2200 m, 630 m, 160 m, 80 m,
 * Die dunklen Streifen links und rechts liegen außerhalb des Bandes. So sieht man eine
   Resonanz knapp neben dem Band.
 * Unten steht das kleinste SWR (∧) und seine Frequenz, die rote Linie markiert es.
+* **Längen-Hinweis** unter dem Titel, abhängig von der Resonanz (kleinstes SWR):
+  * **OK** (grün): Resonanz in der mittleren Hälfte des Bandes
+  * **too long, shorten by x %** (orange): Resonanz unter der Bandmitte, Antenne um etwa
+    x % kürzen
+  * **too short, lengthen by x %** (rot): Resonanz über der Bandmitte, Antenne um etwa
+    x % verlängern
+  * Ohne Prozentwert: Die Resonanz liegt außerhalb des Diagramms, nur die Richtung ist bekannt.
+
+  Die Prozentangabe beruht darauf, dass Länge und Resonanzfrequenz umgekehrt proportional
+  sind. Sie gilt für einfache Dipole und Groundplanes. Bei Antennen mit Spulen, Traps oder
+  Kapazitätshüten ist die nötige Änderung oft anders: Am besten in kleinen Schritten kürzen
+  und neu messen.
 * **◄ ►** oder die **Pfeile links / rechts oben**: Band wechseln
 * **− / +**: in den Free-Modus mit diesem Band wechseln
 * **OK**: einmal messen. **Doppel-OK**: Dauermessung („L“), OK beendet sie.

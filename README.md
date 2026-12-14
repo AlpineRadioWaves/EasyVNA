@@ -8,7 +8,7 @@ and the measuring modes Single, Multi, HAM and Free (more to follow).
 [https://alpineradiowaves.github.io/EasyVNA/flasher/](https://alpineradiowaves.github.io/EasyVNA/flasher/)
 
 **Download:** firmware in [firmware/](firmware/) ·
-manual as PDF: [English](docs/EasyVNA_MANUAL_v0.4.2.pdf) · [Deutsch](docs/EasyVNA_HANDBUCH_v0.4.2.pdf)
+manual as PDF: [English](docs/EasyVNA_MANUAL_v0.4.3.pdf) · [Deutsch](docs/EasyVNA_HANDBUCH_v0.4.3.pdf)
 
 **Manual:** [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md)
 
@@ -27,11 +27,11 @@ SETUP -> Info shows the board (from EasyVNA 0.3.0 on).
 
 ## Status
 
-Version 0.4.2. The classic NanoVNA-D user interface is removed; everything is
+Version 0.4.3. The classic NanoVNA-D user interface is removed; everything is
 done in the Stick style user interface. Not yet tested on all hardware.
 
-Firmware files are named with the version: `EasyVNA_H_v0.4.2.bin`,
-`EasyVNA_H4_v0.4.2.bin`. Build them with `tools/release.sh` (output in `release/`).
+Firmware files are named with the version: `EasyVNA_H_v0.4.3.bin`,
+`EasyVNA_H4_v0.4.3.bin`. Build them with `tools/release.sh` (output in `release/`).
 
 ## Menu
 
@@ -68,8 +68,9 @@ touch a row to select it, touch it again: left - / middle OK / right +.
 * **Single**: 5 pages (SWR/RL, |Z| R X, L C series, parallel, phase).
 * **Multi**: rates every HAM band from 1 to 5 stars
   (5: SWR <= 1.1, 4: <= 1.15, 3: <= 1.3, 2: <= 1.7, 1: <= 3.0). IARU Region 1.
-* **HAM**: SWR chart of a band; the arrows top left / right (or < / >) change
-  the band, - / + switches to Free mode.
+* **HAM**: SWR chart of a band with antenna length hint (OK / too long, shorten /
+  too short, lengthen, with percentage); the arrows top left / right (or < / >)
+  change the band, - / + switches to Free mode.
 * **Free**, **R&X**, **RLoss**, **cLoss**, **Smith**, **S21**, **|Z|**, **Phase**:
   charts with center and span; < / > move the center, - / + change the span.
   They share center and span.

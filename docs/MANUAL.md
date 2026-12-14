@@ -1,6 +1,6 @@
 # EasyVNA – User Manual
 
-**Version 0.4.2** · Firmware for NanoVNA-H and NanoVNA-H4 · Author: OE4JHW ·
+**Version 0.4.3** · Firmware for NanoVNA-H and NanoVNA-H4 · Author: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA turns the NanoVNA into an easy to use antenna analyzer in the style of the
@@ -37,8 +37,8 @@ The firmware files carry the version in their name:
 
 | File | Processor | Device |
 |---|---|---|
-| `EasyVNA_H_v0.4.2.bin` | STM32F072 | NanoVNA-H (2.8″ and many 4″ devices) |
-| `EasyVNA_H4_v0.4.2.bin` | STM32F303 | NanoVNA-H4 |
+| `EasyVNA_H_v0.4.3.bin` | STM32F072 | NanoVNA-H (2.8″ and many 4″ devices) |
+| `EasyVNA_H4_v0.4.3.bin` | STM32F303 | NanoVNA-H4 |
 
 **Choose by the processor, not by the label on the case.** Many devices with a 4″
 display sold as "H4" use the NanoVNA-H board (STM32F072, 320×240 pixels). The processor
@@ -67,7 +67,7 @@ install it with the program Zadig.
 2. **Flash**, for example with `dfu-util`:
 
    ```
-   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D EasyVNA_H_v0.4.2.bin
+   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D EasyVNA_H_v0.4.3.bin
    ```
 
    You can also use the firmware update of NanoVNA-App or STM32CubeProgrammer
@@ -191,7 +191,7 @@ If no resonance is found, the SWR is above 3 everywhere. Check the antenna and t
 
 ### HAM – SWR chart of a band
 
-<img src="images/ham.png" width="200">
+<img src="images/ham.png" width="180"> <img src="images/ham_long.png" width="180"> <img src="images/ham_short.png" width="180">
 
 SWR chart of an amateur radio band (IARU Region 1): 2200 m, 630 m, 160 m, 80 m, 60 m,
 40 m, 30 m, 20 m, 17 m, 15 m, 12 m, 11 m (CB), 10 m, 6 m, 2 m, 70 cm.
@@ -199,6 +199,17 @@ SWR chart of an amateur radio band (IARU Region 1): 2200 m, 630 m, 160 m, 80 m, 
 * The dark stripes on the left and right are outside the band, so you see a resonance
   just next to the band.
 * The bottom line shows the lowest SWR (∧) and its frequency, marked by the red line.
+* **Length hint** below the title, from the resonance (lowest SWR):
+  * **OK** (green): resonance in the middle half of the band
+  * **too long, shorten by x %** (orange): resonance below the band center, shorten the
+    antenna by about x %
+  * **too short, lengthen by x %** (red): resonance above the band center, make the
+    antenna about x % longer
+  * Without a percentage: the resonance is outside the chart, only the direction is known.
+
+  The percentage assumes that length and resonance frequency are inversely proportional.
+  It holds for simple dipoles and ground planes. With loading coils, traps or capacity hats
+  the needed change is often different: shorten in small steps and measure again.
 * **◄ ►** or the **arrows top left / right**: change the band
 * **− / +**: switch to Free mode with this band
 * **OK**: measure once. **Double OK**: measure in a loop ("L"), OK stops it.
