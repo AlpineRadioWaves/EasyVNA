@@ -66,7 +66,7 @@
 #define G_AT          "\x05"                     // "@"
 
 // Calibration range used when calibration is started from EasyVNA
-#define EASYVNA_VERSION     "0.3.7"
+#define EASYVNA_VERSION     "0.3.8"
 #define STICK_CAL_START     50000U
 
 uint8_t stick_ui_active = 1;
@@ -455,17 +455,17 @@ void stick_touch_cal(void);
 #define CH_VALUE_Y     (SH - SC(46))
 
 // BACK button (top left corner of every screen except the main menu)
-#define BK_W           SC(40)
-#define BK_H           SC(44)
+#define BK_W           SC(60)                         // like the page tab arrows
+#define BK_H           SC(50)
 #define BK_X           SC(2)
-#define BK_Y           (SH - BK_H - SC(3))
+#define BK_Y           (SH - BK_H - SC(1))
 #define BOT_CX         ((BK_X + BK_W + SW) / 2)        // center of bottom line right of the button
 #define BOT_W          (SW - BK_X - BK_W - SC(6))
 
 static void s_draw_back(void) {
   s_rect(BK_X, BK_Y, BK_W, BK_H, 2, C_FG);
-  s_triangle(BK_X + BK_W / 2 - SC(7), BK_Y + SC(5), SC(14), SC(18), false, C_WHITE);
-  s_text_c(BK_X + BK_W / 2, BK_Y + BK_H - SC(5) - FONT_GET_HEIGHT, "BACK", 1, 1, C_WHITE);
+  s_triangle(BK_X + BK_W / 2 - SC(15), BK_Y + SC(4), SC(30), SC(30), false, C_WHITE);
+  s_text_c(BK_X + BK_W / 2, BK_Y + BK_H - SC(3) - FONT_GET_HEIGHT, "BACK", 1, 1, C_WHITE);
 }
 
 static bool s_back_hit(int x, int y) {
@@ -1692,7 +1692,7 @@ static void cw_draw(void) {
     s_text_c(SW / 2, y + SC(82), cw_step == CW_THRU ? "port 1 to port 2" : "to port 1", T_SMALL, C_WHITE);
     if (cw_step == CW_THRU) {
       s_rect(CW_SKIP_X, CW_BTN_Y, SW / 2 - CW_SKIP_X, BK_H, 2, C_FG);
-      s_text_c((CW_SKIP_X + SW / 2) / 2, CW_BTN_Y + (BK_H - s_text_h(T_MED)) / 2, "Skip", T_MED, C_FG);
+      s_text_fit((CW_SKIP_X + SW / 2) / 2, CW_BTN_Y + (BK_H - s_text_h(T_MED)) / 2, "Skip", T_MED, SW / 2 - CW_SKIP_X - SC(4), C_FG);
     }
   } else {
     s_text_c(SW / 2, y, "Calibration", T_MED, C_WHITE);
