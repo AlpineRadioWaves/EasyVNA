@@ -66,9 +66,8 @@
 #define G_AT          "\x05"                     // "@"
 
 // Calibration range used when calibration is started from EasyVNA
-#define EASYVNA_VERSION     "0.3.6"
+#define EASYVNA_VERSION     "0.3.7"
 #define STICK_CAL_START     50000U
-#define STICK_CAL_STOP  450000000U
 
 uint8_t stick_ui_active = 1;
 
@@ -1650,58 +1649,110 @@ static uint8_t ls_tap(int x, int y) {
   static const s_screen_t name = {name##_enter, ls_draw, ls_key, ls_tap, NULL, 0};
 
 //------------------------------------------------------------------------------
-//                     Calibration (Open, Short, Load, Thru)
+//          Calibration assistant: Open, Short, Load, (Thru), auto save
 //------------------------------------------------------------------------------
 static const uint16_t cal_stops[] = {60, 200, 450, 900, 1500};       // MHz, start 50 kHz
 #define CAL_RANGES (int)(sizeof cal_stops / sizeof cal_stops[0])
-static uint8_t cal_range = 2;
-static uint8_t cal_slot;
+static uint8_t cal_range = 2;                                         // set in Config
 
-enum {CR_RANGE = 0, CR_OPEN, CR_SHORT, CR_LOAD, CR_THRU, CR_SAVE, CR_RESET, CR_COUNT};
-static const char * const cal_names[CR_COUNT] = {"Range", "Open", "Short", "Load", "Thru", "Done", "Reset"};
-
-static void cal_label(int i, char *b) {strcpy(b, cal_names[i]);}
-
-static void cal_value(int i, char *b) {
-  static const uint16_t bits[] = {CALSTAT_OPEN, CALSTAT_SHORT, CALSTAT_LOAD, CALSTAT_THRU};
-  if (i == CR_RANGE)      plot_printf(b, 20, "0.05-%uM", cal_stops[cal_range]);
-  else if (i <= CR_THRU)  strcpy(b, (cal_status & bits[i - CR_OPEN]) ? "ok" : "-");
-  else if (i == CR_SAVE)  plot_printf(b, 20, "save %d", cal_slot + 1);
+// Preset that matches the stored calibration (called at start)
+static void cal_range_init(void) {
+  uint32_t m = (cal_frequency1 + 500000) / 1000000;
+  for (int k = 0; k < CAL_RANGES; k++) if (cal_stops[k] == m) cal_range = k;
 }
 
-static void cal_action(int i, int d) {
-  static const uint8_t type[] = {CAL_OPEN, CAL_SHORT, CAL_LOAD, CAL_THRU};
-  switch (i) {
-    case CR_RANGE:
-      cal_range = (cal_range + (d < 0 ? CAL_RANGES - 1 : 1)) % CAL_RANGES;
-      break;
-    case CR_OPEN: case CR_SHORT: case CR_LOAD: case CR_THRU:
-      if (d) return;
-      s_popup("Measuring...");
-      set_sweep_points(POINTS_COUNT_DEFAULT);
-      set_sweep_frequency(ST_START, STICK_CAL_START);
-      set_sweep_frequency(ST_STOP, (freq_t)cal_stops[cal_range] * 1000000);
-      cal_collect(type[i - CR_OPEN]);
-      s_message = NULL;
-      if (ls_sel < CR_SAVE) ls_sel++;
-      break;
-    case CR_SAVE:
-      if (d) {cal_slot = (cal_slot + (d < 0 ? SAVEAREA_MAX - 1 : 1)) % SAVEAREA_MAX; break;}
-      cal_done();
-      caldata_save(cal_slot);
-      s_message = "Calibration saved";
-      break;
-    case CR_RESET:
-      if (d) return;
-      cal_status &= CALSTAT_ENHANCED_RESPONSE;
-      lastsaveid = NO_SAVE_SLOT;
-      s_message = "Calibration reset";
-      break;
+enum {CW_OPEN = 0, CW_SHORT, CW_LOAD, CW_THRU, CW_DONE};
+static const char * const cw_name[] = {"OPEN", "SHORT", "LOAD", "THRU"};
+static uint8_t cw_step;
+
+#define CW_BTN_Y   BK_Y
+#define CW_SKIP_X  (BK_X + BK_W + SC(8))
+
+static void cw_draw(void) {
+  char buf[24];
+  s_title("Calib");
+  s_fill(0, CH_LINE1_Y, SW, 2, C_WHITE);
+  s_fmt_range(buf, sizeof buf, STICK_CAL_START, (freq_t)cal_stops[cal_range] * 1000000);
+  s_text_c(SW / 2, CH_LINE1_Y + SC(8), buf, T_MED, C_WHITE);
+  // progress: O S L T
+  int bw = SC(48), bx = SW / 2 - 2 * bw, by = SC(96);
+  for (int i = 0; i < 4; i++) {
+    bool done = i < cw_step && (i != CW_THRU || (cal_status & CALSTAT_THRU));
+    int x = bx + i * bw + SC(3);
+    if (done)           s_fill(x, by, bw - SC(6), SC(34), C_OK);
+    else if (i == cw_step) s_fill(x, by, bw - SC(6), SC(34), C_SEL);
+    s_rect(x, by, bw - SC(6), SC(34), 2, C_FG);
+    char c[2] = {cw_name[i][0], 0};
+    s_text_c(x + (bw - SC(6)) / 2, by + (SC(34) - s_text_h(T_MED)) / 2, c, T_MED, done ? C_BG : C_FG);
   }
+  int y = SC(146);
+  if (cw_step < CW_DONE) {
+    s_text_c(SW / 2, y, "Connect", T_MED, C_WHITE);
+    s_text_c(SW / 2, y + SC(34), cw_name[cw_step], T_BIG, C_FG);
+    s_text_c(SW / 2, y + SC(82), cw_step == CW_THRU ? "port 1 to port 2" : "to port 1", T_SMALL, C_WHITE);
+    if (cw_step == CW_THRU) {
+      s_rect(CW_SKIP_X, CW_BTN_Y, SW / 2 - CW_SKIP_X, BK_H, 2, C_FG);
+      s_text_c((CW_SKIP_X + SW / 2) / 2, CW_BTN_Y + (BK_H - s_text_h(T_MED)) / 2, "Skip", T_MED, C_FG);
+    }
+  } else {
+    s_text_c(SW / 2, y, "Calibration", T_MED, C_WHITE);
+    s_text_c(SW / 2, y + SC(34), "saved", T_BIG, C_OK);
+    plot_printf(buf, sizeof buf, "in slot %d", lastsaveid + 1);
+    s_text_c(SW / 2, y + SC(82), buf, T_MED, C_WHITE);
+  }
+  s_rect(SW / 2 + SC(8), CW_BTN_Y, SW / 2 - SC(16), BK_H, 2, C_FG);
+  s_text_c(SW * 3 / 4, CW_BTN_Y + (BK_H - s_text_h(T_MED)) / 2, "OK", T_MED, C_FG);
 }
 
-static const s_list_t cal_list = {"Calib", CR_COUNT, cal_label, cal_value, cal_action};
-S_LIST_SCREEN(s_scr_cal, cal_list)
+static void cw_finish(void) {
+  cal_done();
+  caldata_save(lastsaveid < SAVEAREA_MAX ? lastsaveid : 0);   // sets lastsaveid
+  cw_step = CW_DONE;
+}
+
+static void cw_measure(void) {
+  static const uint8_t type[] = {CAL_OPEN, CAL_SHORT, CAL_LOAD, CAL_THRU};
+  if (cw_step == CW_OPEN) {                  // new calibration in the selected range
+    set_sweep_points(POINTS_COUNT_DEFAULT);
+    set_sweep_frequency(ST_START, STICK_CAL_START);
+    set_sweep_frequency(ST_STOP, (freq_t)cal_stops[cal_range] * 1000000);
+    cal_status &= CALSTAT_ENHANCED_RESPONSE;
+  }
+  s_popup("Measuring...");
+  cal_collect(type[cw_step]);
+  s_message = NULL;
+  if (++cw_step == CW_DONE) cw_finish();
+}
+
+static void cw_key(uint8_t key, uint8_t rep) {
+  if (rep) return;
+  switch (key) {
+    case K_OK:
+      if (cw_step == CW_DONE) {s_goto(&s_scr_menu); return;}
+      cw_measure();
+      break;
+    case K_RIGHT: case K_PLUS:               // skip Thru
+      if (cw_step == CW_THRU) cw_finish();
+      break;
+    case K_BACK:                             // abort: restore the saved calibration
+      if (cw_step > CW_OPEN && cw_step < CW_DONE && lastsaveid < SAVEAREA_MAX)
+        caldata_recall(lastsaveid);
+      s_goto(&s_scr_menu);
+      return;
+  }
+  s_dirty = 1;
+}
+
+static uint8_t cw_tap(int x, int y) {
+  if (y < CW_BTN_Y - SC(6)) return K_NONE;
+  if (x >= SW / 2) return K_OK;
+  if (cw_step == CW_THRU && x >= CW_SKIP_X) return K_RIGHT;
+  return K_NONE;
+}
+
+static void cw_enter(void) {s_sweep_stop(); cw_step = CW_OPEN;}
+
+static const s_screen_t s_scr_cal = {cw_enter, cw_draw, cw_key, cw_tap, NULL, 0};
 
 //------------------------------------------------------------------------------
 //                     Memory: load / save calibration slots
@@ -1732,7 +1783,7 @@ S_LIST_SCREEN(s_scr_mem, mem_list)
 //                                 Config
 //------------------------------------------------------------------------------
 enum {
-  CF_ROTATE = 0, CF_BW, CF_VF,
+  CF_CALRANGE = 0, CF_ROTATE, CF_BW, CF_VF,
 #ifdef __LCD_BRIGHTNESS__
   CF_BRIGHT,
 #endif
@@ -1746,7 +1797,7 @@ enum {
   CF_SAVE, CF_COUNT
 };
 static const char * const cf_names[CF_COUNT] = {
-  "Rotate", "IF BW", "VF",
+  "Cal range", "Rotate", "IF BW", "VF",
 #ifdef __LCD_BRIGHTNESS__
   "Bright",
 #endif
@@ -1795,6 +1846,7 @@ static void cf_label(int i, char *b) {strcpy(b, cf_names[i]);}
 
 static void cf_value(int i, char *b) {
   switch (i) {
+    case CF_CALRANGE: s_fmt_range(b, 20, STICK_CAL_START, (freq_t)cal_stops[cal_range] * 1000000); break;
     case CF_ROTATE: strcpy(b, VNA_MODE(VNA_MODE_FLIP_DISPLAY) ? "180" : "0"); break;
     case CF_BW:     plot_printf(b, 20, "%uHz", get_bandwidth_frequency(config._bandwidth)); break;
     case CF_VF:     plot_printf(b, 20, "%u%%", velocity_factor); break;
@@ -1811,6 +1863,9 @@ static void cf_value(int i, char *b) {
 static void cf_action(int i, int d) {
   int step = d ? d : 1;
   switch (i) {
+    case CF_CALRANGE:
+      cal_range = (cal_range + CAL_RANGES + step) % CAL_RANGES;
+      break;
     case CF_ROTATE:
       config._vna_mode ^= 1 << VNA_MODE_FLIP_DISPLAY;
       lcd_set_rotation(VNA_MODE(VNA_MODE_FLIP_DISPLAY) ? 3 : 1);
@@ -1878,6 +1933,7 @@ static void s_set_portrait(void) {
 
 void stick_ui_init(void) {
   if (!stick_ui_active) return;
+  cal_range_init();
   s_set_portrait();
   s_goto(&s_scr_menu);
   s_render_all();

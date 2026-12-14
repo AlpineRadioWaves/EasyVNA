@@ -17,11 +17,11 @@ SETUP -> Info shows the board (from EasyVNA 0.3.0 on).
 
 ## Status
 
-Version 0.3.6. The classic NanoVNA-D user interface is removed; everything is
+Version 0.3.7. The classic NanoVNA-D user interface is removed; everything is
 done in the Stick style user interface. Not yet tested on all hardware.
 
-Firmware files are named with the version: `EasyVNA_H_v0.3.6.bin`,
-`EasyVNA_H4_v0.3.6.bin`. Build them with `tools/release.sh` (output in `release/`).
+Firmware files are named with the version: `EasyVNA_H_v0.3.7.bin`,
+`EasyVNA_H4_v0.3.7.bin`. Build them with `tools/release.sh` (output in `release/`).
 
 ## Menu
 
@@ -70,12 +70,13 @@ touch a row to select it, touch it again: left - / middle OK / right +.
   < / > velocity factor.
 * **StubT**: lambda/4 stub tuning: target frequency, resonance and how much to cut.
 * **cImp**: cable impedance (|Z| at lambda/8).
-* **Calib**: range (50 kHz to 60 ... 1500 MHz), Open, Short, Load, Thru,
-  Done (saves to the selected slot), Reset.
+* **Calib**: assistant "Connect OPEN -> OK", SHORT, LOAD, THRU (Skip possible).
+  The calibration is saved automatically in the current slot (slot 1 if none).
+  BACK aborts and restores the saved calibration. The range is set in Config.
 * **Memory**: load / save calibration and settings slots
   (NanoVNA-H: 3 slots, the area of slots 4 and 5 is used for program code;
   after updating from older versions calibrate again and save).
-* **Config**: rotate 180 degrees, IF bandwidth, velocity factor, brightness (H4),
+* **Config**: calibration range (50 kHz to 60 ... 1500 MHz), rotate 180 degrees, IF bandwidth, velocity factor, brightness (H4),
   date and time, touch calibration, DFU mode, save settings.
   Touch calibration runs in portrait: tap the two crosses.
 
