@@ -91,6 +91,12 @@ static void save(const char*name){
 }
 int main(void){ int tx, ty;
   cal_status = CALSTAT_APPLY;
+  for (int th = 1; th < THEME_COUNT; th++) {
+    char nm[32]; config._vna_mode = th << THEME_SHIFT; s_theme_apply();
+    s_goto(&s_scr_menu); s_render_all(); sprintf(nm, "40_theme%d_menu", th); save(nm);
+    ham_band=5; s_goto(&s_scr_ham); model(7096000,57,12); ham_data(); s_render_all(); sprintf(nm, "41_theme%d_ham", th); save(nm);
+  }
+  config._vna_mode = 0; s_theme_apply();
   s_goto(&s_scr_menu); s_render_all(); save("01_menu");
   s_page=1; s_tile=2; s_dirty=1; s_render_all(); save("02_menu_tools");
   s_page=0; s_tile=0;

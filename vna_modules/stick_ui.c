@@ -48,15 +48,33 @@
 #define T_HUGE        5, 8
 #endif
 
-#define C_BG          RGB565(  0,   0,   0)
-#define C_FG          RGB565(255, 135,  10)      // EasyVNA orange
-#define C_WHITE       RGB565(255, 255, 255)
-#define C_GRID        RGB565( 80,  80,  80)
-#define C_DIM         RGB565( 80,  30,   0)      // out of band stripes
-#define C_SEL         RGB565(135,  58,   0)      // selected tile
-#define C_MARK        RGB565(255,  64,  64)      // minimum marker
-#define C_LOW         RGB565(255,   0,   0)      // battery low / warnings
-#define C_OK          RGB565(  0, 220,   0)      // good result
+// Color themes (selected in Config, stored in config._vna_mode bits 12..13)
+enum {CI_BG = 0, CI_FG, CI_TEXT, CI_GRID, CI_DIM, CI_SEL, CI_MARK, CI_LOW, CI_OK, CI_COUNT};
+#define THEME_COUNT   4
+#define THEME_SHIFT   12
+#define THEME_MASK    (3 << THEME_SHIFT)
+static const char * const s_theme_name[THEME_COUNT] = {"Orange", "Black/White", "White/Black", "Green"};
+static const pixel_t s_themes[THEME_COUNT][CI_COUNT] = {
+  // background         values / lines         labels                 grid                   out of band            selected               min marker             warning                good
+  {RGB565(  0,  0,  0), RGB565(255,135, 10), RGB565(255,255,255), RGB565( 80, 80, 80), RGB565( 80, 30,  0), RGB565(135, 58,  0), RGB565(255, 64, 64), RGB565(255,  0,  0), RGB565(  0,220,  0)},
+  {RGB565(255,255,255), RGB565(  0,  0,  0), RGB565( 70, 70, 70), RGB565(190,190,190), RGB565(225,225,225), RGB565(200,200,200), RGB565(220,  0,  0), RGB565(220,  0,  0), RGB565(  0,150,  0)},
+  {RGB565(  0,  0,  0), RGB565(255,255,255), RGB565(190,190,190), RGB565( 80, 80, 80), RGB565( 50, 50, 50), RGB565( 90, 90, 90), RGB565(255, 64, 64), RGB565(255,  0,  0), RGB565(  0,220,  0)},
+  {RGB565(  0,  0,  0), RGB565(160,255,  0), RGB565(255,255,255), RGB565( 80, 80, 80), RGB565( 40, 60,  0), RGB565( 60,100,  0), RGB565(255, 80, 80), RGB565(255,  0,  0), RGB565(  0,200,255)},
+};
+static pixel_t s_col[CI_COUNT];
+
+#define C_BG          s_col[CI_BG]
+#define C_FG          s_col[CI_FG]
+#define C_WHITE       s_col[CI_TEXT]                // secondary text, symbols
+#define C_GRID        s_col[CI_GRID]
+#define C_DIM         s_col[CI_DIM]                 // out of band stripes
+#define C_SEL         s_col[CI_SEL]                 // selected tile / row
+#define C_MARK        s_col[CI_MARK]                // minimum marker
+#define C_LOW         s_col[CI_LOW]                 // battery low / warnings
+#define C_OK          s_col[CI_OK]                  // good result
+
+static int  s_theme(void) {return (config._vna_mode & THEME_MASK) >> THEME_SHIFT;}
+static void s_theme_apply(void) {memcpy(s_col, s_themes[s_theme()], sizeof s_col);}
 
 // Special glyphs inside strings (drawn as vectors)
 #define G_MIN         "\x01"                     // "^" minimum sign
@@ -66,7 +84,7 @@
 #define G_AT          "\x05"                     // "@"
 
 // Calibration range used when calibration is started from EasyVNA
-#define EASYVNA_VERSION     "0.3.8"
+#define EASYVNA_VERSION     "0.4.0"
 #define STICK_CAL_START     50000U
 
 uint8_t stick_ui_active = 1;
@@ -1783,7 +1801,7 @@ S_LIST_SCREEN(s_scr_mem, mem_list)
 //                                 Config
 //------------------------------------------------------------------------------
 enum {
-  CF_CALRANGE = 0, CF_ROTATE, CF_BW, CF_VF,
+  CF_CALRANGE = 0, CF_THEME, CF_ROTATE, CF_BW, CF_VF,
 #ifdef __LCD_BRIGHTNESS__
   CF_BRIGHT,
 #endif
@@ -1797,7 +1815,7 @@ enum {
   CF_SAVE, CF_COUNT
 };
 static const char * const cf_names[CF_COUNT] = {
-  "Cal range", "Rotate", "IF BW", "VF",
+  "Range", "Theme", "Rotate", "IF BW", "VF",
 #ifdef __LCD_BRIGHTNESS__
   "Bright",
 #endif
@@ -1847,6 +1865,7 @@ static void cf_label(int i, char *b) {strcpy(b, cf_names[i]);}
 static void cf_value(int i, char *b) {
   switch (i) {
     case CF_CALRANGE: s_fmt_range(b, 20, STICK_CAL_START, (freq_t)cal_stops[cal_range] * 1000000); break;
+    case CF_THEME:  strcpy(b, s_theme_name[s_theme()]); break;
     case CF_ROTATE: strcpy(b, VNA_MODE(VNA_MODE_FLIP_DISPLAY) ? "180" : "0"); break;
     case CF_BW:     plot_printf(b, 20, "%uHz", get_bandwidth_frequency(config._bandwidth)); break;
     case CF_VF:     plot_printf(b, 20, "%u%%", velocity_factor); break;
@@ -1866,9 +1885,15 @@ static void cf_action(int i, int d) {
     case CF_CALRANGE:
       cal_range = (cal_range + CAL_RANGES + step) % CAL_RANGES;
       break;
+    case CF_THEME:
+      config._vna_mode = (config._vna_mode & ~THEME_MASK) | (((s_theme() + THEME_COUNT + step) % THEME_COUNT) << THEME_SHIFT);
+      s_theme_apply();
+      config_save();
+      break;
     case CF_ROTATE:
       config._vna_mode ^= 1 << VNA_MODE_FLIP_DISPLAY;
       lcd_set_rotation(VNA_MODE(VNA_MODE_FLIP_DISPLAY) ? 3 : 1);
+      config_save();
       break;
     case CF_BW: {
       int k = 0, n = sizeof cf_bw / sizeof cf_bw[0];
@@ -1933,6 +1958,7 @@ static void s_set_portrait(void) {
 
 void stick_ui_init(void) {
   if (!stick_ui_active) return;
+  s_theme_apply();
   cal_range_init();
   s_set_portrait();
   s_goto(&s_scr_menu);

@@ -17,11 +17,11 @@ SETUP -> Info shows the board (from EasyVNA 0.3.0 on).
 
 ## Status
 
-Version 0.3.8. The classic NanoVNA-D user interface is removed; everything is
+Version 0.4.0. The classic NanoVNA-D user interface is removed; everything is
 done in the Stick style user interface. Not yet tested on all hardware.
 
-Firmware files are named with the version: `EasyVNA_H_v0.3.8.bin`,
-`EasyVNA_H4_v0.3.8.bin`. Build them with `tools/release.sh` (output in `release/`).
+Firmware files are named with the version: `EasyVNA_H_v0.4.0.bin`,
+`EasyVNA_H4_v0.4.0.bin`. Build them with `tools/release.sh` (output in `release/`).
 
 ## Menu
 
@@ -76,7 +76,8 @@ touch a row to select it, touch it again: left - / middle OK / right +.
 * **Memory**: load / save calibration and settings slots
   (NanoVNA-H: 3 slots, the area of slots 4 and 5 is used for program code;
   after updating from older versions calibrate again and save).
-* **Config**: calibration range (50 kHz to 60 ... 1500 MHz), rotate 180 degrees, IF bandwidth, velocity factor, brightness (H4),
+* **Config**: Range for calibration (50 kHz to 60 ... 1500 MHz),
+  Theme (Orange, Black/White, White/Black, Green; saved at once), rotate 180 degrees, IF bandwidth, velocity factor, brightness (H4),
   date and time, touch calibration, DFU mode, save settings.
   Touch calibration runs in portrait: tap the two crosses.
 
