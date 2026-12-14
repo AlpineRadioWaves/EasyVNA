@@ -4,6 +4,13 @@ Alternative firmware for the NanoVNA antenna analyzer, with a user interface
 modelled on the RigExpert Stick Pro: portrait display, big readable values,
 and the measuring modes Single, Multi, HAM and Free (more to follow).
 
+**Download:** firmware and manual (PDF) on the
+[Releases page](https://github.com/AlpineRadioWaves/EasyVNA/releases).
+
+**Manual:** [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md)
+
+<img src="docs/images/menu_swr.png" width="160"> <img src="docs/images/ham.png" width="160"> <img src="docs/images/single_1.png" width="160"> <img src="docs/images/smith.png" width="160">
+
 EasyVNA is based on [NanoVNA-D](https://github.com/DiSlord/NanoVNA-D) by
 Dmitry (DiSlord), which in turn is based on the original NanoVNA firmware by
 TAKAHASHI Tomohiro (edy555). It is licensed under the GNU GPL v3.
@@ -17,11 +24,11 @@ SETUP -> Info shows the board (from EasyVNA 0.3.0 on).
 
 ## Status
 
-Version 0.4.1. The classic NanoVNA-D user interface is removed; everything is
+Version 0.4.2. The classic NanoVNA-D user interface is removed; everything is
 done in the Stick style user interface. Not yet tested on all hardware.
 
-Firmware files are named with the version: `EasyVNA_H_v0.4.1.bin`,
-`EasyVNA_H4_v0.4.1.bin`. Build them with `tools/release.sh` (output in `release/`).
+Firmware files are named with the version: `EasyVNA_H_v0.4.2.bin`,
+`EasyVNA_H4_v0.4.2.bin`. Build them with `tools/release.sh` (output in `release/`).
 
 ## Menu
 

@@ -137,6 +137,10 @@ int main(void){ int tx, ty;
   s_page=4; s_tile=0; s_goto(&s_scr_menu); s_render_all(); save("31_menu_setup");
   tc_step=0; s_touch_map(CALIBRATION_OFFSET, CALIBRATION_OFFSET, &tx, &ty); tc_x=tx; tc_y=ty; s_draw_fn=tc_draw; s_render_all(); save("32_touchcal");
   s_draw_fn=NULL; s_message="DFU: reset to exit"; s_render_all(); save("33_dfu"); s_message=NULL;
+  cal_status = CALSTAT_APPLY; lastsaveid = 0;
+  for (int pg = 0; pg < P_COUNT; pg++) {char nm[32]; s_page=pg; s_tile=0; s_goto(&s_scr_menu); s_render_all(); sprintf(nm,"50_page%d",pg); save(nm);}
+  s_page=0;
+  s_goto(&s_scr_single); model(7080000,55,8); sg_data(); sg_page=3; s_render_all(); save("06b_single_page4");
   s_goto(&s_scr_tdr); for(int i=0;i<sweep_points;i++){float d=td_dist(i); float v=0.08f*expf(-i*0.8f)+0.85f*expf(-(d-31.5f)*(d-31.5f)/2.0f); measured[0][i][0]=v; measured[0][i][1]=0;} td_data(); s_render_all(); save("18_tdr");
   return 0;
 }

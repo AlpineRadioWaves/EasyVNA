@@ -84,7 +84,7 @@ static void s_theme_apply(void) {memcpy(s_col, s_themes[s_theme()], sizeof s_col
 #define G_AT          "\x05"                     // "@"
 
 // Calibration range used when calibration is started from EasyVNA
-#define EASYVNA_VERSION     "0.4.1"
+#define EASYVNA_VERSION     "0.4.2"
 #define STICK_CAL_START     50000U
 
 uint8_t stick_ui_active = 1;
@@ -1284,6 +1284,7 @@ static void cb_draw(void) {
   if (cb_mode == CB_STUB) {s_fmt_mhz(f, sizeof f, stub_target); sg_line(y, "Target", f); y += dy;}
   s_text_fit(BOT_CX, SH - SC(28), "open or shorted end", T_SMALL, BOT_W, C_WHITE);
   if (cb_state == CS_FAIL) {s_text_c(SW / 2, y + dy, "No resonance", T_MED, C_LOW); return;}
+  if (cb_state == CS_IDLE) {s_text_c(SW / 2, y + dy, "push OK", T_MED, C_FG); return;}
   if (cb_state != CS_DONE) {s_text_c(SW / 2, y + dy, "Measuring...", T_MED, C_FG); return;}
   s_fmt_mhz(f, sizeof f, (freq_t)cb_fq);
   sg_line(y, "Res", f);
@@ -1957,6 +1958,7 @@ static void cf_action(int i, int d) {
     case CF_SAVE:
       if (d) return;
       config_save();
+      if (lastsaveid < SAVEAREA_MAX) caldata_save(lastsaveid);   // VF is stored with the slot
       s_message = "Settings saved";
       break;
   }
