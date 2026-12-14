@@ -1,6 +1,6 @@
 # EasyVNA – Handbuch
 
-**Version 0.4.3** · Firmware für NanoVNA-H und NanoVNA-H4 · Autor: OE4JHW ·
+**Version 0.4.4** · Firmware für NanoVNA-H und NanoVNA-H4 · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA macht aus dem NanoVNA einen einfach bedienbaren Antennenanalysator im Stil
@@ -37,8 +37,8 @@ Die Firmware-Dateien tragen die Versionsnummer im Namen:
 
 | Datei | Prozessor | Gerät |
 |---|---|---|
-| `EasyVNA_H_v0.4.3.bin` | STM32F072 | NanoVNA-H (2,8″ und viele 4″-Geräte) |
-| `EasyVNA_H4_v0.4.3.bin` | STM32F303 | NanoVNA-H4 |
+| `EasyVNA_H_v0.4.4.bin` | STM32F072 | NanoVNA-H (2,8″ und viele 4″-Geräte) |
+| `EasyVNA_H4_v0.4.4.bin` | STM32F303 | NanoVNA-H4 |
 
 **Wählen Sie nach dem Prozessor, nicht nach der Beschriftung des Gehäuses.** Viele
 Geräte mit 4″-Display, die als „H4“ verkauft werden, haben die Platine des NanoVNA-H
@@ -68,7 +68,7 @@ Er lässt sich mit dem Programm Zadig installieren.
 2. **Flashen**, zum Beispiel mit `dfu-util`:
 
    ```
-   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D EasyVNA_H_v0.4.3.bin
+   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D EasyVNA_H_v0.4.4.bin
    ```
 
    Alternativ geht es mit dem Firmware-Update von NanoVNA-App oder mit STM32CubeProgrammer
@@ -84,15 +84,17 @@ Er lässt sich mit dem Programm Zadig installieren.
 
 ## 3. Erste Schritte
 
-1. Nach dem Einschalten erscheint das Hauptmenü. Unter Config → Start lässt sich
-   stattdessen ein Messmodus als Startbildschirm einstellen.
+1. Nach dem Einschalten erscheint für 3 Sekunden der Startbildschirm. Ein Jog-Druck oder
+   Tipp überspringt ihn, unter Config → Splash lässt er sich abschalten. Danach kommt das
+   Hauptmenü. Unter Config → Start lässt sich stattdessen ein Messmodus als
+   Startbildschirm einstellen.
 2. Stimmt die Touch-Bedienung nicht: SETUP → Config → Touch cal mit dem Jog-Schalter
    aufrufen und die beiden Kreuze antippen.
 3. Kalibrieren: SETUP → Calib, den Anweisungen folgen (OPEN, SHORT, LOAD). Den
    Frequenzbereich stellt man vorher unter Config → Range ein.
 4. Antenne anschließen (Port 1 / CH0) und z. B. SWR → HAM wählen.
 
-<img src="images/menu_swr.png" width="200"> <img src="images/ham.png" width="200">
+<img src="images/splash.png" width="200"> <img src="images/menu_swr.png" width="200"> <img src="images/ham.png" width="200">
 
 ## 4. Bedienung
 
@@ -380,6 +382,7 @@ NanoVNA-H4 hat 7.
 | IF BW | Messbandbreite: kleiner = genauer und rauschärmer, aber langsamer |
 | VF | Verkürzungsfaktor für TDR und cLen |
 | Start | Bildschirm nach dem Einschalten: Menu, Free, HAM, Multi, Single – wird sofort gespeichert |
+| Splash | Startbildschirm (3 s) ein / aus – wird sofort gespeichert |
 | Date/Time | Untermenü für Jahr, Monat, Tag, Stunde, Minute |
 | Bright | Helligkeit (nur NanoVNA-H4) |
 | Touch cal | Touch-Kalibrierung: die zwei Kreuze antippen |

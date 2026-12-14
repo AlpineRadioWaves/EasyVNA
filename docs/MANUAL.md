@@ -1,6 +1,6 @@
 # EasyVNA – User Manual
 
-**Version 0.4.3** · Firmware for NanoVNA-H and NanoVNA-H4 · Author: OE4JHW ·
+**Version 0.4.4** · Firmware for NanoVNA-H and NanoVNA-H4 · Author: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA turns the NanoVNA into an easy to use antenna analyzer in the style of the
@@ -37,8 +37,8 @@ The firmware files carry the version in their name:
 
 | File | Processor | Device |
 |---|---|---|
-| `EasyVNA_H_v0.4.3.bin` | STM32F072 | NanoVNA-H (2.8″ and many 4″ devices) |
-| `EasyVNA_H4_v0.4.3.bin` | STM32F303 | NanoVNA-H4 |
+| `EasyVNA_H_v0.4.4.bin` | STM32F072 | NanoVNA-H (2.8″ and many 4″ devices) |
+| `EasyVNA_H4_v0.4.4.bin` | STM32F303 | NanoVNA-H4 |
 
 **Choose by the processor, not by the label on the case.** Many devices with a 4″
 display sold as "H4" use the NanoVNA-H board (STM32F072, 320×240 pixels). The processor
@@ -67,7 +67,7 @@ install it with the program Zadig.
 2. **Flash**, for example with `dfu-util`:
 
    ```
-   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D EasyVNA_H_v0.4.3.bin
+   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D EasyVNA_H_v0.4.4.bin
    ```
 
    You can also use the firmware update of NanoVNA-App or STM32CubeProgrammer
@@ -83,15 +83,16 @@ install it with the program Zadig.
 
 ## 3. Getting started
 
-1. After switching on you see the main menu. Under Config → Start you can choose a
-   measuring mode as start screen instead.
+1. After switching on the splash screen is shown for 3 seconds. A jog push or a touch
+   skips it, Config → Splash switches it off. Then you see the main menu. Under
+   Config → Start you can choose a measuring mode as start screen instead.
 2. If touch does not hit the right place: open SETUP → Config → Touch cal with the jog
    switch and tap the two crosses.
 3. Calibrate: SETUP → Calib, follow the steps (OPEN, SHORT, LOAD). Set the frequency range
    before under Config → Range.
 4. Connect the antenna (port 1 / CH0) and choose e.g. SWR → HAM.
 
-<img src="images/menu_swr.png" width="200"> <img src="images/ham.png" width="200">
+<img src="images/splash.png" width="200"> <img src="images/menu_swr.png" width="200"> <img src="images/ham.png" width="200">
 
 ## 4. Controls
 
@@ -375,6 +376,7 @@ has 7.
 | IF BW | measuring bandwidth: smaller = more exact and less noise, but slower |
 | VF | velocity factor for TDR and cLen |
 | Start | screen after power on: Menu, Free, HAM, Multi, Single – saved at once |
+| Splash | splash screen (3 s) on / off – saved at once |
 | Date/Time | sub menu for year, month, day, hour, minute |
 | Bright | brightness (NanoVNA-H4 only) |
 | Touch cal | touch calibration: tap the two crosses |

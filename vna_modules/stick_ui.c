@@ -84,7 +84,7 @@ static void s_theme_apply(void) {memcpy(s_col, s_themes[s_theme()], sizeof s_col
 #define G_AT          "\x05"                     // "@"
 
 // Calibration range used when calibration is started from EasyVNA
-#define EASYVNA_VERSION     "0.4.3"
+#define EASYVNA_VERSION     "0.4.4"
 #define STICK_CAL_START     50000U
 
 uint8_t stick_ui_active = 1;
@@ -266,6 +266,7 @@ static void (*s_draw_fn)(void);
 static void s_draw_back(void);
 static void s_menu_draw(void);
 static void tc_draw(void);
+static void splash_draw(void);
 static const char *s_message;            // popup message, cleared by any key
 
 static void s_draw_popup(void) {
@@ -281,7 +282,7 @@ static void s_render(int y0, int y1) {
     band_y1 = y + SBAND_H > y1 ? y1 : y + SBAND_H;
     s_fill(0, band_y0, SW, band_y1 - band_y0, C_BG);
     if (s_draw_fn) s_draw_fn();
-    if (s_draw_fn && s_draw_fn != s_menu_draw && s_draw_fn != tc_draw) s_draw_back();
+    if (s_draw_fn && s_draw_fn != s_menu_draw && s_draw_fn != tc_draw && s_draw_fn != splash_draw) s_draw_back();
     if (s_message) s_draw_popup();
     lcd_bulk(0, band_y0, SW, band_y1 - band_y0);
   }
@@ -1842,6 +1843,7 @@ S_LIST_SCREEN(s_scr_mem, mem_list)
 //                                 Config
 //------------------------------------------------------------------------------
 // Start screen after power on, stored in config._reserved[0]
+#define SPLASH_OFF    (config._reserved[1] == 1)       // Config -> Splash Off (config._reserved[1])
 enum {START_MENU = 0, START_FREE, START_HAM, START_MULTI, START_SINGLE, START_COUNT};
 static const char * const s_start_name[START_COUNT] = {"Menu", "Free", "HAM", "Multi", "Single"};
 #ifdef __USE_RTC__
@@ -1852,7 +1854,7 @@ enum {
 #ifdef __LCD_BRIGHTNESS__
   CF_BRIGHT,
 #endif
-  CF_START,
+  CF_START, CF_SPLASH,
 #ifdef __USE_RTC__
   CF_DATE,
 #endif
@@ -1867,7 +1869,7 @@ static const char * const cf_names[CF_COUNT] = {
 #ifdef __LCD_BRIGHTNESS__
   "Bright",
 #endif
-  "Start",
+  "Start", "Splash",
 #ifdef __USE_RTC__
   "Date/Time",
 #endif
@@ -1922,6 +1924,7 @@ static void cf_value(int i, char *b) {
     case CF_BRIGHT: plot_printf(b, 20, "%u%%", config._brightness); break;
 #endif
     case CF_START: strcpy(b, s_start_name[config._reserved[0] < START_COUNT ? config._reserved[0] : 0]); break;
+    case CF_SPLASH: strcpy(b, SPLASH_OFF ? "Off" : "On"); break;
 #ifdef __USE_RTC__
     case CF_DATE:
       plot_printf(b, 20, "%02d-%02d-%02d", cf_rtc(0, 0), cf_rtc(1, 0), cf_rtc(2, 0)); break;
@@ -1962,6 +1965,10 @@ static void cf_action(int i, int d) {
       break;
     }
 #endif
+    case CF_SPLASH:
+      config._reserved[1] = SPLASH_OFF ? 0 : 1;
+      config_save();
+      break;
     case CF_START:
       config._reserved[0] = ((config._reserved[0] < START_COUNT ? config._reserved[0] : 0) + START_COUNT + step) % START_COUNT;
       config_save();
@@ -2007,6 +2014,58 @@ static const s_list_t dt_list = {"Date/Time", 5, dt_label, dt_value, dt_action, 
 S_LIST_SCREEN(s_scr_dt, dt_list)
 #endif
 
+//------------------------------------------------------------------------------
+//                    Splash screen (3 s, any key or touch skips it)
+//------------------------------------------------------------------------------
+#define SPLASH_MS     3000
+
+// Ring with center (cx, cy) and radius r, drawn as 64 segments
+static void s_ring(int cx, int cy, int r, int t, pixel_t c) {
+  const float cs = 0.99518473f, sn = 0.09801714f;      // 2 pi / 64
+  float x = r, y = 0;
+  int px = cx + r, py = cy;
+  for (int i = 0; i < 64; i++) {
+    float nx = x * cs - y * sn; y = x * sn + y * cs; x = nx;
+    int sx = cx + (int)x, sy = cy + (int)y;
+    s_line(px, py, sx, sy, t, c);
+    px = sx; py = sy;
+  }
+}
+
+static void splash_draw(void) {
+  s_text_c(SW / 2, SC(12), "EasyVNA", T_BIG, C_FG);
+  // sonar ping
+  int cx = SW / 2, cy = SC(118);
+  s_ring(cx, cy, SC(56), 2, C_GRID);
+  s_ring(cx, cy, SC(38), 2, C_WHITE);
+  s_ring(cx, cy, SC(20), 3, C_FG);
+  s_fill(cx - SC(4), cy - SC(4), SC(9), SC(9), C_FG);
+  s_fill(cx - SC(60), cy, SC(120), 1, C_GRID);
+  s_fill(cx, cy - SC(60), 1, SC(120), C_GRID);
+  // quote
+  static const char * const q[] = {"\"Give me a ping,", "Vasily.", "One ping only,", "please.\""};
+  for (int i = 0; i < 4; i++)
+    s_text_fit(SW / 2, SC(186) + i * SC(24) + (i >= 2 ? SC(6) : 0), q[i], T_SMALL, SW - SC(8), C_WHITE);
+  s_text_c(SW / 2, SH - SC(22), "v" EASYVNA_VERSION "  by OE4JHW", 1, 2, C_FG);
+}
+
+static void s_splash(void) {
+  if (SPLASH_OFF) return;
+  s_draw_fn = splash_draw;
+  s_render_all();
+  operation_requested = OP_NONE;
+  for (int t = 0; t < SPLASH_MS; t += 20) {
+    if (operation_requested || get_buttons()) break;      // skip
+    chThdSleepMilliseconds(20);
+  }
+  // wait until the key / touch that skipped it is released, so it does nothing else
+  while (get_buttons()) chThdSleepMilliseconds(10);
+  if (operation_requested & OP_TOUCH) touch_wait_release();
+  last_button = get_buttons();
+  last_button_down_ticks = chVTGetSystemTimeX();
+  operation_requested = OP_NONE;
+}
+
 //==============================================================================
 //                         Screen switching / public API
 //==============================================================================
@@ -2028,6 +2087,7 @@ void stick_ui_init(void) {
   s_theme_apply();
   cal_range_init();
   s_set_portrait();
+  s_splash();
   s_goto(&s_scr_menu);
   static const s_screen_t * const start[START_COUNT] = {NULL, &s_scr_free, &s_scr_ham, &s_scr_multi, &s_scr_single};
   if (config._reserved[0] < START_COUNT && start[config._reserved[0]])

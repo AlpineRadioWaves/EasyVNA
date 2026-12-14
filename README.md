@@ -8,7 +8,7 @@ and the measuring modes Single, Multi, HAM and Free (more to follow).
 [https://alpineradiowaves.github.io/EasyVNA/flasher/](https://alpineradiowaves.github.io/EasyVNA/flasher/)
 
 **Download:** firmware in [firmware/](firmware/) ·
-manual as PDF: [English](docs/EasyVNA_MANUAL_v0.4.3.pdf) · [Deutsch](docs/EasyVNA_HANDBUCH_v0.4.3.pdf)
+manual as PDF: [English](docs/EasyVNA_MANUAL_v0.4.4.pdf) · [Deutsch](docs/EasyVNA_HANDBUCH_v0.4.4.pdf)
 
 **Manual:** [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md)
 
@@ -27,11 +27,11 @@ SETUP -> Info shows the board (from EasyVNA 0.3.0 on).
 
 ## Status
 
-Version 0.4.3. The classic NanoVNA-D user interface is removed; everything is
+Version 0.4.4. The classic NanoVNA-D user interface is removed; everything is
 done in the Stick style user interface. Not yet tested on all hardware.
 
-Firmware files are named with the version: `EasyVNA_H_v0.4.3.bin`,
-`EasyVNA_H4_v0.4.3.bin`. Build them with `tools/release.sh` (output in `release/`).
+Firmware files are named with the version: `EasyVNA_H_v0.4.4.bin`,
+`EasyVNA_H4_v0.4.4.bin`. Build them with `tools/release.sh` (output in `release/`).
 
 ## Menu
 
@@ -90,7 +90,8 @@ touch a row to select it, touch it again: left - / middle OK / right +.
 * **Config**: Range for calibration (50 kHz to 60 ... 1500 MHz),
   Theme (Orange, Black/White, White/Black, Green; saved at once), rotate 180 degrees,
   IF bandwidth, velocity factor, Start (screen after power on: Menu, Free, HAM,
-  Multi, Single; saved at once), Date/Time (sub menu), brightness (H4),
+  Multi, Single; saved at once), Splash (3 s splash screen on / off),
+  Date/Time (sub menu), brightness (H4),
   touch calibration, DFU mode, save settings.
   Touch calibration runs in portrait: tap the two crosses.
 

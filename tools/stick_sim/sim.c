@@ -60,6 +60,7 @@ int plot_printf(char *s, int n, const char *fmt, ...){
 #define EVT_TOUCH_RELEASED 3
 #define OP_LEVER 1
 #define OP_TOUCH 2
+#define OP_NONE 0
 static int16_t last_touch_x, last_touch_y;
 static uint16_t last_button; static systime_t last_button_down_ticks; static uint8_t operation_requested;
 static uint16_t get_buttons(void){return 0;}
@@ -97,7 +98,8 @@ int main(void){ int tx, ty;
     s_goto(&s_scr_menu); s_render_all(); sprintf(nm, "40_theme%d_menu", th); save(nm);
     ham_band=5; s_goto(&s_scr_ham); model(7096000,57,12); ham_data(); s_render_all(); sprintf(nm, "41_theme%d_ham", th); save(nm);
   }
-  config._vna_mode = 0; s_theme_apply();
+  config._vna_mode = 1 << THEME_SHIFT; s_theme_apply(); s_draw_fn = splash_draw; s_render_all(); save("00b_splash_bw");
+  config._vna_mode = 0; s_theme_apply(); s_draw_fn = splash_draw; s_render_all(); save("00_splash");
   s_goto(&s_scr_menu); s_render_all(); save("01_menu");
   s_page=1; s_tile=2; s_dirty=1; s_render_all(); save("02_menu_tools");
   s_page=0; s_tile=0;
