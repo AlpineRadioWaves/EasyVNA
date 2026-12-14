@@ -49,6 +49,18 @@ Mit der falschen Datei bleibt der Bildschirm weiß. Dann einfach die andere Date
 
 ## 2. Firmware installieren
 
+### Am einfachsten: Web Flasher
+
+Mit Google Chrome oder Microsoft Edge am PC: **[EasyVNA Web Flasher](https://alpineradiowaves.github.io/EasyVNA/flasher/)** öffnen,
+NanoVNA in den DFU-Modus bringen (siehe unten, Schritt 1) und „Verbinden & Flashen“
+klicken. Der Flasher erkennt den Prozessor und wählt die passende Datei selbst aus.
+Einstellungen und Kalibrierungen im Gerät bleiben dabei erhalten.
+
+Unter Windows braucht der Browser für „STM32 BOOTLOADER“ eventuell den Treiber „WinUSB“.
+Er lässt sich mit dem Programm Zadig installieren.
+
+### Mit dfu-util oder anderen Programmen
+
 1. **DFU-Modus starten:** Gerät ausschalten, den Jog-Schalter **gedrückt halten** und
    einschalten. Der Bildschirm bleibt dunkel, das Gerät meldet sich am PC als
    „STM32 BOOTLOADER“. Ist EasyVNA schon installiert, geht es auch über

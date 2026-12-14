@@ -49,6 +49,18 @@ With the wrong file the screen stays white. Then just flash the other file.
 
 ## 2. Installing the firmware
 
+### Easiest: web flasher
+
+With Google Chrome or Microsoft Edge on a PC: open the **[EasyVNA web flasher](https://alpineradiowaves.github.io/EasyVNA/flasher/)**,
+put the NanoVNA into DFU mode (see step 1 below) and click "Connect & flash". The flasher
+detects the processor and picks the right file itself. Settings and calibrations in the
+device are kept.
+
+On Windows the browser may need the "WinUSB" driver for "STM32 BOOTLOADER". You can
+install it with the program Zadig.
+
+### With dfu-util or other programs
+
 1. **Enter DFU mode:** switch the device off, **hold the jog switch pressed** and switch
    it on. The screen stays dark and the PC sees a "STM32 BOOTLOADER". If EasyVNA is
    already installed you can also use SETUP → Config → DFU.

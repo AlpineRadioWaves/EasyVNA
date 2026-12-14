@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EasyVNA Web Flasher</title>
+<style>
+  :root { --or: #ff8a0a; --bg: #111; --card: #1c1c1c; --tx: #eee; --mut: #aaa; --ok: #19c219; --err: #ff4d4d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--tx); font: 16px/1.5 system-ui, "Segoe UI", Arial, sans-serif; }
+  header { border-bottom: 3px solid var(--or); padding: 18px 20px 12px; display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; color: var(--or); font-size: 28px; letter-spacing: 1px; }
+  header .sub { color: var(--mut); }
+  header .lang { margin-left: auto; }
+  header .lang button { background: none; border: 1px solid #555; color: var(--tx); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+  header .lang button.on { border-color: var(--or); color: var(--or); }
+  main { max-width: 760px; margin: 0 auto; padding: 20px; }
+  .card { background: var(--card); border: 1px solid #333; border-radius: 8px; padding: 16px 20px; margin: 0 0 16px; }
+  .card h2 { margin: 0 0 8px; font-size: 18px; color: var(--or); }
+  ol { margin: 4px 0; padding-left: 22px; }
+  label { display: block; padding: 6px 0; cursor: pointer; }
+  input[type=radio] { accent-color: var(--or); }
+  .mut { color: var(--mut); font-size: 14px; }
+  #flash { display: block; width: 100%; padding: 14px; font-size: 20px; font-weight: 600; color: #111; background: var(--or); border: 0; border-radius: 8px; cursor: pointer; }
+  #flash:disabled { background: #555; color: #999; cursor: default; }
+  .bar { height: 22px; background: #333; border-radius: 4px; overflow: hidden; margin: 12px 0 6px; }
+  .bar div { height: 100%; width: 0; background: var(--or); transition: width .2s; }
+  #status { min-height: 24px; font-weight: 600; }
+  #status.ok { color: var(--ok); } #status.err { color: var(--err); }
+  #log { background: #000; color: #9c9; font: 12px/1.4 ui-monospace, Consolas, monospace; padding: 8px; height: 150px; overflow: auto; border-radius: 4px; white-space: pre-wrap; margin-top: 8px; }
+  .warn { border-color: var(--err); }
+  a { color: var(--or); }
+  footer { text-align: center; color: var(--mut); font-size: 13px; padding: 10px 20px 30px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>EasyVNA</h1><span class="sub" data-t="subtitle"></span>
+  <span class="lang"><button id="l-de">DE</button> <button id="l-en">EN</button></span>
+</header>
+<main>
+  <div class="card warn" id="nousb" hidden><h2 data-t="nousb_h"></h2><p data-t="nousb"></p></div>
+
+  <div class="card">
+    <h2 data-t="s1_h"></h2>
+    <ol>
+      <li data-t="s1_a"></li>
+      <li data-t="s1_b"></li>
+      <li data-t="s1_c"></li>
+    </ol>
+    <p class="mut" data-t="s1_win"></p>
+  </div>
+
+  <div class="card">
+    <h2 data-t="s2_h"></h2>
+    <label><input type="radio" name="fw" value="auto" checked> <span data-t="fw_auto"></span></label>
+    <label><input type="radio" name="fw" value="H"> <span id="fw-H">NanoVNA-H</span></label>
+    <label><input type="radio" name="fw" value="H4"> <span id="fw-H4">NanoVNA-H4</span></label>
+    <label><input type="radio" name="fw" value="file"> <span data-t="fw_file"></span>
+      <input type="file" id="file" accept=".bin"></label>
+    <p class="mut" id="version"></p>
+  </div>
+
+  <div class="card">
+    <h2 data-t="s3_h"></h2>
+    <button id="flash" data-t="flash"></button>
+    <div class="bar"><div id="bar"></div></div>
+    <div id="status"></div>
+    <div id="log"></div>
+  </div>
+
+  <div class="card">
+    <h2 data-t="s4_h"></h2>
+    <p data-t="s4"></p>
+  </div>
+</main>
+<footer>
+  EasyVNA by OE4JHW · <a href="https://youtube.com/@AH6UN_OE4JHW">youtube.com/@AH6UN_OE4JHW</a> ·
+  <a href="https://github.com/AlpineRadioWaves/EasyVNA">GitHub</a> ·
+  <a id="manual" href="https://github.com/AlpineRadioWaves/EasyVNA/blob/main/docs/HANDBUCH.md" data-t="manual"></a> ·
+  DFU: <a href="https://github.com/devanlai/webdfu">webdfu</a> (ISC)
+</footer>
+
+<script src="dfu.js"></script>
+<script src="dfuse.js"></script>
+<script>
+"use strict";
+const TXT = {
+  de: {
+    subtitle: "Web Flasher für NanoVNA-H und NanoVNA-H4",
+    nousb_h: "Browser wird nicht unterstützt",
+    nousb: "Der Web Flasher braucht WebUSB. Bitte Google Chrome, Microsoft Edge oder einen anderen Chromium-Browser am PC verwenden (nicht Firefox oder Safari).",
+    s1_h: "1. NanoVNA in den DFU-Modus bringen",
+    s1_a: "NanoVNA ausschalten und per USB-Kabel mit dem PC verbinden.",
+    s1_b: "Den Jog-Schalter gedrückt halten und einschalten. Der Bildschirm bleibt dunkel. Mit installiertem EasyVNA geht es auch über SETUP → Config → DFU.",
+    s1_c: "Der PC erkennt jetzt ein Gerät „STM32 BOOTLOADER“.",
+    s1_win: "Windows: Falls der Browser das Gerät nicht anzeigt, mit dem Programm Zadig den Treiber „WinUSB“ für „STM32 BOOTLOADER“ installieren.",
+    s2_h: "2. Firmware wählen",
+    fw_auto: "Automatisch – passende Datei anhand des Prozessors (empfohlen)",
+    fw_file: "Eigene .bin-Datei:",
+    s3_h: "3. Flashen",
+    flash: "Verbinden & Flashen",
+    s4_h: "4. Danach",
+    s4: "Gerät aus- und wieder einschalten. Dann SETUP → Calib ausführen. Einstellungen bleiben erhalten, nach dem Umstieg von anderer Firmware muss neu kalibriert werden.",
+    manual: "Handbuch",
+    version: v => `Aktuelle Version: EasyVNA ${v}`,
+    st_select: "Gerät auswählen …",
+    st_connect: "Verbinde …",
+    st_detect: (cpu, kb) => `Erkannt: ${cpu} mit ${kb} KB Flash`,
+    st_load: f => `Lade ${f} …`,
+    st_erase: "Lösche …",
+    st_write: "Schreibe …",
+    st_done: "Fertig! Gerät aus- und einschalten.",
+    e_nodev: "Kein Gerät gewählt. Ist der NanoVNA im DFU-Modus?",
+    e_noflash: "Im Gerät wurde kein Bereich „Internal Flash“ gefunden.",
+    e_mismatch: (sel, det) => `Achtung: gewählt ist ${sel}, erkannt wurde ${det}. Abgebrochen. „Automatisch“ wählen.`,
+    e_nofile: "Bitte eine .bin-Datei auswählen.",
+    e_big: "Die Datei ist zu groß für dieses Gerät.",
+    e_fail: m => `Fehler: ${m}`,
+  },
+  en: {
+    subtitle: "Web flasher for NanoVNA-H and NanoVNA-H4",
+    nousb_h: "Browser not supported",
+    nousb: "The web flasher needs WebUSB. Please use Google Chrome, Microsoft Edge or another Chromium browser on a PC (not Firefox or Safari).",
+    s1_h: "1. Put the NanoVNA into DFU mode",
+    s1_a: "Switch the NanoVNA off and connect it to the PC with a USB cable.",
+    s1_b: "Hold the jog switch pressed and switch it on. The screen stays dark. With EasyVNA installed you can also use SETUP → Config → DFU.",
+    s1_c: "The PC now sees a device \"STM32 BOOTLOADER\".",
+    s1_win: "Windows: if the browser does not list the device, install the \"WinUSB\" driver for \"STM32 BOOTLOADER\" with the program Zadig.",
+    s2_h: "2. Choose the firmware",
+    fw_auto: "Automatic – right file for the processor (recommended)",
+    fw_file: "Own .bin file:",
+    s3_h: "3. Flash",
+    flash: "Connect & flash",
+    s4_h: "4. Afterwards",
+    s4: "Switch the device off and on. Then run SETUP → Calib. Settings are kept; after switching from another firmware calibrate again.",
+    manual: "Manual",
+    version: v => `Current version: EasyVNA ${v}`,
+    st_select: "Select the device …",
+    st_connect: "Connecting …",
+    st_detect: (cpu, kb) => `Detected: ${cpu} with ${kb} KB flash`,
+    st_load: f => `Loading ${f} …`,
+    st_erase: "Erasing …",
+    st_write: "Writing …",
+    st_done: "Done! Switch the device off and on.",
+    e_nodev: "No device selected. Is the NanoVNA in DFU mode?",
+    e_noflash: "No \"Internal Flash\" area found in the device.",
+    e_mismatch: (sel, det) => `Warning: you chose ${sel}, but ${det} was detected. Aborted. Choose "Automatic".`,
+    e_nofile: "Please choose a .bin file.",
+    e_big: "The file is too big for this device.",
+    e_fail: m => `Error: ${m}`,
+  },
+};
+let lang = (navigator.language || "de").startsWith("de") ? "de" : "en";
+let manifest = null;
+const $ = id => document.getElementById(id);
+const t = (k, ...a) => { const v = TXT[lang][k]; return typeof v === "function" ? v(...a) : v; };
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-t]").forEach(e => { e.textContent = t(e.dataset.t); });
+  $("l-de").classList.toggle("on", lang === "de");
+  $("l-en").classList.toggle("on", lang === "en");
+  if (manifest) $("version").textContent = t("version", manifest.version);
+  $("manual").href = "https://github.com/AlpineRadioWaves/EasyVNA/blob/main/docs/" + (lang === "de" ? "HANDBUCH.md" : "MANUAL.md");
+}
+$("l-de").onclick = () => { lang = "de"; applyLang(); };
+$("l-en").onclick = () => { lang = "en"; applyLang(); };
+
+function log(msg) { const l = $("log"); l.textContent += msg + "\n"; l.scrollTop = l.scrollHeight; }
+function status(msg, cls) { const s = $("status"); s.textContent = msg; s.className = cls || ""; }
+function progress(done, total) { $("bar").style.width = (total ? 100 * done / total : 0).toFixed(1) + "%"; }
+
+async function loadManifest() {
+  try {
+    const r = await fetch("../firmware/firmware.json", {cache: "no-store"});
+    manifest = await r.json();
+    for (const k of ["H", "H4"]) {
+      const f = manifest.files[k];
+      $("fw-" + k).textContent = `${f.name} (${f.cpu}) – ${f.file}`;
+    }
+  } catch (e) { log("firmware.json: " + e); }
+  applyLang();
+}
+
+// DFU functional descriptor (from webdfu dfu-util.js)
+async function dfuProperties(device) {
+  const data = await device.readConfigurationDescriptor(0);
+  const conf = dfu.parseConfigurationDescriptor(data);
+  for (const d of conf.descriptors)
+    if (d.bDescriptorType == 0x21 && d.hasOwnProperty("bcdDFUVersion"))
+      return {manifestationTolerant: (d.bmAttributes & 0x04) != 0, transferSize: d.wTransferSize, version: d.bcdDFUVersion};
+  return {manifestationTolerant: false, transferSize: 1024, version: 0x011a};
+}
+
+// Fill in interface names that the browser did not read (from webdfu dfu-util.js)
+async function fixInterfaceNames(usbDevice, interfaces) {
+  if (!interfaces.some(i => i.name == null)) return;
+  const tmp = new dfu.Device(usbDevice, interfaces[0]);
+  await tmp.device_.open();
+  await tmp.device_.selectConfiguration(1);
+  const map = await tmp.readInterfaceNames();
+  await tmp.close();
+  for (const i of interfaces)
+    if (i.name === null)
+      i.name = map[i.configuration.configurationValue][i["interface"].interfaceNumber][i.alternate.alternateSetting];
+}
+
+async function getFirmware(kind) {
+  const sel = document.querySelector("input[name=fw]:checked").value;
+  if (sel === "file") {
+    const f = $("file").files[0];
+    if (!f) throw new Error(t("e_nofile"));
+    return {name: f.name, data: await f.arrayBuffer()};
+  }
+  if (sel !== "auto" && sel !== kind)
+    throw new Error(t("e_mismatch", manifest.files[sel].name, manifest.files[kind].name));
+  const file = manifest.files[kind].file;
+  status(t("st_load", file));
+  const r = await fetch("../firmware/" + file, {cache: "no-store"});
+  if (!r.ok) throw new Error(file + ": HTTP " + r.status);
+  return {name: file, data: await r.arrayBuffer()};
+}
+
+async function flash() {
+  $("flash").disabled = true;
+  $("log").textContent = "";
+  progress(0, 1);
+  let device = null;
+  try {
+    status(t("st_select"));
+    let usb;
+    try {
+      usb = await navigator.usb.requestDevice({filters: [{vendorId: 0x0483, productId: 0xdf11}]});
+    } catch (e) { throw new Error(t("e_nodev")); }
+    status(t("st_connect"));
+    const interfaces = dfu.findDeviceDfuInterfaces(usb);
+    await fixInterfaceNames(usb, interfaces);
+    interfaces.forEach(i => log(`alt ${i.alternate.alternateSetting}: ${i.name}`));
+    const intf = interfaces.find(i => i.name && i.name.includes("Internal Flash"));
+    if (!intf) throw new Error(t("e_noflash"));
+
+    device = new dfu.Device(usb, intf);
+    await device.open();
+    const props = await dfuProperties(device);
+    device = new dfuse.Device(device.device_, device.settings);   // same open USB device
+    if (!device.memoryInfo) throw new Error(t("e_noflash"));
+    const flashBytes = device.memoryInfo.segments.reduce((s, g) => s + (g.end - g.start), 0);
+    const kb = Math.round(flashBytes / 1024);
+    const kind = kb > 128 ? "H4" : "H";
+    status(t("st_detect", manifest.files[kind].cpu, kb));
+    log(t("st_detect", manifest.files[kind].cpu, kb));
+
+    const fw = await getFirmware(kind);
+    log(`${fw.name}: ${fw.data.byteLength} bytes`);
+    if (fw.data.byteLength > flashBytes) throw new Error(t("e_big"));
+
+    let phase = "";
+    device.logDebug = () => {};
+    device.logInfo = m => {
+      log(m);
+      if (/Erasing/.test(m)) { phase = "erase"; status(t("st_erase")); }
+      if (/Copying/.test(m)) { phase = "write"; status(t("st_write")); }
+    };
+    device.logWarning = m => log("! " + m);
+    device.logError = m => log("ERROR " + m);
+    device.logProgress = (done, total) => {
+      // erase: 0..20 %, write: 20..100 %
+      if (phase === "erase") progress(0.2 * done, total);
+      else progress(0.2 * total + 0.8 * done, total);
+    };
+    device.startAddress = 0x08000000;
+    await device.do_download(props.transferSize || 2048, fw.data, props.manifestationTolerant);
+    progress(1, 1);
+    status(t("st_done"), "ok");
+    log(t("st_done"));
+  } catch (e) {
+    status(t("e_fail", e.message || e), "err");
+    log(String(e));
+  } finally {
+    try { if (device) await device.close(); } catch (e) {}
+    $("flash").disabled = false;
+  }
+}
+
+$("flash").onclick = flash;
+$("file").onchange = () => { document.querySelector("input[value=file]").checked = true; };
+if (!("usb" in navigator)) { $("nousb").hidden = false; $("flash").disabled = true; }
+loadManifest();
+</script>
+</body>
+</html>
