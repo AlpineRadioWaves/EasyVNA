@@ -17,11 +17,11 @@ SETUP -> Info shows the board (from EasyVNA 0.3.0 on).
 
 ## Status
 
-Version 0.3.5. The classic NanoVNA-D user interface is removed; everything is
+Version 0.3.6. The classic NanoVNA-D user interface is removed; everything is
 done in the Stick style user interface. Not yet tested on all hardware.
 
-Firmware files are named with the version: `EasyVNA_H_v0.3.5.bin`,
-`EasyVNA_H4_v0.3.5.bin`. Build them with `tools/release.sh` (output in `release/`).
+Firmware files are named with the version: `EasyVNA_H_v0.3.6.bin`,
+`EasyVNA_H4_v0.3.6.bin`. Build them with `tools/release.sh` (output in `release/`).
 
 ## Menu
 
@@ -42,7 +42,7 @@ The Stick Pro has six keys, the NanoVNA a jog switch and a touch screen:
 | < / > | jog left / right (hold to repeat) |
 | OK (start/stop, confirm) | jog push |
 | Double OK (measure in a loop) | jog double push |
-| Back / main menu | jog long push, or the BACK button top left |
+| Back / main menu | jog long push, or the BACK button bottom left |
 | - / + | touch left / right third of the screen |
 | OK | touch center of the screen |
 
@@ -58,7 +58,8 @@ touch a row to select it, touch it again: left - / middle OK / right +.
 * **Single**: 5 pages (SWR/RL, |Z| R X, L C series, parallel, phase).
 * **Multi**: rates every HAM band from 1 to 5 stars
   (5: SWR <= 1.1, 4: <= 1.15, 3: <= 1.3, 2: <= 1.7, 1: <= 3.0). IARU Region 1.
-* **HAM**: SWR chart of a band; - / + switches to Free mode.
+* **HAM**: SWR chart of a band; the arrows top left / right (or < / >) change
+  the band, - / + switches to Free mode.
 * **Free**, **R&X**, **RLoss**, **cLoss**, **Smith**, **S21**, **|Z|**, **Phase**:
   charts with center and span; < / > move the center, - / + change the span.
   They share center and span.
