@@ -275,12 +275,16 @@ static THD_FUNCTION(Thread1, arg)
     }
     request_to_redraw(REDRAW_BATTERY);
 #ifndef DEBUG_CONSOLE_SHOW
+#if defined(__STICK_UI__) && defined(__EASY_ONLY__)
+    stick_ui_draw(completed);
+#else
 #ifdef __STICK_UI__
     if (stick_ui_active) stick_ui_draw(completed);
     else
 #endif
     // plot trace and other indications as raster
     draw_all();
+#endif
 #endif
   }
 }

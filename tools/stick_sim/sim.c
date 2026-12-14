@@ -5,6 +5,13 @@ float measured[2][SWEEP_POINTS_MAX][2];
 uint16_t cal_status = CALSTAT_APPLY;
 typeof(config) config;
 static freq_t f0 = 7000000, f1 = 7200000;
+uint16_t lastsaveid = 0; freq_t cal_frequency0 = 50000, cal_frequency1 = 450000000;
+static properties_t slot0 = {50000, 450000000};
+const properties_t *get_properties(uint32_t id){return id==0||id==2?&slot0:NULL;}
+int caldata_save(uint32_t id){(void)id;return 0;} int caldata_recall(uint32_t id){(void)id;return 0;}
+void cal_collect(uint16_t t){(void)t;} void cal_done(void){}
+void set_bandwidth(uint16_t b){config._bandwidth=b;} uint32_t get_bandwidth_frequency(uint16_t b){return 8000/(b+1);}
+void ui_touch_cal_exec(void){}
 uint16_t props_mode; uint8_t velocity_factor = 66;
 freq_t get_sweep_frequency(int t){return t==ST_START?f0:t==ST_SPAN?f1-f0:f1;}
 freq_t getFrequency(uint16_t i){return f0 + (uint64_t)(f1-f0)*i/(sweep_points-1);}
@@ -81,6 +88,7 @@ static void save(const char*name){
   for(int i=0;i<PW*PH;i++){uint16_t c=fb[i]; fputc((c>>8)&0xf8,f); fputc((c>>3)&0xfc,f); fputc((c<<3)&0xf8,f);} fclose(f);
 }
 int main(void){
+  cal_status = CALSTAT_APPLY;
   s_goto(&s_scr_menu); s_render_all(); save("01_menu");
   s_page=1; s_tile=2; s_dirty=1; s_render_all(); save("02_menu_tools");
   s_page=0; s_tile=0;
@@ -100,6 +108,20 @@ int main(void){
   bd_lim=0; free_set_center_span(14175000,2000000); s_goto(&s_scr_bound); model(14175000,80,12); free_data(); s_render_all(); save("15_bound_fail"); bd_lim=1;
   free_set_center_span(7100000,2000000); s_goto(&s_scr_rx); model(7096000,57,12); free_data(); s_render_all(); save("16_rx");
   s_goto(&s_scr_rloss); model(7096000,57,12); free_data(); s_render_all(); save("17_rloss");
+  free_set_center_span(7100000,2000000); model(7096000,57,12);
+  s_goto(&s_scr_smith); free_data(); s_render_all(); save("19_smith");
+  s_goto(&s_scr_s21); for(int i=0;i<sweep_points;i++){float f=getFrequency(i); float d=(f-7.1e6f)/4e5f; float a=0.9f/(1+d*d*d*d); measured[1][i][0]=a; measured[1][i][1]=0;} free_data(); s_render_all(); save("20_s21");
+  model(7096000,57,12); s_goto(&s_scr_zabs); free_data(); s_render_all(); save("21_zabs");
+  s_goto(&s_scr_phase); free_data(); s_render_all(); save("22_phase");
+  free_set_center_span(15000000,30000000); s_goto(&s_scr_closs); for(int i=0;i<sweep_points;i++){float f=getFrequency(i); float g=powf(10,-2*0.03f*sqrtf(f/1e6f)/20); measured[0][i][0]=g; measured[0][i][1]=0;} free_data(); s_render_all(); save("23_closs");
+  cb_mode=CB_LEN; s_goto(&s_scr_menu); s_scr=&s_scr_clen; s_draw_fn=cb_draw; cb_state=CS_DONE; cb_fq=4.05e6f; s_render_all(); save("24_clen");
+  cb_mode=CB_STUB; s_draw_fn=cb_draw; s_scr=&s_scr_stub; cb_fq=7.02e6f; s_render_all(); save("25_stub");
+  cb_mode=CB_IMP; s_draw_fn=cb_draw; s_scr=&s_scr_cimp; cb_z0=51.3f; s_render_all(); save("26_cimp");
+  s_goto(&s_scr_cal); cal_status=CALSTAT_OPEN|CALSTAT_SHORT; ls_sel=3; s_render_all(); save("27_calib");
+  s_goto(&s_scr_mem); s_render_all(); save("28_memory");
+  s_goto(&s_scr_cfg); ls_sel=1; s_render_all(); save("29_config");
+  s_message="Calibration saved"; s_render_all(); save("30_popup"); s_message=NULL;
+  s_page=4; s_tile=0; s_goto(&s_scr_menu); s_render_all(); save("31_menu_setup");
   s_goto(&s_scr_tdr); for(int i=0;i<sweep_points;i++){float d=td_dist(i); float v=0.08f*expf(-i*0.8f)+0.85f*expf(-(d-31.5f)*(d-31.5f)/2.0f); measured[0][i][0]=v; measured[0][i][1]=0;} td_data(); s_render_all(); save("18_tdr");
   return 0;
 }

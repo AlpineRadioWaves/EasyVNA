@@ -96,6 +96,8 @@
 //#define __VNA_Z_RENORMALIZATION__
 // EasyVNA: RigExpert Stick Pro style user interface (portrait display)
 #define __STICK_UI__
+// EasyVNA: no classic NanoVNA-D user interface (linker drops its code)
+#define __EASY_ONLY__
 
 /*
  * Submodules defines

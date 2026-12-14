@@ -12,14 +12,26 @@ Supported hardware: NanoVNA-H (STM32F072, 2.8") and NanoVNA-H4 (STM32F303, 4").
 
 Choose the firmware by the processor, not by the label on the case: some
 4" devices sold as "H4" use the NanoVNA-H board (STM32F072, 320x240 display).
-The "Board:" line in Classic -> CONFIG -> VERSION shows it.
+SETUP -> Info shows the board (from EasyVNA 0.3.0 on).
 `EasyVNA_H.bin` is for STM32F072, `EasyVNA_H4.bin` for STM32F303.
 
 ## Status
 
-Version 0.2: main menu, SHEET (Single, Multi, HAM, Free) and
-TOOLS (Bound, TDR, R&X, RLoss). CABLE (StubT, cLen, cImp, cLoss) follows.
-Not yet tested on real hardware.
+Version 0.3.0. The classic NanoVNA-D user interface is removed; everything is
+done in the Stick style user interface. Not yet tested on all hardware.
+
+Firmware files are named with the version: `EasyVNA_H_v0.3.0.bin`,
+`EasyVNA_H4_v0.3.0.bin`. Build them with `tools/release.sh` (output in `release/`).
+
+## Menu
+
+| Page  | Tiles |
+|---|---|
+| SHEET | Single, Multi, HAM, Free |
+| TOOLS | Bound, TDR, R&X, RLoss |
+| CABLE | StubT, cLen, cImp, cLoss |
+| EXTRA | Smith, S21, \|Z\|, Phase |
+| SETUP | Calib, Memory, Config, Info |
 
 ## Controls
 
@@ -35,32 +47,35 @@ The Stick Pro has six keys, the NanoVNA a jog switch and a touch screen:
 | OK | touch center of the screen |
 
 Main menu: touch a tile to start it, touch the top or bottom tab to change the
-page (SHEET, TOOLS, CABLE, SETUP). Touch the frequency at the top of Single or
-Free mode to enter it digit by digit; touch the band name in HAM mode to change
-the band.
+page. Touch the frequency at the top of Single, Free style screens or StubT to
+enter it digit by digit; touch the band name in HAM mode to change the band.
 
-SETUP page:
-* **Calib** opens the classic calibration menu (50 kHz - 450 MHz).
-* **Rotate** turns the portrait display by 180 degrees (saved).
-* **Classic** switches to the classic NanoVNA-D user interface;
-  the menu entry **EASY UI** brings you back.
-* **Info** shows the version.
+Lists (Calib, Memory, Config): < / > select a row, push runs it,
+touch a row to select it, touch it again: left - / middle OK / right +.
 
-TOOLS:
-* **Bound** shows the range where SWR stays below a limit (- / + : 1.5, 2.0,
-  2.5, 3.0) with a red/green bar, lower and upper edge and bandwidth.
-* **TDR** shows reflection over distance; - / + range 5 ... 500 m,
+## Modes
+
+* **Single**: 5 pages (SWR/RL, |Z| R X, L C series, parallel, phase).
+* **Multi**: rates every HAM band from 1 to 5 stars
+  (5: SWR <= 1.1, 4: <= 1.15, 3: <= 1.3, 2: <= 1.7, 1: <= 3.0). IARU Region 1.
+* **HAM**: SWR chart of a band; - / + switches to Free mode.
+* **Free**, **R&X**, **RLoss**, **cLoss**, **Smith**, **S21**, **|Z|**, **Phase**:
+  charts with center and span; < / > move the center, - / + change the span.
+  They share center and span.
+* **Bound**: range where SWR stays below a limit (- / + : 1.5 ... 3.0),
+  red/green bar, edges and bandwidth.
+* **TDR**: reflection over distance; - / + range 5 ... 500 m, < / > velocity factor.
+* **cLen**: cable length from the lambda/4 resonance (open or shorted end),
   < / > velocity factor.
-* **R&X** and **RLoss** are charts with the same controls as Free mode.
+* **StubT**: lambda/4 stub tuning: target frequency, resonance and how much to cut.
+* **cImp**: cable impedance (|Z| at lambda/8).
+* **Calib**: range (50 kHz to 60 ... 1500 MHz), Open, Short, Load, Thru,
+  Done (saves to the selected slot), Reset.
+* **Memory**: load / save calibration and settings slots.
+* **Config**: rotate 180 degrees, IF bandwidth, velocity factor, brightness (H4),
+  date and time, touch calibration, DFU mode, save settings.
 
-Multi mode rates every HAM band from 1 to 5 stars
-(5: SWR <= 1.1, 4: <= 1.15, 3: <= 1.3, 2: <= 1.7, 1: <= 3.0).
-HAM bands follow IARU Region 1.
-
-On the NanoVNA-H some classic features are left out to make room
-(measure module, UART console, TIFF screenshots, remote desktop, grid values,
-SD card file browser; saving to SD card still works).
-USB control (NanoVNA-Saver etc.), SD card and calibration are kept.
+USB control (NanoVNA-Saver, NanoVNA-App via console commands) is kept.
 
 ## Screen preview on the PC
 

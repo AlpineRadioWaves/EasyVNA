@@ -85,7 +85,7 @@ void set_sweep_frequency(int t, freq_t f);
 #define CALSTAT_APPLY (1<<8)
 extern uint16_t cal_status;
 int16_t adc_vbat_read(void);
-struct {uint32_t _vna_mode;} extern config;
+struct {uint32_t _vna_mode; uint16_t _bandwidth;} extern config;
 #define VNA_MODE_FLIP_DISPLAY 3
 #define VNA_MODE(i) (config._vna_mode&(1<<(i)))
 void lcd_set_rotation(uint8_t r);
@@ -95,4 +95,31 @@ void lcd_bulk(int x,int y,int w,int h);
 int plot_printf(char *s, int n, const char *fmt, ...);
 systime_t chVTGetSystemTimeX(void);
 void chThdSleepMilliseconds(int ms);
+#define CAL_LOAD 0
+#define CAL_OPEN 1
+#define CAL_SHORT 2
+#define CAL_THRU 3
+#define CALSTAT_LOAD (1<<0)
+#define CALSTAT_OPEN (1<<1)
+#define CALSTAT_SHORT (1<<2)
+#define CALSTAT_THRU (1<<3)
+#define CALSTAT_ENHANCED_RESPONSE (1<<10)
+#define SAVEAREA_MAX 5
+#define NO_SAVE_SLOT ((uint16_t)(-1))
+typedef struct {freq_t _cal_frequency0, _cal_frequency1;} properties_t;
+const properties_t *get_properties(uint32_t id);
+int caldata_save(uint32_t id);
+int caldata_recall(uint32_t id);
+void cal_collect(uint16_t t);
+void cal_done(void);
+extern uint16_t lastsaveid;
+extern freq_t cal_frequency0, cal_frequency1;
+#define BANDWIDTH_1000 7
+#define BANDWIDTH_333 23
+#define BANDWIDTH_100 79
+#define BANDWIDTH_30 255
+void set_bandwidth(uint16_t b);
+uint32_t get_bandwidth_frequency(uint16_t b);
+void ui_touch_cal_exec(void);
+#define BOARD_NAME "NanoVNA-H"
 #define __STICK_UI__

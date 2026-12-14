@@ -1074,7 +1074,9 @@ void apply_VNA_mode(uint16_t idx, vna_mode_ops operation) {
 #ifdef __FLIP_DISPLAY__
     case VNA_MODE_FLIP_DISPLAY:
       lcd_set_flip(VNA_MODE(VNA_MODE_FLIP_DISPLAY));
+#ifndef __EASY_ONLY__
       draw_all();
+#endif
     break;
 #endif
   }
@@ -2560,11 +2562,11 @@ const menuitem_t menu_config[] = {
   { MT_NEXT, 0, NULL, menu_back } // next-> menu_back
 };
 
-#ifdef __STICK_UI__
+#if defined(__STICK_UI__) && !defined(__EASY_ONLY__)
 static void menu_easy_ui_cb(uint16_t data);
 #endif
 const menuitem_t menu_top[] = {
-#ifdef __STICK_UI__
+#if defined(__STICK_UI__) && !defined(__EASY_ONLY__)
   { MT_CALLBACK,0, "EASY UI",   menu_easy_ui_cb },
 #endif
   { MT_SUBMENU, 0, "DISPLAY",   menu_display },
@@ -3737,7 +3739,10 @@ static void ui_process_touch(void) {
 void ui_process(void) {
 //if (ui_mode >= UI_END) return; // for safe
 #ifdef __STICK_UI__
-  if (stick_ui_active) {
+#ifndef __EASY_ONLY__
+  if (stick_ui_active)
+#endif
+  {
     stick_ui_input();
     touch_start_watchdog();
     operation_requested = OP_NONE;

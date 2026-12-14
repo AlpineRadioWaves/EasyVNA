@@ -56,6 +56,7 @@
 #define C_SEL         RGB565(110,  55,   0)      // selected tile
 #define C_MARK        RGB565(255,  64,  64)      // minimum marker
 #define C_LOW         RGB565(255,   0,   0)      // battery low / warnings
+#define C_OK          RGB565(  0, 220,   0)      // good result
 
 // Special glyphs inside strings (drawn as vectors)
 #define G_MIN         "\x01"                     // "^" minimum sign
@@ -65,7 +66,7 @@
 #define G_AT          "\x05"                     // "@"
 
 // Calibration range used when calibration is started from EasyVNA
-#define EASYVNA_VERSION     "0.1"
+#define EASYVNA_VERSION     "0.3.0"
 #define STICK_CAL_START     50000U
 #define STICK_CAL_STOP  450000000U
 
@@ -235,10 +236,24 @@ static void s_text_fit(int cx, int y, const char *s, int sx, int sy, int max_w, 
   s_text_c(cx, y, s, sx, sy, c);
 }
 
+// Right aligned text, x scale reduced until it fits into max_w
+static void s_text_rfit(int rx, int y, const char *s, int sx, int sy, int max_w, pixel_t c) {
+  while (sx > 1 && s_text_w(s, sx, sy) > max_w) sx--;
+  s_text_r(rx, y, s, sx, sy, c);
+}
+
 //==============================================================================
 //                              Render engine
 //==============================================================================
 static void (*s_draw_fn)(void);
+static const char *s_message;            // popup message, cleared by any key
+
+static void s_draw_popup(void) {
+  int h = SC(70), y = SH / 2 - h / 2;
+  s_fill(SC(10), y, SW - SC(20), h, C_BG);
+  s_rect(SC(10), y, SW - SC(20), h, 3, C_FG);
+  s_text_fit(SW / 2, y + (h - s_text_h(T_MED)) / 2, s_message, T_MED, SW - SC(30), C_FG);
+}
 
 static void s_render(int y0, int y1) {
   if (s_draw_fn == NULL) return;
@@ -247,6 +262,7 @@ static void s_render(int y0, int y1) {
     band_y1 = y + SBAND_H > y1 ? y1 : y + SBAND_H;
     s_fill(0, band_y0, SW, band_y1 - band_y0, C_BG);
     s_draw_fn();
+    if (s_message) s_draw_popup();
     lcd_bulk(0, band_y0, SW, band_y1 - band_y0);
   }
 }
@@ -307,6 +323,12 @@ static void s_fmt_span(char *buf, int len, freq_t f) {
   if (f >= 1000000 && f % 1000000 == 0) plot_printf(buf, len, "%uM", f / 1000000);
   else if (f >= 1000000)                plot_printf(buf, len, "%u.%uM", f / 1000000, (f / 100000) % 10);
   else                                  plot_printf(buf, len, "%uk", f / 1000);
+}
+
+// Frequency range in MHz like "0.05-450M"
+static void s_fmt_range(char *buf, int len, freq_t f0, freq_t f1) {
+  plot_printf(buf, len, f0 < 1000000 ? "0.%02u-%uM" : "%u-%uM",
+              f0 < 1000000 ? f0 / 10000 : f0 / 1000000, (f1 + 500000) / 1000000);
 }
 
 static void s_fmt_swr(char *buf, int len, float swr) {
@@ -414,6 +436,9 @@ typedef struct {
 
 static const s_screen_t *s_scr;
 static void s_goto(const s_screen_t *scr);
+
+static void s_set_portrait(void);
+static void s_popup(const char *msg);
 
 // Shared layout of chart screens
 #define CH_TITLE_Y     SC(4)
@@ -540,16 +565,16 @@ static void s_draw_chart_frame(const char *title, const char *value) {
 //------------------------------------------------------------------------------
 //                                Main menu
 //------------------------------------------------------------------------------
-enum {P_SHEET = 0, P_TOOLS, P_CABLE, P_SETUP, P_COUNT};
-static const char * const s_page_name[P_COUNT] = {"SHEET", "TOOLS", "CABLE", "SETUP"};
+enum {P_SHEET = 0, P_TOOLS, P_CABLE, P_EXTRA, P_SETUP, P_COUNT};
+static const char * const s_page_name[P_COUNT] = {"SHEET", "TOOLS", "CABLE", "EXTRA", "SETUP"};
 static const char * const s_tile_name[P_COUNT][4] = {
-  {"Single", "Multi", "HAM",   "Free"},
-  {"Bound",  "TDR",   "R&X",   "RLoss"},
-  {"StubT",  "cLen",  "cImp",  "cLoss"},
-  {"Calib",  "Rotate","Classic","Info"},
+  {"Single", "Multi",  "HAM",    "Free"},
+  {"Bound",  "TDR",    "R&X",    "RLoss"},
+  {"StubT",  "cLen",   "cImp",   "cLoss"},
+  {"Smith",  "S21",    "|Z|",    "Phase"},
+  {"Calib",  "Memory", "Config", "Info"},
 };
 static uint8_t s_page, s_tile;
-static const char *s_message;            // popup message over menu
 
 #define MN_STATUS_H    SC(26)
 #define MN_TAB_H       SC(34)
@@ -588,6 +613,11 @@ static void s_menu_draw(void) {
   s_text(SC(4), SC(4), "EasyVNA", T_SMALL, C_FG);
   if (!(cal_status & CALSTAT_APPLY))
     s_text(SC(100), SC(4), "NO CAL", T_SMALL, C_LOW);
+  else {
+    char buf[16];
+    s_fmt_range(buf, sizeof buf, cal_frequency0, cal_frequency1);
+    s_text(SC(96), SC(6), buf, 1, 2, C_FG);
+  }
   s_draw_battery();
   s_fill(0, MN_STATUS_H - 2, SW, 2, C_FG);
   // tabs
@@ -610,44 +640,24 @@ static void s_menu_draw(void) {
   }
   s_fill(SW / 2 - 1, MN_TILE_TOP, 2, 2 * MN_TILE_H, C_WHITE);
   s_fill(0, MN_TILE_TOP + MN_TILE_H - 1, SW, 2, C_WHITE);
-  // popup
-  if (s_message) {
-    int h = SC(70), y = SH / 2 - h / 2;
-    s_fill(SC(10), y, SW - SC(20), h, C_BG);
-    s_rect(SC(10), y, SW - SC(20), h, 3, C_FG);
-    s_text_fit(SW / 2, y + (h - s_text_h(T_MED)) / 2, s_message, T_MED, SW - SC(30), C_FG);
-  }
 }
 
 static const s_screen_t s_scr_single, s_scr_multi, s_scr_ham, s_scr_free, s_scr_info;
 static const s_screen_t s_scr_bound, s_scr_tdr, s_scr_rx, s_scr_rloss;
-static void s_enter_classic(bool calibrate);
+static const s_screen_t s_scr_stub, s_scr_clen, s_scr_cimp, s_scr_closs;
+static const s_screen_t s_scr_smith, s_scr_s21, s_scr_zabs, s_scr_phase;
+static const s_screen_t s_scr_cal, s_scr_mem, s_scr_cfg;
+
+static const s_screen_t * const s_tile_scr[P_COUNT][4] = {
+  {&s_scr_single, &s_scr_multi, &s_scr_ham,  &s_scr_free},
+  {&s_scr_bound,  &s_scr_tdr,   &s_scr_rx,   &s_scr_rloss},
+  {&s_scr_stub,   &s_scr_clen,  &s_scr_cimp, &s_scr_closs},
+  {&s_scr_smith,  &s_scr_s21,   &s_scr_zabs, &s_scr_phase},
+  {&s_scr_cal,    &s_scr_mem,   &s_scr_cfg,  &s_scr_info},
+};
 
 static void s_menu_start(void) {
-  if (s_message) {s_message = NULL; s_dirty = 1; return;}
-  switch (s_page * 4 + s_tile) {
-    case P_SHEET*4 + 0: s_goto(&s_scr_single); return;
-    case P_SHEET*4 + 1: s_goto(&s_scr_multi);  return;
-    case P_SHEET*4 + 2: s_goto(&s_scr_ham);    return;
-    case P_SHEET*4 + 3: s_goto(&s_scr_free);   return;
-    case P_TOOLS*4 + 0: s_goto(&s_scr_bound);  return;
-    case P_TOOLS*4 + 1: s_goto(&s_scr_tdr);    return;
-    case P_TOOLS*4 + 2: s_goto(&s_scr_rx);     return;
-    case P_TOOLS*4 + 3: s_goto(&s_scr_rloss);  return;
-    case P_SETUP*4 + 0: s_enter_classic(true); return;
-    case P_SETUP*4 + 1:
-      config._vna_mode ^= 1 << VNA_MODE_FLIP_DISPLAY;
-      lcd_set_rotation(VNA_MODE(VNA_MODE_FLIP_DISPLAY) ? 3 : 1);
-      config_save();
-      s_dirty = 1;
-      return;
-    case P_SETUP*4 + 2: s_enter_classic(false); return;
-    case P_SETUP*4 + 3: s_goto(&s_scr_info);   return;
-    default:
-      s_message = "Coming soon";
-      s_dirty = 1;
-      return;
-  }
+  s_goto(s_tile_scr[s_page][s_tile]);
 }
 
 static void s_menu_key(uint8_t key, uint8_t rep) {
@@ -660,12 +670,10 @@ static void s_menu_key(uint8_t key, uint8_t rep) {
     case K_BACK:  s_page = (s_page + 1) % P_COUNT; break;
     case K_OK:    s_menu_start(); return;
   }
-  s_message = NULL;
   s_dirty = 1;
 }
 
 static uint8_t s_menu_tap(int x, int y) {
-  if (s_message)                     return K_OK;
   if (y < MN_TILE_TOP)               return K_MINUS;   // header: previous page
   if (y >= MN_TILE_BOT)              return K_PLUS;    // footer: next page
   s_tile = (x >= SW / 2 ? 1 : 0) + (y >= MN_TILE_TOP + MN_TILE_H ? 2 : 0);
@@ -989,56 +997,162 @@ static void free_data(void) {
   s_dirty = 1;
 }
 
-enum {FV_SWR = 0, FV_RLOSS, FV_RX, FV_BOUND};
+enum {FV_SWR = 0, FV_RLOSS, FV_RX, FV_BOUND, FV_S21, FV_Z, FV_PHASE, FV_CLOSS, FV_SMITH};
 static uint8_t fr_view;                // what Free style screen shows
 
-static void free_draw(void) {
-  char title[24], value[24], t[12];
+static float s_val_s21(int i)   {float g = measured[1][i][0] * measured[1][i][0] + measured[1][i][1] * measured[1][i][1];
+                                 return g > 1e-12f ? vna_log10f_x_10(g) : -120.0f;}
+static float s_val_z(int i)     {float r, x; s_z(measured[0][i][0], measured[0][i][1], &r, &x); return vna_sqrtf(r * r + x * x);}
+static float s_val_ph(int i)    {return vna_atan2f_deg(measured[0][i][1], measured[0][i][0]);}
+static float s_val_closs(int i) {return -s_val_s11(i) / 2.0f;}
+
+// Index of maximum (sign = +1) of a value function
+static int s_find_max(s_val_t v, float *m) {
+  int idx = 0; *m = -1e30f;
+  for (int i = 0; i < sweep_points; i++) {float a = v(i); if (a > *m) {*m = a; idx = i;}}
+  return idx;
+}
+
+// Smallest "nice" scale >= m
+static float s_scale_up(float m) {
+  static const uint16_t sc[] = {1, 2, 5, 10, 25, 50, 100, 200, 500, 1000, 2000, 5000};
+  for (uint32_t k = 0; k < sizeof sc / sizeof sc[0]; k++) if (sc[k] >= m) return sc[k];
+  return 5000;
+}
+
+static void free_title(char *title, int len) {
+  char t[12];
   uint32_t khz = (fr_center + 500) / 1000;
   s_fmt_span(t, sizeof t, fr_span / 2);
-  plot_printf(title, sizeof title, "%u.%03u" G_PM "%s", khz / 1000, khz % 1000, t);
-  int mid = sweep_points / 2;
-  float r = 0, x = 0;
+  plot_printf(title, len, "%u.%03u" G_PM "%s", khz / 1000, khz % 1000, t);
+}
+
+static void free_draw(void) {
+  char title[24], value[24];
+  free_title(title, sizeof title);
+  int mid = sweep_points / 2, mk = fr_min_idx;
+  float r = 0, x = 0, m = 0;
+  s_val_t tr = s_val_swr, tr2 = NULL;
+  const char *fmt = "%.0f";
   if (fr_valid) s_z(measured[0][mid][0], measured[0][mid][1], &r, &x);
-  if (!fr_valid)
-    plot_printf(value, sizeof value, s_loop ? "loop..." : "...");
-  else if (fr_view == FV_SWR) {
-    char a[8], b[8];
-    s_fmt_swr(a, sizeof a, s_val_swr(mid));
-    s_fmt_swr(b, sizeof b, fr_min_swr);
-    plot_printf(value, sizeof value, "SWR%s " G_MIN "%s", a, b);
-  } else if (fr_view == FV_RLOSS)
-    plot_printf(value, sizeof value, "RL%.1f " G_MIN "%.1f", -s_val_s11(mid), -s_val_s11(fr_min_idx));
-  else
-    plot_printf(value, sizeof value, "R%.0f X%+.0f", r, x);
-  s_draw_chart_frame(title, value);
-  if (fr_view == FV_SWR) s_set_swr_axis();
-  else if (fr_view == FV_RLOSS) s_set_lin_axis(-40.0f, 0.0f);
-  else {
-    // R&X: symmetric axis, auto scale
-    static const uint16_t sc[] = {25, 50, 100, 200, 500, 1000, 2000, 5000};
-    float m = 0;
-    for (int i = 0; fr_valid && i < sweep_points; i++) {
-      float a = vna_fabsf(s_val_r(i)), b = vna_fabsf(s_val_x(i));
-      if (a > m) m = a;
-      if (b > m) m = b;
+  value[0] = 0;
+  switch (fr_view) {
+    case FV_SWR: {
+      char a[8], b[8];
+      s_set_swr_axis();
+      s_fmt_swr(a, sizeof a, s_val_swr(mid));
+      s_fmt_swr(b, sizeof b, fr_min_swr);
+      plot_printf(value, sizeof value, "SWR%s " G_MIN "%s", a, b);
+      break;
     }
-    uint32_t k = 0;
-    while (k < sizeof sc / sizeof sc[0] - 1 && sc[k] < m) k++;
-    s_set_lin_axis(-(float)sc[k], (float)sc[k]);
+    case FV_RLOSS:
+      s_set_lin_axis(-40.0f, 0.0f);
+      tr = s_val_s11;
+      plot_printf(value, sizeof value, "RL%.1f " G_MIN "%.1f", -s_val_s11(mid), -s_val_s11(fr_min_idx));
+      break;
+    case FV_RX:
+      for (int i = 0; fr_valid && i < sweep_points; i++) {
+        float a = vna_fabsf(s_val_r(i)), b = vna_fabsf(s_val_x(i));
+        if (a > m) m = a;
+        if (b > m) m = b;
+      }
+      m = s_scale_up(m);
+      s_set_lin_axis(-m, m);
+      tr = s_val_r; tr2 = s_val_x; mk = -1;
+      plot_printf(value, sizeof value, "R%.0f X%+.0f", r, x);
+      break;
+    case FV_S21: {
+      mk = fr_valid ? s_find_max(s_val_s21, &m) : -1;
+      float top = fr_valid ? 10.0f * (int)((m + 1000.0f) / 10.0f + 1) - 1000.0f : 0.0f;
+      s_set_lin_axis(top - 60.0f, top);
+      tr = s_val_s21;
+      plot_printf(value, sizeof value, "%.1fdB " G_MIN "%.1f", s_val_s21(mid), m);
+      break;
+    }
+    case FV_Z:
+      if (fr_valid) s_find_max(s_val_z, &m);
+      s_set_lin_axis(0.0f, s_scale_up(m));
+      tr = s_val_z; mk = -1;
+      plot_printf(value, sizeof value, "|Z|%.1f", s_val_z(mid));
+      break;
+    case FV_PHASE:
+      s_set_lin_axis(-180.0f, 180.0f);
+      tr = s_val_ph; mk = -1;
+      plot_printf(value, sizeof value, "%.1f" S_DEGREE, s_val_ph(mid));
+      break;
+    case FV_CLOSS:
+      if (fr_valid) s_find_max(s_val_closs, &m);
+      m = s_scale_up(m);
+      s_set_lin_axis(0.0f, m);
+      if (m < 5) fmt = "%.1f";
+      tr = s_val_closs; mk = -1;
+      plot_printf(value, sizeof value, "Loss %.2fdB", s_val_closs(mid));
+      break;
   }
-  s_chart_grid(4, "%.0f");
+  if (!fr_valid) plot_printf(value, sizeof value, s_loop ? "loop..." : "...");
+  s_draw_chart_frame(title, value);
+  s_chart_grid(4, fmt);
   if (!fr_valid) return;
-  s_chart_markers(mid, fr_view == FV_RX ? -1 : fr_min_idx);
-  if (fr_view == FV_SWR)        s_trace(s_val_swr, C_FG);
-  else if (fr_view == FV_RLOSS) s_trace(s_val_s11, C_FG);
-  else {
-    s_trace(s_val_x, C_WHITE);
-    s_trace(s_val_r, C_FG);
+  s_chart_markers(mid, mk);
+  if (tr2) {
+    s_trace(tr2, C_WHITE);
     s_text(CH_LEFT + SC(4), CH_TOP + SC(2), "R", T_SMALL, C_FG);
     s_text(CH_LEFT + SC(22), CH_TOP + SC(2), "X", T_SMALL, C_WHITE);
   }
+  s_trace(tr, C_FG);
   if (s_loop) s_text(SW - SC(14), SC(2), "L", T_SMALL, C_WHITE);
+}
+
+//------------------------------------------------------------------------------
+//                              Smith chart
+//------------------------------------------------------------------------------
+#define SM_R   ((CH_LINE2_Y - CH_LINE1_Y - SC(12)) / 2 < (SW - SC(16)) / 2 ? (CH_LINE2_Y - CH_LINE1_Y - SC(12)) / 2 : (SW - SC(16)) / 2)
+#define SM_X   (SW / 2)
+#define SM_Y   ((CH_LINE1_Y + CH_LINE2_Y) / 2)
+
+// Circle with center (cx, cy) and radius r in reflection plane, only inside |G| <= 1
+static void sm_circle(float cx, float cy, float r, pixel_t c) {
+  const float cs = 0.99518473f, sn = 0.09801714f;          // 2 pi / 64
+  float x = r, y = 0;
+  int px = 0, py = 0; bool pin = false;
+  for (int i = 0; i <= 64; i++) {
+    float X = cx + x, Y = cy + y;
+    bool in = X * X + Y * Y <= 1.0005f;
+    int sx = SM_X + (int)(X * SM_R), sy = SM_Y - (int)(Y * SM_R);
+    if (in && pin) s_line(px, py, sx, sy, 1, c);
+    px = sx; py = sy; pin = in;
+    float nx = x * cs - y * sn; y = x * sn + y * cs; x = nx;
+  }
+}
+
+static void smith_draw(void) {
+  char title[24], value[24];
+  int mid = sweep_points / 2;
+  free_title(title, sizeof title);
+  float r = 0, x = 0;
+  if (fr_valid) {
+    s_z(measured[0][mid][0], measured[0][mid][1], &r, &x);
+    plot_printf(value, sizeof value, "R%.0f X%+.0f", r, x);
+  } else
+    plot_printf(value, sizeof value, s_loop ? "loop..." : "...");
+  s_draw_chart_frame(title, value);
+  static const float k[] = {0.5f, 1.0f, 2.0f};
+  for (int i = 0; i < 3; i++) {
+    sm_circle(k[i] / (1 + k[i]), 0, 1 / (1 + k[i]), C_GRID);     // constant R
+    sm_circle(1,  1 / k[i], 1 / k[i], C_GRID);                     // constant +X
+    sm_circle(1, -1 / k[i], 1 / k[i], C_GRID);                     // constant -X
+  }
+  sm_circle(0, 0, 1, C_WHITE);
+  s_fill(SM_X - SM_R, SM_Y, 2 * SM_R, 1, C_GRID);
+  if (!fr_valid) return;
+  int px = 0, py = 0;
+  for (int i = 0; i < sweep_points; i++) {
+    int sx = SM_X + (int)(measured[0][i][0] * SM_R), sy = SM_Y - (int)(measured[0][i][1] * SM_R);
+    if (i) s_line(px, py, sx, sy, SC(2), C_FG);
+    px = sx; py = sy;
+  }
+  px = SM_X + (int)(measured[0][mid][0] * SM_R); py = SM_Y - (int)(measured[0][mid][1] * SM_R);
+  s_rect(px - SC(4), py - SC(4), SC(9), SC(9), 2, C_WHITE);
 }
 
 static void free_key(uint8_t key, uint8_t rep) {
@@ -1074,10 +1188,144 @@ static const s_screen_t s_scr_free  = {free_enter,  free_draw, free_key, free_ta
 static const s_screen_t s_scr_rloss = {rloss_enter, free_draw, free_key, free_tap, free_data, 1};
 static const s_screen_t s_scr_rx    = {rx_enter,    free_draw, free_key, free_tap, free_data, 1};
 
+#define S_FREE_SCREEN(name, view, draw) \
+  static void name##_enter(void) {fr_start(view);} \
+  static const s_screen_t name = {name##_enter, draw, free_key, free_tap, free_data, 1};
+S_FREE_SCREEN(s_scr_s21,   FV_S21,   free_draw)
+S_FREE_SCREEN(s_scr_zabs,  FV_Z,     free_draw)
+S_FREE_SCREEN(s_scr_phase, FV_PHASE, free_draw)
+S_FREE_SCREEN(s_scr_closs, FV_CLOSS, free_draw)
+S_FREE_SCREEN(s_scr_smith, FV_SMITH, smith_draw)
+
+//------------------------------------------------------------------------------
+//       Cable modes: cLen, StubT, cImp (search of the lambda/4 resonance)
+//------------------------------------------------------------------------------
+enum {CB_LEN = 0, CB_STUB, CB_IMP};
+enum {CS_IDLE = 0, CS_COARSE, CS_FINE, CS_Z0, CS_DONE, CS_FAIL};
+static uint8_t cb_mode, cb_state;
+static float   cb_fq, cb_z0;
+static freq_t  stub_target = 7100000;
+
+// First index where reactance changes its sign, -1 if none
+static int cb_cross(void) {
+  float p = s_val_x(0);
+  for (int i = 1; i < sweep_points; i++) {
+    float x = s_val_x(i);
+    if ((p < 0) != (x < 0)) return i;
+    p = x;
+  }
+  return -1;
+}
+
+static void cb_run(void) {
+  freq_t lo = 100000, hi = 120000000;
+  if (cb_mode == CB_STUB) {lo = stub_target / 10 * 6; hi = stub_target / 10 * 14;}
+  cb_state = CS_COARSE;
+  s_set_range(lo, hi, SWEEP_POINTS_MAX > 101 ? 201 : 101);
+  s_sweep_loop();
+}
+
+static void cb_data(void) {
+  int n = sweep_points, i = cb_cross();
+  switch (cb_state) {
+    case CS_COARSE:
+      if (i < 0) {cb_state = CS_FAIL; s_sweep_stop(); break;}
+      s_set_range(getFrequency(i - 1), getFrequency(i), n);
+      cb_state = CS_FINE;
+      break;
+    case CS_FINE: {
+      float m;
+      if (i < 0) cb_fq = (getFrequency(0) + getFrequency(n - 1)) / 2;
+      else if (s_val_x(i - 1) > 0)                   // parallel resonance: |Z| maximum
+        cb_fq = getFrequency(s_find_max(s_val_z, &m));
+      else {                                         // series resonance: interpolate X = 0
+        float x0 = s_val_x(i - 1), x1 = s_val_x(i);
+        cb_fq = getFrequency(i - 1) + (getFrequency(i) - getFrequency(i - 1)) * x0 / (x0 - x1);
+      }
+      if (cb_mode == CB_IMP) {                       // lambda/8: |Z| = Z0
+        cb_state = CS_Z0;
+        s_set_range((freq_t)(cb_fq / 2), (freq_t)(cb_fq / 2), SWEEP_POINTS_MIN);
+      } else {cb_state = CS_DONE; s_sweep_stop();}
+      break;
+    }
+    case CS_Z0: {
+      float re = 0, im = 0, r, x;
+      for (int k = 0; k < n; k++) {re += measured[0][k][0]; im += measured[0][k][1];}
+      s_z(re / n, im / n, &r, &x);
+      cb_z0 = vna_sqrtf(r * r + x * x);
+      cb_state = CS_DONE;
+      s_sweep_stop();
+      break;
+    }
+  }
+  s_dirty = 1;
+}
+
+static void cb_draw(void) {
+  static const char * const ttl[] = {"cLen", "StubT", "cImp"};
+  char buf[24], f[12];
+  s_title(ttl[cb_mode]);
+  s_fill(0, CH_LINE1_Y, SW, 2, C_WHITE);
+  int y = SC(64), dy = SC(48);
+  if (cb_mode == CB_STUB) {s_fmt_mhz(f, sizeof f, stub_target); sg_line(y, "Target", f); y += dy;}
+  s_text_c(SW / 2, SH - SC(28), "open or shorted end", T_SMALL, C_WHITE);
+  if (cb_state == CS_FAIL) {s_text_c(SW / 2, y + dy, "No resonance", T_MED, C_LOW); return;}
+  if (cb_state != CS_DONE) {s_text_c(SW / 2, y + dy, "Measuring...", T_MED, C_FG); return;}
+  s_fmt_mhz(f, sizeof f, (freq_t)cb_fq);
+  sg_line(y, "Res", f);
+  y += dy;
+  pixel_t c = C_OK;
+  switch (cb_mode) {
+    case CB_LEN:
+      plot_printf(buf, sizeof buf, "%.2fm", velocity_factor * (SPEED_OF_LIGHT / 400.0f) / cb_fq);
+      plot_printf(f, sizeof f, "%u%%", velocity_factor);
+      sg_line(y, "VF", f);
+      break;
+    case CB_STUB: {
+      float dev = cb_fq / stub_target - 1.0f;          // < 0: stub too long
+      if (vna_fabsf(dev) < 0.005f) plot_printf(buf, sizeof buf, "OK");
+      else if (dev < 0) {plot_printf(buf, sizeof buf, "cut %.1f%%", -dev * 100.0f); c = C_FG;}
+      else              {plot_printf(buf, sizeof buf, "add %.1f%%",  dev * 100.0f); c = C_LOW;}
+      break;
+    }
+    case CB_IMP:
+      plot_printf(buf, sizeof buf, "%.1f" S_OHM, cb_z0);
+      break;
+  }
+  s_text_fit(SW / 2, y + dy, buf, T_HUGE, SW - SC(8), c);
+}
+
+static void stub_set(freq_t f) {stub_target = f; cb_run();}
+
+static void cb_key(uint8_t key, uint8_t rep) {
+  switch (key) {
+    case K_LEFT: case K_MINUS: case K_RIGHT: case K_PLUS: {
+      int d = (key == K_LEFT || key == K_MINUS) ? -1 : 1;
+      if (cb_mode == CB_LEN) velocity_factor = velocity_factor + d < 30 ? 30 : velocity_factor + d > 100 ? 100 : velocity_factor + d;
+      else if (cb_mode == CB_STUB) {stub_target += d * (freq_t)(stub_target / 1000); cb_state = CS_IDLE;}
+      break;
+    }
+    case K_OK:   if (!rep) cb_run(); break;
+    case K_BACK: s_goto(&s_scr_menu); return;
+  }
+  s_dirty = 1;
+}
+
+static uint8_t cb_tap(int x, int y) {
+  if (cb_mode == CB_STUB && y < CH_LINE1_Y) {s_freq_edit("Target", stub_target, stub_set); return K_NONE;}
+  return s_tap_default(x, y);
+}
+
+#define S_CABLE_SCREEN(name, mode) \
+  static void name##_enter(void) {cb_mode = mode; cb_run();} \
+  static const s_screen_t name = {name##_enter, cb_draw, cb_key, cb_tap, cb_data, 0};
+S_CABLE_SCREEN(s_scr_clen, CB_LEN)
+S_CABLE_SCREEN(s_scr_stub, CB_STUB)
+S_CABLE_SCREEN(s_scr_cimp, CB_IMP)
+
 //------------------------------------------------------------------------------
 //         Bound mode: frequency range with SWR below a limit (numbers + color)
 //------------------------------------------------------------------------------
-#define C_OK          RGB565(  0, 220,   0)
 static const uint8_t bd_limits[] = {15, 20, 25, 30};      // SWR limit * 10
 static uint8_t bd_lim = 1;                                  // 2.0
 
@@ -1322,7 +1570,7 @@ static void info_draw(void) {
   s_title("EasyVNA");
   s_fill(0, CH_LINE1_Y, SW, 2, C_WHITE);
   static const char * const t[] = {
-    "Version " EASYVNA_VERSION, "Stick style UI", "", "based on", "NanoVNA-D 1.2.52", "by DiSlord", "", "GPL v3",
+    "Version " EASYVNA_VERSION, "Board " BOARD_NAME, "", "based on", "NanoVNA-D 1.2.52", "by DiSlord", "", "GPL v3",
   };
   for (uint32_t i = 0; i < sizeof t / sizeof t[0]; i++) s_text_c(SW / 2, SC(70) + i * SC(26), t[i], T_SMALL, C_FG);
   s_text_c(SW / 2, SH - SC(34), "push: back", T_SMALL, C_WHITE);
@@ -1331,6 +1579,287 @@ static void info_key(uint8_t key, uint8_t rep) {(void)key; if (!rep) s_goto(&s_s
 static uint8_t info_tap(int x, int y) {(void)x; (void)y; return K_OK;}
 static void info_enter(void) {}
 static const s_screen_t s_scr_info = {info_enter, info_draw, info_key, info_tap, NULL, 0};
+
+//------------------------------------------------------------------------------
+//                 List screen (used by Calib, Memory and Config)
+//------------------------------------------------------------------------------
+typedef struct {
+  const char *title;
+  uint8_t     count;
+  void      (*label)(int i, char *buf);       // row label
+  void      (*value)(int i, char *buf);       // row value text
+  void      (*action)(int i, int delta);      // delta 0 = push / tap, -1 / +1 = adjust
+} s_list_t;
+
+static const s_list_t *ls;
+static uint8_t ls_sel;
+
+#define LS_ROW_H    SC(32)
+#define LS_TOP      (CH_LINE1_Y + SC(6))
+#define LS_VIS      ((SH - LS_TOP - SC(4)) / LS_ROW_H)
+
+static int ls_first(void) {
+  int f = ls_sel - LS_VIS / 2;
+  if (f > ls->count - LS_VIS) f = ls->count - LS_VIS;
+  return f < 0 ? 0 : f;
+}
+
+static void ls_draw(void) {
+  char a[20], b[20];
+  s_title(ls->title);
+  s_fill(0, CH_LINE1_Y, SW, 2, C_WHITE);
+  int f = ls_first();
+  for (int i = f; i < ls->count && i < f + LS_VIS; i++) {
+    int y = LS_TOP + (i - f) * LS_ROW_H;
+    if (i == ls_sel) s_fill(0, y, SW, LS_ROW_H - 2, C_SEL);
+    ls->label(i, a);
+    b[0] = 0;
+    ls->value(i, b);
+    int ty = y + (LS_ROW_H - 2 - s_text_h(T_MED)) / 2;
+    int lw = s_text(SC(6), ty, a, T_MED, C_WHITE);
+    s_text_rfit(SW - SC(6), ty, b, T_MED, SW - SC(14) - lw, C_FG);
+  }
+  // scroll marks
+  if (f > 0)                     s_triangle(SW - SC(12), LS_TOP - SC(5), SC(8), SC(4), true, C_WHITE);
+  if (f + LS_VIS < ls->count)    s_fill(SW / 2 - SC(10), SH - SC(4), SC(20), SC(3), C_WHITE);
+}
+
+static void ls_key(uint8_t key, uint8_t rep) {
+  switch (key) {
+    case K_LEFT:  ls_sel = ls_sel ? ls_sel - 1 : ls->count - 1; break;
+    case K_RIGHT: ls_sel = ls_sel + 1 < ls->count ? ls_sel + 1 : 0; break;
+    case K_OK:    if (!rep) ls->action(ls_sel, 0); break;
+    case K_MINUS: ls->action(ls_sel, -1); break;
+    case K_PLUS:  ls->action(ls_sel, +1); break;
+    case K_BACK:  s_goto(&s_scr_menu); return;
+  }
+  s_dirty = 1;
+}
+
+static uint8_t ls_tap(int x, int y) {
+  if (y < LS_TOP) return K_NONE;
+  int i = ls_first() + (y - LS_TOP) / LS_ROW_H;
+  if (i >= ls->count) return K_NONE;
+  if (i != ls_sel) {ls_sel = i; s_dirty = 1; return K_NONE;}
+  return s_tap_default(x, y);                 // selected row: - / OK / +
+}
+
+#define S_LIST_SCREEN(name, list) \
+  static void name##_enter(void) {s_sweep_stop(); ls = &list; ls_sel = 0;} \
+  static const s_screen_t name = {name##_enter, ls_draw, ls_key, ls_tap, NULL, 0};
+
+//------------------------------------------------------------------------------
+//                     Calibration (Open, Short, Load, Thru)
+//------------------------------------------------------------------------------
+static const uint16_t cal_stops[] = {60, 200, 450, 900, 1500};       // MHz, start 50 kHz
+#define CAL_RANGES (int)(sizeof cal_stops / sizeof cal_stops[0])
+static uint8_t cal_range = 2;
+static uint8_t cal_slot;
+
+enum {CR_RANGE = 0, CR_OPEN, CR_SHORT, CR_LOAD, CR_THRU, CR_SAVE, CR_RESET, CR_COUNT};
+static const char * const cal_names[CR_COUNT] = {"Range", "Open", "Short", "Load", "Thru", "Done", "Reset"};
+
+static void cal_label(int i, char *b) {strcpy(b, cal_names[i]);}
+
+static void cal_value(int i, char *b) {
+  static const uint16_t bits[] = {CALSTAT_OPEN, CALSTAT_SHORT, CALSTAT_LOAD, CALSTAT_THRU};
+  if (i == CR_RANGE)      plot_printf(b, 20, "0.05-%uM", cal_stops[cal_range]);
+  else if (i <= CR_THRU)  strcpy(b, (cal_status & bits[i - CR_OPEN]) ? "ok" : "-");
+  else if (i == CR_SAVE)  plot_printf(b, 20, "save %d", cal_slot + 1);
+}
+
+static void cal_action(int i, int d) {
+  static const uint8_t type[] = {CAL_OPEN, CAL_SHORT, CAL_LOAD, CAL_THRU};
+  switch (i) {
+    case CR_RANGE:
+      cal_range = (cal_range + (d < 0 ? CAL_RANGES - 1 : 1)) % CAL_RANGES;
+      break;
+    case CR_OPEN: case CR_SHORT: case CR_LOAD: case CR_THRU:
+      if (d) return;
+      s_popup("Measuring...");
+      set_sweep_points(POINTS_COUNT_DEFAULT);
+      set_sweep_frequency(ST_START, STICK_CAL_START);
+      set_sweep_frequency(ST_STOP, (freq_t)cal_stops[cal_range] * 1000000);
+      cal_collect(type[i - CR_OPEN]);
+      s_message = NULL;
+      if (ls_sel < CR_SAVE) ls_sel++;
+      break;
+    case CR_SAVE:
+      if (d) {cal_slot = (cal_slot + (d < 0 ? SAVEAREA_MAX - 1 : 1)) % SAVEAREA_MAX; break;}
+      cal_done();
+      caldata_save(cal_slot);
+      s_message = "Calibration saved";
+      break;
+    case CR_RESET:
+      if (d) return;
+      cal_status &= CALSTAT_ENHANCED_RESPONSE;
+      lastsaveid = NO_SAVE_SLOT;
+      s_message = "Calibration reset";
+      break;
+  }
+}
+
+static const s_list_t cal_list = {"Calib", CR_COUNT, cal_label, cal_value, cal_action};
+S_LIST_SCREEN(s_scr_cal, cal_list)
+
+//------------------------------------------------------------------------------
+//                     Memory: load / save calibration slots
+//------------------------------------------------------------------------------
+static void mem_label(int i, char *b) {
+  plot_printf(b, 20, i < SAVEAREA_MAX ? "Load %d" : "Save %d", i % SAVEAREA_MAX + 1);
+}
+
+static void mem_value(int i, char *b) {
+  int id = i % SAVEAREA_MAX;
+  const properties_t *p = get_properties(id);
+  if (p == NULL) {strcpy(b, "empty"); return;}
+  if (id == lastsaveid) *b++ = '*';
+  s_fmt_range(b, 18, p->_cal_frequency0, p->_cal_frequency1);
+}
+
+static void mem_action(int i, int d) {
+  if (d) return;
+  int id = i % SAVEAREA_MAX;
+  if (i < SAVEAREA_MAX) s_message = caldata_recall(id) == 0 ? "Loaded" : "Slot empty";
+  else {caldata_save(id); s_message = "Saved";}
+}
+
+static const s_list_t mem_list = {"Memory", 2 * SAVEAREA_MAX, mem_label, mem_value, mem_action};
+S_LIST_SCREEN(s_scr_mem, mem_list)
+
+//------------------------------------------------------------------------------
+//                                 Config
+//------------------------------------------------------------------------------
+enum {
+  CF_ROTATE = 0, CF_BW, CF_VF,
+#ifdef __LCD_BRIGHTNESS__
+  CF_BRIGHT,
+#endif
+#ifdef __USE_RTC__
+  CF_YEAR, CF_MONTH, CF_DAY, CF_HOUR, CF_MIN,
+#endif
+  CF_TOUCH,
+#ifdef __DFU_SOFTWARE_MODE__
+  CF_DFU,
+#endif
+  CF_SAVE, CF_COUNT
+};
+static const char * const cf_names[CF_COUNT] = {
+  "Rotate", "IF BW", "VF",
+#ifdef __LCD_BRIGHTNESS__
+  "Bright",
+#endif
+#ifdef __USE_RTC__
+  "Year", "Month", "Day", "Hour", "Min",
+#endif
+  "Touch cal",
+#ifdef __DFU_SOFTWARE_MODE__
+  "DFU",
+#endif
+  "Save",
+};
+
+static const uint16_t cf_bw[] = {
+  BANDWIDTH_1000, BANDWIDTH_333, BANDWIDTH_100, BANDWIDTH_30,
+#ifdef BANDWIDTH_10
+  BANDWIDTH_10,
+#endif
+};
+
+#ifdef __USE_RTC__
+// RTC register bytes: TR = sec, min, hour; DR = day, month, year
+static const uint8_t cf_rtc_byte[] = {6, 5, 4, 2, 1};
+static const uint8_t cf_rtc_min[]  = {0, 1, 1, 0, 0};
+static const uint8_t cf_rtc_max[]  = {99, 12, 31, 23, 59};
+
+static int cf_rtc(int field, int d) {
+  uint32_t dt[2];
+  dt[0] = rtc_get_tr_bcd();
+  dt[1] = rtc_get_dr_bcd();
+  uint8_t *t = (uint8_t *)dt, k = cf_rtc_byte[field];
+  uint8_t mask = k == 5 ? 0x1F : 0xFF;
+  int v = ((t[k] & mask) >> 4) * 10 + (t[k] & 0x0F);
+  if (d) {
+    v += d;
+    if (v > cf_rtc_max[field]) v = cf_rtc_min[field];
+    if (v < cf_rtc_min[field]) v = cf_rtc_max[field];
+    t[k] = (t[k] & ~mask) | ((v / 10) << 4) | (v % 10);
+    rtc_set_time(dt[1], dt[0]);
+  }
+  return v;
+}
+#endif
+
+static void cf_label(int i, char *b) {strcpy(b, cf_names[i]);}
+
+static void cf_value(int i, char *b) {
+  switch (i) {
+    case CF_ROTATE: strcpy(b, VNA_MODE(VNA_MODE_FLIP_DISPLAY) ? "180" : "0"); break;
+    case CF_BW:     plot_printf(b, 20, "%uHz", get_bandwidth_frequency(config._bandwidth)); break;
+    case CF_VF:     plot_printf(b, 20, "%u%%", velocity_factor); break;
+#ifdef __LCD_BRIGHTNESS__
+    case CF_BRIGHT: plot_printf(b, 20, "%u%%", config._brightness); break;
+#endif
+#ifdef __USE_RTC__
+    case CF_YEAR: case CF_MONTH: case CF_DAY: case CF_HOUR: case CF_MIN:
+      plot_printf(b, 20, "%02d", cf_rtc(i - CF_YEAR, 0)); break;
+#endif
+  }
+}
+
+static void cf_action(int i, int d) {
+  int step = d ? d : 1;
+  switch (i) {
+    case CF_ROTATE:
+      config._vna_mode ^= 1 << VNA_MODE_FLIP_DISPLAY;
+      lcd_set_rotation(VNA_MODE(VNA_MODE_FLIP_DISPLAY) ? 3 : 1);
+      break;
+    case CF_BW: {
+      int k = 0, n = sizeof cf_bw / sizeof cf_bw[0];
+      while (k < n - 1 && cf_bw[k] != config._bandwidth) k++;
+      set_bandwidth(cf_bw[(k + n + step) % n]);
+      break;
+    }
+    case CF_VF:
+      velocity_factor = velocity_factor + step < 30 ? 30 : velocity_factor + step > 100 ? 100 : velocity_factor + step;
+      break;
+#ifdef __LCD_BRIGHTNESS__
+    case CF_BRIGHT: {
+      int v = config._brightness + 5 * step;
+      config._brightness = v < 10 ? 10 : v > 100 ? 100 : v;
+      lcd_setBrightness(config._brightness);
+      break;
+    }
+#endif
+#ifdef __USE_RTC__
+    case CF_YEAR: case CF_MONTH: case CF_DAY: case CF_HOUR: case CF_MIN:
+      cf_rtc(i - CF_YEAR, step); break;
+#endif
+    case CF_TOUCH:
+      if (d) return;
+      lcd_set_flip(VNA_MODE(VNA_MODE_FLIP_DISPLAY));      // touch calibration runs in landscape
+      ui_touch_cal_exec();
+      s_set_portrait();
+      config_save();
+      s_message = "Touch calibrated";
+      break;
+#ifdef __DFU_SOFTWARE_MODE__
+    case CF_DFU:
+      if (d) return;
+      lcd_set_flip(VNA_MODE(VNA_MODE_FLIP_DISPLAY));
+      ui_enter_dfu();
+      break;
+#endif
+    case CF_SAVE:
+      if (d) return;
+      config_save();
+      s_message = "Settings saved";
+      break;
+  }
+}
+
+static const s_list_t cf_list = {"Config", CF_COUNT, cf_label, cf_value, cf_action};
+S_LIST_SCREEN(s_scr_cfg, cf_list)
 
 //==============================================================================
 //                         Screen switching / public API
@@ -1356,36 +1885,6 @@ void stick_ui_init(void) {
   s_dirty = 0;
 }
 
-static void s_enter_classic(bool calibrate) {
-  s_sweep_stop();
-  if (s_scr == &s_scr_tdr) props_mode = td_old_mode;
-  s_scr = &s_scr_menu;
-  stick_ui_active = 0;
-  lcd_set_flip(VNA_MODE(VNA_MODE_FLIP_DISPLAY));
-  if (calibrate) {
-    set_sweep_points(POINTS_COUNT_DEFAULT);
-    set_sweep_frequency(ST_START, STICK_CAL_START);
-    set_sweep_frequency(ST_STOP,  STICK_CAL_STOP);
-  }
-  sweep_mode |= SWEEP_ENABLE;
-  ui_mode = UI_NORMAL;
-  set_area_size(AREA_WIDTH_NORMAL, AREA_HEIGHT_NORMAL);
-  request_to_redraw(REDRAW_ALL);
-  draw_all();
-  menu_current_level = 0;
-  selection = -1;
-  if (calibrate) menu_push_submenu(menu_cal);
-  ui_mode_menu();
-}
-
-// Called from classic menu: back to EasyVNA
-static UI_FUNCTION_CALLBACK(menu_easy_ui_cb) {
-  (void)data;
-  ui_mode_normal();
-  stick_ui_active = 1;
-  stick_ui_init();
-}
-
 // Map touch (landscape coordinates) to portrait coordinates
 static void s_touch_pos(int *x, int *y) {
   int lx, ly;
@@ -1399,7 +1898,17 @@ static void s_touch_pos(int *x, int *y) {
 #endif
 }
 
+// Show a popup message now (also before a long blocking operation)
+static void s_popup(const char *msg) {
+  s_message = msg;
+  s_render_all();
+}
+
 static void s_key(uint8_t key, uint8_t rep) {
+  if (s_message) {                       // any key closes a popup
+    if (!rep) {s_message = NULL; s_render_all();}
+    return;
+  }
   if (key != K_NONE && s_scr->key) s_scr->key(key, rep);
   if (s_dirty) {s_render_all(); s_dirty = 0;}
 }
@@ -1447,7 +1956,8 @@ static void s_process_touch(void) {
   int x, y;
   s_touch_pos(&x, &y);
   uint8_t key;
-  if (s_scr != &s_scr_menu && s_back_hit(x, y)) key = K_BACK;
+  if (s_message) key = K_OK;
+  else if (s_scr != &s_scr_menu && s_back_hit(x, y)) key = K_BACK;
   else key = s_scr->tap ? s_scr->tap(x, y) : s_tap_default(x, y);
   if (key == K_NONE) {
     if (s_dirty) {s_render_all(); s_dirty = 0;}
