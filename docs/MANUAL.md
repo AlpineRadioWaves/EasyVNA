@@ -62,7 +62,7 @@ install it with the program Zadig.
 ### With dfu-util or other programs
 
 1. **Enter DFU mode:** switch the device off, **hold the jog switch pressed** and switch
-   it on. The screen stays dark and the PC sees a "STM32 BOOTLOADER". If EasyVNA is
+   it on. The screen stays white (dark on some devices) and the PC sees a "STM32 BOOTLOADER". If EasyVNA is
    already installed you can also use SETUP → Config → DFU.
 2. **Flash**, for example with `dfu-util`:
 

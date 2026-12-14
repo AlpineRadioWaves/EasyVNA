@@ -62,7 +62,7 @@ Er lässt sich mit dem Programm Zadig installieren.
 ### Mit dfu-util oder anderen Programmen
 
 1. **DFU-Modus starten:** Gerät ausschalten, den Jog-Schalter **gedrückt halten** und
-   einschalten. Der Bildschirm bleibt dunkel, das Gerät meldet sich am PC als
+   einschalten. Der Bildschirm bleibt weiß (bei manchen Geräten dunkel), das Gerät meldet sich am PC als
    „STM32 BOOTLOADER“. Ist EasyVNA schon installiert, geht es auch über
    SETUP → Config → DFU.
 2. **Flashen**, zum Beispiel mit `dfu-util`:

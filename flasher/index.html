@@ -75,14 +75,14 @@
   </div>
 </main>
 <footer>
-  EasyVNA by OE4JHW · <a href="https://youtube.com/@AH6UN_OE4JHW">youtube.com/@AH6UN_OE4JHW</a> ·
+  EasyVNA Web Flasher 1.1 · by OE4JHW · <a href="https://youtube.com/@AH6UN_OE4JHW">youtube.com/@AH6UN_OE4JHW</a> ·
   <a href="https://github.com/AlpineRadioWaves/EasyVNA">GitHub</a> ·
   <a id="manual" href="https://github.com/AlpineRadioWaves/EasyVNA/blob/main/docs/HANDBUCH.md" data-t="manual"></a> ·
   DFU: <a href="https://github.com/devanlai/webdfu">webdfu</a> (ISC)
 </footer>
 
-<script src="dfu.js"></script>
-<script src="dfuse.js"></script>
+<script src="dfu.js?v=2"></script>
+<script src="dfuse.js?v=2"></script>
 <script>
 "use strict";
 const TXT = {
@@ -92,7 +92,7 @@ const TXT = {
     nousb: "Der Web Flasher braucht WebUSB. Bitte Google Chrome, Microsoft Edge oder einen anderen Chromium-Browser am PC verwenden (nicht Firefox oder Safari).",
     s1_h: "1. NanoVNA in den DFU-Modus bringen",
     s1_a: "NanoVNA ausschalten und per USB-Kabel mit dem PC verbinden.",
-    s1_b: "Den Jog-Schalter gedrückt halten und einschalten. Der Bildschirm bleibt dunkel. Mit installiertem EasyVNA geht es auch über SETUP → Config → DFU.",
+    s1_b: "Den Jog-Schalter gedrückt halten und einschalten. Der Bildschirm bleibt weiß (oder dunkel) – das ist im DFU-Modus normal. Mit installiertem EasyVNA geht es auch über SETUP → Config → DFU.",
     s1_c: "Der PC erkennt jetzt ein Gerät „STM32 BOOTLOADER“.",
     s1_win: "Windows: Falls der Browser das Gerät nicht anzeigt, mit dem Programm Zadig den Treiber „WinUSB“ für „STM32 BOOTLOADER“ installieren.",
     s2_h: "2. Firmware wählen",
@@ -124,7 +124,7 @@ const TXT = {
     nousb: "The web flasher needs WebUSB. Please use Google Chrome, Microsoft Edge or another Chromium browser on a PC (not Firefox or Safari).",
     s1_h: "1. Put the NanoVNA into DFU mode",
     s1_a: "Switch the NanoVNA off and connect it to the PC with a USB cable.",
-    s1_b: "Hold the jog switch pressed and switch it on. The screen stays dark. With EasyVNA installed you can also use SETUP → Config → DFU.",
+    s1_b: "Hold the jog switch pressed and switch it on. The screen stays white (or dark) – that is normal in DFU mode. With EasyVNA installed you can also use SETUP → Config → DFU.",
     s1_c: "The PC now sees a device \"STM32 BOOTLOADER\".",
     s1_win: "Windows: if the browser does not list the device, install the \"WinUSB\" driver for \"STM32 BOOTLOADER\" with the program Zadig.",
     s2_h: "2. Choose the firmware",
