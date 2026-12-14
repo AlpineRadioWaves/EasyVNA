@@ -4,8 +4,8 @@ Alternative firmware for the NanoVNA antenna analyzer, with a user interface
 modelled on the RigExpert Stick Pro: portrait display, big readable values,
 and the measuring modes Single, Multi, HAM and Free (more to follow).
 
-**Download:** firmware and manual (PDF) on the
-[Releases page](https://github.com/AlpineRadioWaves/EasyVNA/releases).
+**Download:** firmware in [firmware/](firmware/) ·
+manual as PDF: [English](docs/EasyVNA_MANUAL_v0.4.2.pdf) · [Deutsch](docs/EasyVNA_HANDBUCH_v0.4.2.pdf)
 
 **Manual:** [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md)
 
