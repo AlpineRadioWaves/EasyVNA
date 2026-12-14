@@ -17,8 +17,8 @@ The "Board:" line in Classic -> CONFIG -> VERSION shows it.
 
 ## Status
 
-Version 0.1, stage 1: main menu, Single, Multi, HAM and Free mode.
-TOOLS (Bound, TDR, R&X, RLoss) and CABLE (StubT, cLen, cImp, cLoss) follow.
+Version 0.2: main menu, SHEET (Single, Multi, HAM, Free) and
+TOOLS (Bound, TDR, R&X, RLoss). CABLE (StubT, cLen, cImp, cLoss) follows.
 Not yet tested on real hardware.
 
 ## Controls
@@ -46,12 +46,20 @@ SETUP page:
   the menu entry **EASY UI** brings you back.
 * **Info** shows the version.
 
+TOOLS:
+* **Bound** shows the range where SWR stays below a limit (- / + : 1.5, 2.0,
+  2.5, 3.0) with a red/green bar, lower and upper edge and bandwidth.
+* **TDR** shows reflection over distance; - / + range 5 ... 500 m,
+  < / > velocity factor.
+* **R&X** and **RLoss** are charts with the same controls as Free mode.
+
 Multi mode rates every HAM band from 1 to 5 stars
 (5: SWR <= 1.1, 4: <= 1.15, 3: <= 1.3, 2: <= 1.7, 1: <= 3.0).
 HAM bands follow IARU Region 1.
 
 On the NanoVNA-H some classic features are left out to make room
-(measure module, UART console, TIFF screenshots, remote desktop, grid values).
+(measure module, UART console, TIFF screenshots, remote desktop, grid values,
+SD card file browser; saving to SD card still works).
 USB control (NanoVNA-Saver etc.), SD card and calibration are kept.
 
 ## Screen preview on the PC

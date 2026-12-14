@@ -59,6 +59,20 @@ extern const uint8_t x6x10_bits[], x7x11b_bits[];
 #define vna_log10f_x_10(x) (10.0f*log10f(x))
 #define vna_atan2f_deg(y,x) (atan2f(y,x)*(180.0f/VNA_PI))
 enum {ST_START=0, ST_STOP, ST_CENTER, ST_SPAN, ST_CW};
+#ifndef SIM_H4
+#define FFT_SIZE 256
+#else
+#define FFT_SIZE 512
+#endif
+#define SPEED_OF_LIGHT 299792458
+#define DOMAIN_MODE (1<<0)
+#define DOMAIN_TIME (1<<0)
+#define TD_FUNC (3<<1)
+#define TD_FUNC_BANDPASS (0<<1)
+#define TD_WINDOW (3<<3)
+#define TD_WINDOW_NORMAL (0<<3)
+extern uint16_t props_mode;
+extern uint8_t velocity_factor;
 #define SWEEP_ENABLE 1
 #define SWEEP_ONCE 2
 extern uint8_t sweep_mode;

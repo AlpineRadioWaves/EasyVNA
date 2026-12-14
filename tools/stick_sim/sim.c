@@ -5,7 +5,8 @@ float measured[2][SWEEP_POINTS_MAX][2];
 uint16_t cal_status = CALSTAT_APPLY;
 typeof(config) config;
 static freq_t f0 = 7000000, f1 = 7200000;
-freq_t get_sweep_frequency(int t){return t==ST_START?f0:f1;}
+uint16_t props_mode; uint8_t velocity_factor = 66;
+freq_t get_sweep_frequency(int t){return t==ST_START?f0:t==ST_SPAN?f1-f0:f1;}
 freq_t getFrequency(uint16_t i){return f0 + (uint64_t)(f1-f0)*i/(sweep_points-1);}
 void set_sweep_points(uint16_t p){sweep_points=p;}
 void set_sweep_frequency(int t, freq_t f){if(t==ST_START)f0=f;else if(t==ST_STOP)f1=f;else f0=f1=f;}
@@ -95,5 +96,10 @@ int main(void){
   mu_count=0; s_render_all(); save("11_multi_none");
   s_freq_edit("Frequency", 7100000, sg_set_freq); s_render_all(); save("12_freq_edit");
   s_goto(&s_scr_info); s_render_all(); save("13_info");
+  free_set_center_span(7100000,1000000); s_goto(&s_scr_bound); model(7096000,57,12); free_data(); s_render_all(); save("14_bound");
+  bd_lim=0; free_set_center_span(14175000,2000000); s_goto(&s_scr_bound); model(14175000,80,12); free_data(); s_render_all(); save("15_bound_fail"); bd_lim=1;
+  free_set_center_span(7100000,2000000); s_goto(&s_scr_rx); model(7096000,57,12); free_data(); s_render_all(); save("16_rx");
+  s_goto(&s_scr_rloss); model(7096000,57,12); free_data(); s_render_all(); save("17_rloss");
+  s_goto(&s_scr_tdr); for(int i=0;i<sweep_points;i++){float d=td_dist(i); float v=0.08f*expf(-i*0.8f)+0.85f*expf(-(d-31.5f)*(d-31.5f)/2.0f); measured[0][i][0]=v; measured[0][i][1]=0;} td_data(); s_render_all(); save("18_tdr");
   return 0;
 }

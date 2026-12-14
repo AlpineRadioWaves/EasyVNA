@@ -457,43 +457,78 @@ static uint8_t s_tap_default(int x, int y) {
   return K_OK;
 }
 
-// Draw a SWR chart for current measured data
-static void s_draw_swr_chart(freq_t band_lo, freq_t band_hi, int marker_idx, int min_idx, bool have_data) {
-  int top = CH_TOP, bottom = CH_BOTTOM, left = CH_LEFT, right = CH_RIGHT;
-  int w = right - left;
+//------------------------------------------------------------------------------
+// Chart engine: value function per sweep point + y mapping (SWR or linear)
+//------------------------------------------------------------------------------
+typedef float (*s_val_t)(int i);
+static float ch_lo, ch_hi;                       // linear y range
+static bool  ch_lin;                             // linear axis (else SWR scale)
+
+static int s_ymap(float v) {
+  if (!ch_lin) return s_swr_y(v, CH_TOP, CH_BOTTOM);
+  if (v > ch_hi) v = ch_hi;
+  if (v < ch_lo) v = ch_lo;
+  return CH_BOTTOM - (int)((v - ch_lo) * (CH_BOTTOM - CH_TOP) / (ch_hi - ch_lo));
+}
+
+static inline int s_xmap(int i) {return CH_LEFT + i * (CH_RIGHT - CH_LEFT) / (sweep_points - 1);}
+
+static float s_val_swr(int i)  {return s_swr(measured[0][i][0], measured[0][i][1]);}
+static float s_val_s11(int i)  {float g = s_gamma_abs(measured[0][i][0], measured[0][i][1]); return g > 1e-5f ? vna_log10f_x_10(g * g) : -99.0f;}
+static float s_val_abs(int i)  {return s_gamma_abs(measured[0][i][0], measured[0][i][1]);}
+static float s_val_r(int i)    {float r, x; s_z(measured[0][i][0], measured[0][i][1], &r, &x); return r;}
+static float s_val_x(int i)    {float r, x; s_z(measured[0][i][0], measured[0][i][1], &r, &x); return x;}
+
+// Grid: SWR scale or n linear divisions with labels (format fmt, value scaled by k)
+static void s_chart_grid(int n, const char *fmt) {
+  int w = CH_RIGHT - CH_LEFT;
+  char buf[8];
+  if (!ch_lin) {
+    for (uint32_t i = 0; i < SWR_GRID_N; i++) {
+      int y = s_swr_y(swr_grid[i], CH_TOP, CH_BOTTOM);
+      s_fill(CH_LEFT, y, w, 1, C_GRID);
+      s_text_r(CH_LEFT - SC(3), y - s_text_h(T_SMALL) / 2, swr_grid_txt[i], T_SMALL, C_WHITE);
+    }
+  } else {
+    for (int i = 0; i <= n; i++) {
+      float v = ch_lo + (ch_hi - ch_lo) * i / n;
+      int y = s_ymap(v);
+      s_fill(CH_LEFT, y, w, 1, C_GRID);
+      plot_printf(buf, sizeof buf, fmt, v);
+      s_text_fit(CH_LEFT / 2, y - s_text_h(T_SMALL) / 2, buf, T_SMALL, CH_LEFT - 2, C_WHITE);
+    }
+  }
+  for (int i = 1; i < 4; i++) s_fill(CH_LEFT + w * i / 4, CH_TOP, 1, CH_BOTTOM - CH_TOP, C_GRID);
+}
+
+// Shade frequencies outside [lo, hi]
+static void s_chart_band(freq_t lo, freq_t hi) {
   freq_t f0 = get_sweep_frequency(ST_START), f1 = get_sweep_frequency(ST_STOP);
-  // out of band stripes
-  if (band_lo || band_hi) {
-    if (band_lo > f0 && f1 > f0) {
-      int xb = left + (int)((uint64_t)(band_lo - f0) * w / (f1 - f0));
-      s_fill(left, top, xb - left, bottom - top, C_DIM);
-    }
-    if (band_hi < f1 && f1 > f0) {
-      int xb = left + (int)((uint64_t)(band_hi - f0) * w / (f1 - f0));
-      s_fill(xb, top, right - xb, bottom - top, C_DIM);
-    }
+  int w = CH_RIGHT - CH_LEFT;
+  if (f1 <= f0) return;
+  if (lo > f0) s_fill(CH_LEFT, CH_TOP, (int)((uint64_t)(lo - f0) * w / (f1 - f0)), CH_BOTTOM - CH_TOP, C_DIM);
+  if (hi < f1) {
+    int xb = CH_LEFT + (int)((uint64_t)(hi - f0) * w / (f1 - f0));
+    s_fill(xb, CH_TOP, CH_RIGHT - xb, CH_BOTTOM - CH_TOP, C_DIM);
   }
-  // grid + labels
-  for (uint32_t i = 0; i < SWR_GRID_N; i++) {
-    int y = s_swr_y(swr_grid[i], top, bottom);
-    s_fill(left, y, w, 1, C_GRID);
-    s_text_r(left - SC(3), y - s_text_h(T_SMALL) / 2, swr_grid_txt[i], T_SMALL, C_WHITE);
-  }
-  s_fill(left + w / 2, top, 1, bottom - top, C_GRID);
-  if (!have_data) return;
-  int n = sweep_points;
-  // marker (solid) and minimum (dashed)
-  if (marker_idx >= 0) s_fill(left + marker_idx * w / (n - 1), top, 2, bottom - top, C_WHITE);
-  if (min_idx >= 0)    s_dashed_vline(left + min_idx * w / (n - 1), top, bottom, SC(2) < 2 ? 2 : SC(2), C_MARK);
-  // trace
+}
+
+static void s_chart_markers(int marker_idx, int min_idx) {
+  if (marker_idx >= 0) s_fill(s_xmap(marker_idx), CH_TOP, 2, CH_BOTTOM - CH_TOP, C_WHITE);
+  if (min_idx >= 0)    s_dashed_vline(s_xmap(min_idx), CH_TOP, CH_BOTTOM, 2, C_MARK);
+}
+
+static void s_trace(s_val_t val, pixel_t c) {
   int px = 0, py = 0;
-  for (int i = 0; i < n; i++) {
-    int x = left + i * w / (n - 1);
-    int y = s_swr_y(s_swr(measured[0][i][0], measured[0][i][1]), top, bottom);
-    if (i) s_line(px, py, x, y, SC(3), C_FG);
+  for (int i = 0; i < sweep_points; i++) {
+    int x = s_xmap(i), y = s_ymap(val(i));
+    if (i) s_line(px, py, x, y, SC(3), c);
     px = x; py = y;
   }
 }
+
+static void s_set_swr_axis(void) {ch_lin = false;}
+static void s_set_lin_axis(float lo, float hi) {ch_lin = true; ch_lo = lo; ch_hi = hi;}
 
 static void s_draw_chart_frame(const char *title, const char *value) {
   s_title(title);
@@ -585,6 +620,7 @@ static void s_menu_draw(void) {
 }
 
 static const s_screen_t s_scr_single, s_scr_multi, s_scr_ham, s_scr_free, s_scr_info;
+static const s_screen_t s_scr_bound, s_scr_tdr, s_scr_rx, s_scr_rloss;
 static void s_enter_classic(bool calibrate);
 
 static void s_menu_start(void) {
@@ -594,6 +630,10 @@ static void s_menu_start(void) {
     case P_SHEET*4 + 1: s_goto(&s_scr_multi);  return;
     case P_SHEET*4 + 2: s_goto(&s_scr_ham);    return;
     case P_SHEET*4 + 3: s_goto(&s_scr_free);   return;
+    case P_TOOLS*4 + 0: s_goto(&s_scr_bound);  return;
+    case P_TOOLS*4 + 1: s_goto(&s_scr_tdr);    return;
+    case P_TOOLS*4 + 2: s_goto(&s_scr_rx);     return;
+    case P_TOOLS*4 + 3: s_goto(&s_scr_rloss);  return;
     case P_SETUP*4 + 0: s_enter_classic(true); return;
     case P_SETUP*4 + 1:
       config._vna_mode ^= 1 << VNA_MODE_FLIP_DISPLAY;
@@ -877,7 +917,12 @@ static void ham_draw(void) {
   } else
     plot_printf(value, sizeof value, s_loop ? "loop..." : "...");
   s_draw_chart_frame(title, value);
-  s_draw_swr_chart(s_bands[ham_band].start, s_bands[ham_band].stop, -1, ham_valid ? ham_min_idx : -1, ham_valid);
+  s_set_swr_axis();
+  s_chart_band(s_bands[ham_band].start, s_bands[ham_band].stop);
+  s_chart_grid(0, NULL);
+  if (!ham_valid) return;
+  s_chart_markers(-1, ham_min_idx);
+  s_trace(s_val_swr, C_FG);
   if (s_loop) s_text(SW - SC(14), SC(2), "L", T_SMALL, C_WHITE);
 }
 
@@ -944,21 +989,55 @@ static void free_data(void) {
   s_dirty = 1;
 }
 
+enum {FV_SWR = 0, FV_RLOSS, FV_RX, FV_BOUND};
+static uint8_t fr_view;                // what Free style screen shows
+
 static void free_draw(void) {
   char title[24], value[24], t[12];
   uint32_t khz = (fr_center + 500) / 1000;
   s_fmt_span(t, sizeof t, fr_span / 2);
   plot_printf(title, sizeof title, "%u.%03u" G_PM "%s", khz / 1000, khz % 1000, t);
-  int n = sweep_points, mid = n / 2;
-  if (fr_valid) {
+  int mid = sweep_points / 2;
+  float r = 0, x = 0;
+  if (fr_valid) s_z(measured[0][mid][0], measured[0][mid][1], &r, &x);
+  if (!fr_valid)
+    plot_printf(value, sizeof value, s_loop ? "loop..." : "...");
+  else if (fr_view == FV_SWR) {
     char a[8], b[8];
-    s_fmt_swr(a, sizeof a, s_swr(measured[0][mid][0], measured[0][mid][1]));
+    s_fmt_swr(a, sizeof a, s_val_swr(mid));
     s_fmt_swr(b, sizeof b, fr_min_swr);
     plot_printf(value, sizeof value, "SWR%s " G_MIN "%s", a, b);
-  } else
-    plot_printf(value, sizeof value, s_loop ? "loop..." : "...");
+  } else if (fr_view == FV_RLOSS)
+    plot_printf(value, sizeof value, "RL%.1f " G_MIN "%.1f", -s_val_s11(mid), -s_val_s11(fr_min_idx));
+  else
+    plot_printf(value, sizeof value, "R%.0f X%+.0f", r, x);
   s_draw_chart_frame(title, value);
-  s_draw_swr_chart(0, 0, fr_valid ? mid : -1, fr_valid ? fr_min_idx : -1, fr_valid);
+  if (fr_view == FV_SWR) s_set_swr_axis();
+  else if (fr_view == FV_RLOSS) s_set_lin_axis(-40.0f, 0.0f);
+  else {
+    // R&X: symmetric axis, auto scale
+    static const uint16_t sc[] = {25, 50, 100, 200, 500, 1000, 2000, 5000};
+    float m = 0;
+    for (int i = 0; fr_valid && i < sweep_points; i++) {
+      float a = vna_fabsf(s_val_r(i)), b = vna_fabsf(s_val_x(i));
+      if (a > m) m = a;
+      if (b > m) m = b;
+    }
+    uint32_t k = 0;
+    while (k < sizeof sc / sizeof sc[0] - 1 && sc[k] < m) k++;
+    s_set_lin_axis(-(float)sc[k], (float)sc[k]);
+  }
+  s_chart_grid(4, "%.0f");
+  if (!fr_valid) return;
+  s_chart_markers(mid, fr_view == FV_RX ? -1 : fr_min_idx);
+  if (fr_view == FV_SWR)        s_trace(s_val_swr, C_FG);
+  else if (fr_view == FV_RLOSS) s_trace(s_val_s11, C_FG);
+  else {
+    s_trace(s_val_x, C_WHITE);
+    s_trace(s_val_r, C_FG);
+    s_text(CH_LEFT + SC(4), CH_TOP + SC(2), "R", T_SMALL, C_FG);
+    s_text(CH_LEFT + SC(22), CH_TOP + SC(2), "X", T_SMALL, C_WHITE);
+  }
   if (s_loop) s_text(SW - SC(14), SC(2), "L", T_SMALL, C_WHITE);
 }
 
@@ -986,9 +1065,141 @@ static uint8_t free_tap(int x, int y) {
   return s_tap_default(x, y);
 }
 
-static void free_enter(void) {s_loop = 0; free_apply();}
+static void fr_start(uint8_t view) {fr_view = view; s_loop = 0; free_apply();}
+static void free_enter(void)  {fr_start(FV_SWR);}
+static void rloss_enter(void) {fr_start(FV_RLOSS);}
+static void rx_enter(void)    {fr_start(FV_RX);}
 
-static const s_screen_t s_scr_free = {free_enter, free_draw, free_key, free_tap, free_data, 1};
+static const s_screen_t s_scr_free  = {free_enter,  free_draw, free_key, free_tap, free_data, 1};
+static const s_screen_t s_scr_rloss = {rloss_enter, free_draw, free_key, free_tap, free_data, 1};
+static const s_screen_t s_scr_rx    = {rx_enter,    free_draw, free_key, free_tap, free_data, 1};
+
+//------------------------------------------------------------------------------
+//         Bound mode: frequency range with SWR below a limit (numbers + color)
+//------------------------------------------------------------------------------
+#define C_OK          RGB565(  0, 220,   0)
+static const uint8_t bd_limits[] = {15, 20, 25, 30};      // SWR limit * 10
+static uint8_t bd_lim = 1;                                  // 2.0
+
+static void bd_draw(void) {
+  char buf[24], f[12];
+  float lim = bd_limits[bd_lim] / 10.0f;
+  plot_printf(buf, sizeof buf, "Bound %.1f", lim);
+  s_title(buf);
+  s_fill(0, CH_LINE1_Y, SW, 2, C_WHITE);
+  uint32_t khz = (fr_center + 500) / 1000;
+  s_fmt_span(f, sizeof f, fr_span / 2);
+  plot_printf(buf, sizeof buf, "%u.%03u" G_PM "%s", khz / 1000, khz % 1000, f);
+  s_text_c(SW / 2, CH_LINE1_Y + SC(8), buf, T_MED, C_WHITE);
+  if (!fr_valid) {s_text_c(SW / 2, SH / 2, s_loop ? "loop..." : "...", T_BIG, C_FG); return;}
+  int n = sweep_points, lo = fr_min_idx, hi = fr_min_idx;
+  bool ok = fr_min_swr <= lim;
+  while (ok && lo > 0     && s_val_swr(lo - 1) <= lim) lo--;
+  while (ok && hi < n - 1 && s_val_swr(hi + 1) <= lim) hi++;
+  // color bar: whole sweep, green part = SWR below limit, white line = center
+  int by = SC(98), bh = SC(26);
+  s_fill(CH_LEFT, by, CH_RIGHT - CH_LEFT, bh, C_LOW);
+  if (ok) s_fill(s_xmap(lo), by, s_xmap(hi) - s_xmap(lo) + 2, bh, C_OK);
+  s_fill(s_xmap(n / 2), by - SC(4), 2, bh + SC(8), C_WHITE);
+  int y = SC(140), dy = SC(46);
+  if (!ok) {
+    s_fmt_swr(f, sizeof f, fr_min_swr);
+    plot_printf(buf, sizeof buf, "SWR %s", f);
+    s_text_c(SW / 2, y, buf, T_BIG, C_LOW);
+    s_text_c(SW / 2, y + dy, "above limit", T_MED, C_LOW);
+    return;
+  }
+  s_fmt_mhz(f, sizeof f, getFrequency(lo));
+  plot_printf(buf, sizeof buf, "%s%s", lo == 0 ? "<" : "", f);       sg_line(y, "Lo", buf);
+  s_fmt_mhz(f, sizeof f, getFrequency(hi));
+  plot_printf(buf, sizeof buf, "%s%s", hi == n - 1 ? ">" : "", f);   sg_line(y + dy, "Hi", buf);
+  s_fmt_span(f, sizeof f, getFrequency(hi) - getFrequency(lo));
+  sg_line(y + 2 * dy, "BW", f);
+  s_fmt_swr(f, sizeof f, fr_min_swr);
+  plot_printf(buf, sizeof buf, G_MIN "%s", f);
+  sg_line(y + 3 * dy, "SWR", buf);
+}
+
+static void bd_key(uint8_t key, uint8_t rep) {
+  if (key == K_MINUS || key == K_PLUS) {
+    if (rep) return;
+    if (key == K_MINUS && bd_lim > 0) bd_lim--;
+    if (key == K_PLUS && bd_lim < sizeof bd_limits - 1) bd_lim++;
+    s_dirty = 1;
+    return;
+  }
+  free_key(key, rep);
+}
+
+static void bd_enter(void) {fr_start(FV_BOUND);}
+static const s_screen_t s_scr_bound = {bd_enter, bd_draw, bd_key, free_tap, free_data, 1};
+
+//------------------------------------------------------------------------------
+//          TDR: reflection over distance (NanoVNA-D time domain transform)
+//------------------------------------------------------------------------------
+static const uint16_t td_ranges[] = {5, 10, 25, 50, 100, 200, 500};  // m
+static uint8_t  td_range = 3;                                         // 50 m
+static uint16_t td_old_mode;
+static uint8_t  td_valid;
+
+static float td_dist(int i) {             // distance of time index in m
+  freq_t span = get_sweep_frequency(ST_SPAN);
+  return velocity_factor * (SPEED_OF_LIGHT / 200.0f) * (i * (sweep_points - 1)) / ((float)FFT_SIZE * span);
+}
+
+static void td_apply(void) {
+  // max distance = vf * c / 2 * (n-1)^2 / (FFT_SIZE * span)
+  int n = sweep_points > 101 ? 201 : 101;
+  float span = velocity_factor * (SPEED_OF_LIGHT / 200.0f) * (float)((n - 1) * (n - 1)) / ((float)FFT_SIZE * td_ranges[td_range]);
+  if (span > FREQUENCY_MAX - 100000) span = FREQUENCY_MAX - 100000;
+  s_set_range(100000, 100000 + (freq_t)span, n);
+  td_valid = 0;
+  if (!s_loop) s_sweep_once();
+}
+
+static void td_data(void) {td_valid = 1; s_dirty = 1;}
+
+static void td_draw(void) {
+  char title[20], value[24];
+  plot_printf(title, sizeof title, "TDR %um", td_ranges[td_range]);
+  int n = sweep_points, pk = 0;
+  float m = 0;
+  if (td_valid)
+    for (int i = 2; i < n; i++) {            // skip the connector reflection
+      float v = s_val_abs(i);
+      if (v > m) {m = v; pk = i;}
+    }
+  if (td_valid) plot_printf(value, sizeof value, "%.1fm VF%u", td_dist(pk), velocity_factor);
+  else          plot_printf(value, sizeof value, s_loop ? "loop..." : "...");
+  s_draw_chart_frame(title, value);
+  s_set_lin_axis(0.0f, 1.0f);
+  s_chart_grid(4, "%.2f");
+  if (!td_valid) return;
+  s_chart_markers(-1, pk);
+  s_trace(s_val_abs, C_FG);
+}
+
+static void td_key(uint8_t key, uint8_t rep) {
+  switch (key) {
+    case K_LEFT:  if (velocity_factor > 30)  velocity_factor--; s_dirty = 1; return;
+    case K_RIGHT: if (velocity_factor < 100) velocity_factor++; s_dirty = 1; return;
+    case K_MINUS: if (rep) return; if (td_range > 0) td_range--; td_apply(); break;
+    case K_PLUS:  if (rep) return; if (td_range < sizeof td_ranges / sizeof td_ranges[0] - 1) td_range++; td_apply(); break;
+    case K_OK:    if (rep) return; if (s_loop) s_sweep_stop(); else s_sweep_once(); break;
+    case K_DOUBLE: s_sweep_loop(); break;
+    case K_BACK:  s_goto(&s_scr_menu); return;
+  }
+  s_dirty = 1;
+}
+
+static void td_enter(void) {
+  td_old_mode = props_mode;
+  props_mode = (props_mode & ~(DOMAIN_MODE | TD_FUNC | TD_WINDOW)) | DOMAIN_TIME | TD_FUNC_BANDPASS | TD_WINDOW_NORMAL;
+  s_loop = 0;
+  td_apply();
+}
+
+static const s_screen_t s_scr_tdr = {td_enter, td_draw, td_key, NULL, td_data, 1};
 
 //------------------------------------------------------------------------------
 //                                Multi mode
@@ -1125,6 +1336,7 @@ static const s_screen_t s_scr_info = {info_enter, info_draw, info_key, info_tap,
 //                         Screen switching / public API
 //==============================================================================
 static void s_goto(const s_screen_t *scr) {
+  if (s_scr == &s_scr_tdr && scr != &s_scr_tdr) props_mode = td_old_mode;
   s_scr = scr;
   s_draw_fn = scr->draw;
   s_message = NULL;
@@ -1146,6 +1358,8 @@ void stick_ui_init(void) {
 
 static void s_enter_classic(bool calibrate) {
   s_sweep_stop();
+  if (s_scr == &s_scr_tdr) props_mode = td_old_mode;
+  s_scr = &s_scr_menu;
   stick_ui_active = 0;
   lcd_set_flip(VNA_MODE(VNA_MODE_FLIP_DISPLAY));
   if (calibrate) {
