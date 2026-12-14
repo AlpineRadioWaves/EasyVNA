@@ -61,6 +61,7 @@ int plot_printf(char *s, int n, const char *fmt, ...){
 #define OP_LEVER 1
 #define OP_TOUCH 2
 #define OP_NONE 0
+#define MS2ST(x) (x)
 static int16_t last_touch_x, last_touch_y;
 static uint16_t last_button; static systime_t last_button_down_ticks; static uint8_t operation_requested;
 static uint16_t get_buttons(void){return 0;}
@@ -101,6 +102,9 @@ int main(void){ int tx, ty;
   config._vna_mode = 1 << THEME_SHIFT; s_theme_apply(); s_draw_fn = splash_draw; s_render_all(); save("00b_splash_bw");
   config._vna_mode = 0; s_theme_apply(); s_draw_fn = splash_draw; s_render_all(); save("00_splash");
   s_goto(&s_scr_menu); s_render_all(); save("01_menu");
+  config._reserved[0] = 0x80 | 2; s_tile = 2; s_render_all(); save("01b_menu_fav");
+  s_message = "Start: HAM"; s_render_all(); save("01c_menu_fav_msg"); s_message = NULL;
+  config._reserved[0] = 0; s_tile = 0;
   s_page=1; s_tile=2; s_dirty=1; s_render_all(); save("02_menu_tools");
   s_page=0; s_tile=0;
   s_goto(&s_scr_single); model(7080000,55,8); sg_data(); s_render_all(); save("03_single_swr");
@@ -136,7 +140,7 @@ int main(void){ int tx, ty;
   cw_step=CW_THRU; s_render_all(); save("27c_calib_thru");
   cw_step=CW_DONE; cal_status=CALSTAT_THRU; lastsaveid=0; s_render_all(); save("27d_calib_done");
   s_goto(&s_scr_mem); s_render_all(); save("28_memory");
-  s_goto(&s_scr_cfg); ls_sel=1; config._reserved[0]=START_HAM; s_render_all(); save("29_config"); ls_sel=CF_DATE; s_render_all(); save("29b_config_date"); config._reserved[0]=0;
+  s_goto(&s_scr_cfg); ls_sel=1; config._reserved[0]=0x80|2; s_render_all(); save("29_config"); ls_sel=CF_DATE; s_render_all(); save("29b_config_date"); config._reserved[0]=0;
   s_goto(&s_scr_dt); s_render_all(); save("29c_datetime");
   s_message="Calibration saved"; s_render_all(); save("30_popup"); s_message=NULL;
   s_page=4; s_tile=0; s_goto(&s_scr_menu); s_render_all(); save("31_menu_setup");

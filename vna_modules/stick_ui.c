@@ -84,7 +84,7 @@ static void s_theme_apply(void) {memcpy(s_col, s_themes[s_theme()], sizeof s_col
 #define G_AT          "\x05"                     // "@"
 
 // Calibration range used when calibration is started from EasyVNA
-#define EASYVNA_VERSION     "0.4.4"
+#define EASYVNA_VERSION     "0.4.5"
 #define STICK_CAL_START     50000U
 
 uint8_t stick_ui_active = 1;
@@ -631,6 +631,23 @@ static void s_draw_battery(void) {
   s_fill(x + 3, y + 3, lvl, h - 6, c);
 }
 
+// Favorite tile = start screen after power on, stored in config._reserved[0]:
+// 0 = main menu, 0x80 | (page * 4 + tile) = tile. Old values 1..4 = Free, HAM, Multi, Single.
+#define FAV_PAGES     P_SETUP                          // SETUP tiles can not be a favorite
+static void mu_star(int cx, int cy, int r, bool filled, pixel_t c);
+
+static int s_fav(void) {
+  uint8_t v = config._reserved[0];
+  static const int8_t old[5] = {-1, 3, 2, 1, 0};      // older EasyVNA versions
+  if (v & 0x80) return (v & 0x7F) < FAV_PAGES * 4 ? (v & 0x7F) : -1;
+  return v < 5 ? old[v] : -1;
+}
+
+static void s_fav_set(int idx) {
+  config._reserved[0] = idx < 0 ? 0 : 0x80 | idx;
+  config_save();
+}
+
 static void s_menu_draw(void) {
   // status line
   s_text(SC(4), SC(4), "EasyVNA", T_SMALL, C_FG);
@@ -655,6 +672,8 @@ static void s_menu_draw(void) {
       s_rect(x + 3, y + 3, SW / 2 - 6, MN_TILE_H - 6, 2, C_FG);
     }
     s_text_fit(x + SW / 4, y + (MN_TILE_H - s_text_h(T_BIG)) / 2, s_tile_name[s_page][i], T_BIG, SW / 2 - 8, C_FG);
+    if (s_fav() == s_page * 4 + i)                       // favorite: small star top right
+      mu_star(x + SW / 2 - SC(18), y + SC(17), SC(10), true, C_FG);
   }
   s_fill(SW / 2 - 1, MN_TILE_TOP, 2, 2 * MN_TILE_H, C_WHITE);
   s_fill(0, MN_TILE_TOP + MN_TILE_H - 1, SW, 2, C_WHITE);
@@ -1842,10 +1861,7 @@ S_LIST_SCREEN(s_scr_mem, mem_list)
 //------------------------------------------------------------------------------
 //                                 Config
 //------------------------------------------------------------------------------
-// Start screen after power on, stored in config._reserved[0]
 #define SPLASH_OFF    (config._reserved[1] == 1)       // Config -> Splash Off (config._reserved[1])
-enum {START_MENU = 0, START_FREE, START_HAM, START_MULTI, START_SINGLE, START_COUNT};
-static const char * const s_start_name[START_COUNT] = {"Menu", "Free", "HAM", "Multi", "Single"};
 #ifdef __USE_RTC__
 static const s_screen_t s_scr_dt;
 #endif
@@ -1923,7 +1939,7 @@ static void cf_value(int i, char *b) {
 #ifdef __LCD_BRIGHTNESS__
     case CF_BRIGHT: plot_printf(b, 20, "%u%%", config._brightness); break;
 #endif
-    case CF_START: strcpy(b, s_start_name[config._reserved[0] < START_COUNT ? config._reserved[0] : 0]); break;
+    case CF_START: {int f = s_fav(); strcpy(b, f < 0 ? "Menu" : s_tile_name[f / 4][f % 4]); break;}
     case CF_SPLASH: strcpy(b, SPLASH_OFF ? "Off" : "On"); break;
 #ifdef __USE_RTC__
     case CF_DATE:
@@ -1970,8 +1986,8 @@ static void cf_action(int i, int d) {
       config_save();
       break;
     case CF_START:
-      config._reserved[0] = ((config._reserved[0] < START_COUNT ? config._reserved[0] : 0) + START_COUNT + step) % START_COUNT;
-      config_save();
+      // cycle Menu, then all tiles of SWR, TOOLS, CABLE, EXTRA
+      s_fav_set((s_fav() + 1 + step + FAV_PAGES * 4 + 1) % (FAV_PAGES * 4 + 1) - 1);
       break;
 #ifdef __USE_RTC__
     case CF_DATE:
@@ -2089,9 +2105,8 @@ void stick_ui_init(void) {
   s_set_portrait();
   s_splash();
   s_goto(&s_scr_menu);
-  static const s_screen_t * const start[START_COUNT] = {NULL, &s_scr_free, &s_scr_ham, &s_scr_multi, &s_scr_single};
-  if (config._reserved[0] < START_COUNT && start[config._reserved[0]])
-    s_goto(start[config._reserved[0]]);
+  int fav = s_fav();
+  if (fav >= 0) {s_page = fav / 4; s_tile = fav % 4; s_goto(s_tile_scr[s_page][s_tile]);}
   s_render_all();
   s_dirty = 0;
 }
@@ -2228,11 +2243,35 @@ static void s_process_lever(void) {
   }
 }
 
+#define STICK_HOLD_TICKS  MS2ST(600)                  // press and hold on a tile
+
 static void s_process_touch(void) {
   int status = touch_check();
   if (status != EVT_TOUCH_PRESSED) return;
   int x, y;
   s_touch_pos(&x, &y);
+  // Main menu tile: short tap starts it (on release), press and hold toggles the favorite
+  if (!s_message && s_scr == &s_scr_menu && y >= MN_TILE_TOP && y < MN_TILE_BOT) {
+    s_tile = (x >= SW / 2 ? 1 : 0) + (y >= MN_TILE_TOP + MN_TILE_H ? 2 : 0);
+    s_render_all();
+    systime_t t0 = chVTGetSystemTimeX();
+    bool held = false;
+    while (touch_check() != EVT_TOUCH_RELEASED) {
+      if (!held && chVTGetSystemTimeX() - t0 > STICK_HOLD_TICKS && s_page < FAV_PAGES) {
+        held = true;
+        int idx = s_page * 4 + s_tile;
+        s_fav_set(s_fav() == idx ? -1 : idx);
+        static char msg[20];
+        plot_printf(msg, sizeof msg, "Start: %s", s_fav() < 0 ? "Menu" : s_tile_name[s_page][s_tile]);
+        s_message = msg;
+        s_render_all();
+      }
+      chThdSleepMilliseconds(10);
+    }
+    if (held) {chThdSleepMilliseconds(600); s_message = NULL; s_render_all();}
+    else s_key(K_OK, 0);
+    return;
+  }
   uint8_t key;
   if (s_message) key = K_OK;
   else if (s_scr != &s_scr_menu && s_back_hit(x, y)) key = K_BACK;

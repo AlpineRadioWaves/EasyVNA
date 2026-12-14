@@ -1,6 +1,6 @@
 # EasyVNA – Handbuch
 
-**Version 0.4.4** · Firmware für NanoVNA-H und NanoVNA-H4 · Autor: OE4JHW ·
+**Version 0.4.5** · Firmware für NanoVNA-H und NanoVNA-H4 · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA macht aus dem NanoVNA einen einfach bedienbaren Antennenanalysator im Stil
@@ -37,8 +37,8 @@ Die Firmware-Dateien tragen die Versionsnummer im Namen:
 
 | Datei | Prozessor | Gerät |
 |---|---|---|
-| `EasyVNA_H_v0.4.4.bin` | STM32F072 | NanoVNA-H (2,8″ und viele 4″-Geräte) |
-| `EasyVNA_H4_v0.4.4.bin` | STM32F303 | NanoVNA-H4 |
+| `EasyVNA_H_v0.4.5.bin` | STM32F072 | NanoVNA-H (2,8″ und viele 4″-Geräte) |
+| `EasyVNA_H4_v0.4.5.bin` | STM32F303 | NanoVNA-H4 |
 
 **Wählen Sie nach dem Prozessor, nicht nach der Beschriftung des Gehäuses.** Viele
 Geräte mit 4″-Display, die als „H4“ verkauft werden, haben die Platine des NanoVNA-H
@@ -68,7 +68,7 @@ Er lässt sich mit dem Programm Zadig installieren.
 2. **Flashen**, zum Beispiel mit `dfu-util`:
 
    ```
-   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D EasyVNA_H_v0.4.4.bin
+   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D EasyVNA_H_v0.4.5.bin
    ```
 
    Alternativ geht es mit dem Firmware-Update von NanoVNA-App oder mit STM32CubeProgrammer
@@ -86,8 +86,8 @@ Er lässt sich mit dem Programm Zadig installieren.
 
 1. Nach dem Einschalten erscheint für 3 Sekunden der Startbildschirm. Ein Jog-Druck oder
    Tipp überspringt ihn, unter Config → Splash lässt er sich abschalten. Danach kommt das
-   Hauptmenü. Unter Config → Start lässt sich stattdessen ein Messmodus als
-   Startbildschirm einstellen.
+   Hauptmenü. Mit einem langen Druck auf eine Kachel wird dieser Modus zum
+   Startbildschirm (siehe [Favorit](#favorit)).
 2. Stimmt die Touch-Bedienung nicht: SETUP → Config → Touch cal mit dem Jog-Schalter
    aufrufen und die beiden Kreuze antippen.
 3. Kalibrieren: SETUP → Calib, den Anweisungen folgen (OPEN, SHORT, LOAD). Den
@@ -140,10 +140,23 @@ Das Hauptmenü hat fünf Seiten mit je vier Kacheln:
 | EXTRA | Smith, S21, \|Z\|, Phase |
 | SETUP | Calib, Memory, Config, Info |
 
-* **Kachel starten:** antippen, oder mit Jog ◄ ► auswählen und drücken.
+* **Kachel starten:** antippen (startet beim Loslassen), oder mit Jog ◄ ► auswählen und drücken.
 * **Seite wechseln:** linke / rechte Hälfte der unteren Zeile (◄ Seitenname ►)
   antippen, oder Jog lang drücken (nächste Seite).
 * **Statuszeile oben:** kalibrierter Frequenzbereich (oder rot „NO CAL“) und Akkustand.
+
+<a id="favorit"></a>
+**Favorit = Startbildschirm**
+
+<img src="images/menu_favorite.png" width="180">
+
+* **Lang drücken** (gut eine halbe Sekunde) auf eine Kachel macht sie zum Favoriten:
+  Nach dem Einschalten startet das Gerät direkt in diesem Modus. Die Kachel bekommt einen
+  kleinen Stern ★, kurz erscheint „Start: …“.
+* **Nochmals lang drücken** auf die Favoriten-Kachel hebt das auf. Das Gerät startet wieder
+  mit dem Hauptmenü („Start: Menu“).
+* Möglich für alle Kacheln der Seiten SWR, TOOLS, CABLE und EXTRA. Mit dem Jog-Schalter geht
+  es über Config → Start.
 
 ## 6. Seite SWR
 
@@ -381,7 +394,7 @@ NanoVNA-H4 hat 7.
 | Rotate | Bild um 180° drehen – wird sofort gespeichert |
 | IF BW | Messbandbreite: kleiner = genauer und rauschärmer, aber langsamer |
 | VF | Verkürzungsfaktor für TDR und cLen |
-| Start | Bildschirm nach dem Einschalten: Menu, Free, HAM, Multi, Single – wird sofort gespeichert |
+| Start | Bildschirm nach dem Einschalten: Menu oder eine Kachel (wie [Favorit](#favorit)) – wird sofort gespeichert |
 | Splash | Startbildschirm (3 s) ein / aus – wird sofort gespeichert |
 | Date/Time | Untermenü für Jahr, Monat, Tag, Stunde, Minute |
 | Bright | Helligkeit (nur NanoVNA-H4) |

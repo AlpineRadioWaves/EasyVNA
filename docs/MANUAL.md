@@ -1,6 +1,6 @@
 # EasyVNA – User Manual
 
-**Version 0.4.4** · Firmware for NanoVNA-H and NanoVNA-H4 · Author: OE4JHW ·
+**Version 0.4.5** · Firmware for NanoVNA-H and NanoVNA-H4 · Author: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA turns the NanoVNA into an easy to use antenna analyzer in the style of the
@@ -37,8 +37,8 @@ The firmware files carry the version in their name:
 
 | File | Processor | Device |
 |---|---|---|
-| `EasyVNA_H_v0.4.4.bin` | STM32F072 | NanoVNA-H (2.8″ and many 4″ devices) |
-| `EasyVNA_H4_v0.4.4.bin` | STM32F303 | NanoVNA-H4 |
+| `EasyVNA_H_v0.4.5.bin` | STM32F072 | NanoVNA-H (2.8″ and many 4″ devices) |
+| `EasyVNA_H4_v0.4.5.bin` | STM32F303 | NanoVNA-H4 |
 
 **Choose by the processor, not by the label on the case.** Many devices with a 4″
 display sold as "H4" use the NanoVNA-H board (STM32F072, 320×240 pixels). The processor
@@ -67,7 +67,7 @@ install it with the program Zadig.
 2. **Flash**, for example with `dfu-util`:
 
    ```
-   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D EasyVNA_H_v0.4.4.bin
+   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D EasyVNA_H_v0.4.5.bin
    ```
 
    You can also use the firmware update of NanoVNA-App or STM32CubeProgrammer
@@ -85,7 +85,7 @@ install it with the program Zadig.
 
 1. After switching on the splash screen is shown for 3 seconds. A jog push or a touch
    skips it, Config → Splash switches it off. Then you see the main menu. Under
-   Config → Start you can choose a measuring mode as start screen instead.
+   A long press on a tile makes it the start screen (see [favorite](#favorite)).
 2. If touch does not hit the right place: open SETUP → Config → Touch cal with the jog
    switch and tap the two crosses.
 3. Calibrate: SETUP → Calib, follow the steps (OPEN, SHORT, LOAD). Set the frequency range
@@ -138,10 +138,23 @@ The main menu has five pages with four tiles each:
 | EXTRA | Smith, S21, \|Z\|, Phase |
 | SETUP | Calib, Memory, Config, Info |
 
-* **Start a tile:** touch it, or select it with jog ◄ ► and push.
+* **Start a tile:** touch it (starts on release), or select it with jog ◄ ► and push.
 * **Change the page:** touch the left / right half of the bottom line (◄ page ►),
   or jog long push (next page).
 * **Status line:** calibrated frequency range (or red "NO CAL") and battery.
+
+<a id="favorite"></a>
+**Favorite = start screen**
+
+<img src="images/menu_favorite.png" width="180">
+
+* **Press and hold** a tile (a little more than half a second) to make it the favorite:
+  after power on the device starts directly in this mode. The tile gets a small star ★
+  and "Start: …" is shown for a moment.
+* **Press and hold** the favorite tile again to remove it. The device starts with the main
+  menu again ("Start: Menu").
+* Possible for all tiles of the pages SWR, TOOLS, CABLE and EXTRA. With the jog switch use
+  Config → Start.
 
 ## 6. Page SWR
 
@@ -375,7 +388,7 @@ has 7.
 | Rotate | turn the screen by 180° – saved at once |
 | IF BW | measuring bandwidth: smaller = more exact and less noise, but slower |
 | VF | velocity factor for TDR and cLen |
-| Start | screen after power on: Menu, Free, HAM, Multi, Single – saved at once |
+| Start | screen after power on: Menu or a tile (like the [favorite](#favorite)) – saved at once |
 | Splash | splash screen (3 s) on / off – saved at once |
 | Date/Time | sub menu for year, month, day, hour, minute |
 | Bright | brightness (NanoVNA-H4 only) |
