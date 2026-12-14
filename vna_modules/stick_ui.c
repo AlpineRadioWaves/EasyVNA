@@ -66,7 +66,7 @@
 #define G_AT          "\x05"                     // "@"
 
 // Calibration range used when calibration is started from EasyVNA
-#define EASYVNA_VERSION     "0.3.4"
+#define EASYVNA_VERSION     "0.3.5"
 #define STICK_CAL_START     50000U
 #define STICK_CAL_STOP  450000000U
 
@@ -567,7 +567,7 @@ static void s_draw_chart_frame(const char *title, const char *value) {
 //                                Main menu
 //------------------------------------------------------------------------------
 enum {P_SHEET = 0, P_TOOLS, P_CABLE, P_EXTRA, P_SETUP, P_COUNT};
-static const char * const s_page_name[P_COUNT] = {"SHEET", "TOOLS", "CABLE", "EXTRA", "SETUP"};
+static const char * const s_page_name[P_COUNT] = {"SWR", "TOOLS", "CABLE", "EXTRA", "SETUP"};
 static const char * const s_tile_name[P_COUNT][4] = {
   {"Single", "Multi",  "HAM",    "Free"},
   {"Bound",  "TDR",    "R&X",    "RLoss"},
@@ -578,13 +578,13 @@ static const char * const s_tile_name[P_COUNT][4] = {
 static uint8_t s_page, s_tile;
 
 #define MN_STATUS_H    SC(26)
-#define MN_TAB_H       SC(34)
+#define MN_TAB_H       SC(50)
 #define MN_TILE_TOP    (MN_STATUS_H + SC(2))
 #define MN_TILE_BOT    (SH - MN_TAB_H - SC(2))
 #define MN_TILE_H      ((MN_TILE_BOT - MN_TILE_TOP) / 2)
 
 static void s_draw_tab(int y, int h, const char *name, bool top) {
-  int x0 = SW / 2 - SC(56), x1 = SW / 2 + SC(56), d = SC(12);
+  int x0 = SW / 2 - SC(58), x1 = SW / 2 + SC(58), d = SC(14);
   // trapezoid outline
   if (top) {
     s_line(x0 - d, y, x0, y + h, 2, C_FG);
@@ -595,7 +595,7 @@ static void s_draw_tab(int y, int h, const char *name, bool top) {
     s_line(x1 + d, y + h, x1, y, 2, C_FG);
     s_fill(x0, y, x1 - x0, 2, C_FG);
   }
-  s_text_c(SW / 2, y + (h - s_text_h(T_MED)) / 2 + 1, name, T_MED, C_FG);
+  s_text_fit(SW / 2, y + (h - s_text_h(T_BIG)) / 2 + 1, name, T_BIG, x1 - x0 - SC(4), C_FG);
 }
 
 static void s_draw_battery(void) {
@@ -623,8 +623,8 @@ static void s_menu_draw(void) {
   s_fill(0, MN_STATUS_H - 2, SW, 2, C_FG);
   // page tab: current page, arrows to previous / next page
   s_draw_tab(SH - MN_TAB_H, MN_TAB_H - 1, s_page_name[s_page], false);
-  s_triangle(SC(14), SH - MN_TAB_H / 2 - SC(10), SC(22), SC(20), false, C_WHITE);       // <
-  s_triangle(SW - SC(36), SH - MN_TAB_H / 2 - SC(10), SC(22), SC(20), true, C_WHITE);   // >
+  s_triangle(SC(8), SH - MN_TAB_H / 2 - SC(18), SC(36), SC(36), false, C_WHITE);        // <
+  s_triangle(SW - SC(44), SH - MN_TAB_H / 2 - SC(18), SC(36), SC(36), true, C_WHITE);   // >
   // tiles
   for (int i = 0; i < 4; i++) {
     int x = (i & 1) ? SW / 2 : 0, y = MN_TILE_TOP + (i >> 1) * MN_TILE_H;

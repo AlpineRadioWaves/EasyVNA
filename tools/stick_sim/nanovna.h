@@ -105,7 +105,7 @@ void chThdSleepMilliseconds(int ms);
 #define CALSTAT_SHORT (1<<2)
 #define CALSTAT_THRU (1<<3)
 #define CALSTAT_ENHANCED_RESPONSE (1<<10)
-#define SAVEAREA_MAX 4
+#define SAVEAREA_MAX 3
 #define NO_SAVE_SLOT ((uint16_t)(-1))
 typedef struct {freq_t _cal_frequency0, _cal_frequency1;} properties_t;
 const properties_t *get_properties(uint32_t id);
