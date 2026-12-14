@@ -206,6 +206,17 @@ async function fixInterfaceNames(usbDevice, interfaces) {
       i.name = map[i.configuration.configurationValue][i["interface"].interfaceNumber][i.alternate.alternateSetting];
 }
 
+// Bring the bootloader to dfuIDLE: clear an error state left by an earlier attempt
+async function toIdle(dev) {
+  try {
+    let st = await dev.getStatus();
+    log(`DFU state ${st.state}, status ${st.status}`);
+    if (st.state == dfu.dfuERROR) { await dev.clearStatus(); st = await dev.getStatus(); }
+    if (st.state != dfu.dfuIDLE) { await dev.abortToIdle(); st = await dev.getStatus(); }
+    log(`DFU state ${st.state} (2 = idle)`);
+  } catch (e) { log("toIdle: " + e); }
+}
+
 async function getFirmware(kind) {
   const sel = document.querySelector("input[name=fw]:checked").value;
   if (sel === "file") {
@@ -259,7 +270,7 @@ async function flash() {
     device.logDebug = () => {};
     device.logInfo = m => {
       log(m);
-      if (/Erasing/.test(m)) { phase = "erase"; status(t("st_erase")); }
+      if (/Erasing/.test(m)) { phase = "erase"; status(t("st_erase")); progress(0, 1); }
       if (/Copying/.test(m)) { phase = "write"; status(t("st_write")); }
     };
     device.logWarning = m => log("! " + m);
@@ -270,7 +281,17 @@ async function flash() {
       else progress(0.2 * total + 0.8 * done, total);
     };
     device.startAddress = 0x08000000;
-    await device.do_download(props.transferSize || 2048, fw.data, props.manifestationTolerant);
+    const xfer = props.transferSize || 2048;
+    log(`transfer size ${xfer}, manifestation tolerant ${props.manifestationTolerant}`);
+    await toIdle(device);
+    try {
+      await device.do_download(xfer, fw.data, props.manifestationTolerant);
+    } catch (e) {
+      // second attempt after clearing the error state
+      log("retry after: " + e);
+      await toIdle(device);
+      await device.do_download(xfer, fw.data, props.manifestationTolerant);
+    }
     progress(1, 1);
     status(t("st_done"), "ok");
     log(t("st_done"));
