@@ -84,7 +84,7 @@ static void s_theme_apply(void) {memcpy(s_col, s_themes[s_theme()], sizeof s_col
 #define G_AT          "\x05"                     // "@"
 
 // Calibration range used when calibration is started from EasyVNA
-#define EASYVNA_VERSION     "0.4.5"
+#define EASYVNA_VERSION     "0.4.6"
 #define STICK_CAL_START     50000U
 
 uint8_t stick_ui_active = 1;
@@ -2243,7 +2243,7 @@ static void s_process_lever(void) {
   }
 }
 
-#define STICK_HOLD_TICKS  MS2ST(600)                  // press and hold on a tile
+#define STICK_HOLD_TICKS  MS2ST(2000)                 // press and hold on a tile: 2 s
 
 static void s_process_touch(void) {
   int status = touch_check();
