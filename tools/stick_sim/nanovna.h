@@ -85,7 +85,7 @@ void set_sweep_frequency(int t, freq_t f);
 #define CALSTAT_APPLY (1<<8)
 extern uint16_t cal_status;
 int16_t adc_vbat_read(void);
-struct {uint32_t _vna_mode; uint16_t _bandwidth; int16_t _touch_cal[4];} extern config;
+struct {uint32_t _vna_mode; uint16_t _bandwidth; int16_t _touch_cal[4]; uint8_t _reserved[3];} extern config;
 #define CALIBRATION_OFFSET 16
 #define VNA_MODE_FLIP_DISPLAY 3
 #define VNA_MODE(i) (config._vna_mode&(1<<(i)))
@@ -125,4 +125,8 @@ void ui_touch_cal_exec(void);
 bool lcd_is_st7789(void);
 #define VNA_MODE_STICK_TOUCH 15
 #define BOARD_NAME "NanoVNA-H"
+#define __USE_RTC__
+#define rtc_get_tr_bcd() 0x00203500u
+#define rtc_get_dr_bcd() 0x00261214u
+void rtc_set_time(uint32_t dr, uint32_t tr);
 #define __STICK_UI__

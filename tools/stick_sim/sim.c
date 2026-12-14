@@ -13,6 +13,7 @@ void cal_collect(uint16_t t){(void)t;} void cal_done(void){}
 void set_bandwidth(uint16_t b){config._bandwidth=b;} uint32_t get_bandwidth_frequency(uint16_t b){return 8000/(b+1);}
 void ui_touch_cal_exec(void){}
 bool lcd_is_st7789(void){return false;}
+void rtc_set_time(uint32_t dr, uint32_t tr){(void)dr;(void)tr;}
 uint16_t props_mode; uint8_t velocity_factor = 66;
 freq_t get_sweep_frequency(int t){return t==ST_START?f0:t==ST_SPAN?f1-f0:f1;}
 freq_t getFrequency(uint16_t i){return f0 + (uint64_t)(f1-f0)*i/(sweep_points-1);}
@@ -130,7 +131,8 @@ int main(void){ int tx, ty;
   cw_step=CW_THRU; s_render_all(); save("27c_calib_thru");
   cw_step=CW_DONE; cal_status=CALSTAT_THRU; lastsaveid=0; s_render_all(); save("27d_calib_done");
   s_goto(&s_scr_mem); s_render_all(); save("28_memory");
-  s_goto(&s_scr_cfg); ls_sel=1; s_render_all(); save("29_config");
+  s_goto(&s_scr_cfg); ls_sel=1; config._reserved[0]=START_HAM; s_render_all(); save("29_config"); ls_sel=CF_DATE; s_render_all(); save("29b_config_date"); config._reserved[0]=0;
+  s_goto(&s_scr_dt); s_render_all(); save("29c_datetime");
   s_message="Calibration saved"; s_render_all(); save("30_popup"); s_message=NULL;
   s_page=4; s_tile=0; s_goto(&s_scr_menu); s_render_all(); save("31_menu_setup");
   tc_step=0; s_touch_map(CALIBRATION_OFFSET, CALIBRATION_OFFSET, &tx, &ty); tc_x=tx; tc_y=ty; s_draw_fn=tc_draw; s_render_all(); save("32_touchcal");

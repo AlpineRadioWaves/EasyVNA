@@ -84,7 +84,7 @@ static void s_theme_apply(void) {memcpy(s_col, s_themes[s_theme()], sizeof s_col
 #define G_AT          "\x05"                     // "@"
 
 // Calibration range used when calibration is started from EasyVNA
-#define EASYVNA_VERSION     "0.4.0"
+#define EASYVNA_VERSION     "0.4.1"
 #define STICK_CAL_START     50000U
 
 uint8_t stick_ui_active = 1;
@@ -1607,6 +1607,8 @@ typedef struct {
   void      (*label)(int i, char *buf);       // row label
   void      (*value)(int i, char *buf);       // row value text
   void      (*action)(int i, int delta);      // delta 0 = push / tap, -1 / +1 = adjust
+  const void *parent;                         // sub menu: screen to go back to (NULL = main menu)
+  uint8_t     parent_sel;                     // row to select in the parent list
 } s_list_t;
 
 static const s_list_t *ls;
@@ -1638,8 +1640,14 @@ static void ls_draw(void) {
     s_text_rfit(SW - SC(6), ty, b, T_MED, SW - SC(14) - lw, C_FG);
   }
   // scroll marks
-  if (f > 0)                     s_triangle(SW - SC(12), LS_TOP - SC(5), SC(8), SC(4), true, C_WHITE);
-  if (f + LS_VIS < ls->count)    s_triangle(SW / 2 - SC(8), BK_Y + SC(4), SC(16), SC(10), true, C_WHITE);
+  if (f > 0) {                   // more rows above
+    int16_t p[6] = {SW / 2 - SC(10), LS_TOP - SC(1), SW / 2 + SC(10), LS_TOP - SC(1), SW / 2, LS_TOP - SC(7)};
+    s_poly(p, 3, C_WHITE);
+  }
+  if (f + LS_VIS < ls->count) {  // more rows below
+    int16_t p[6] = {SW / 2 - SC(14), BK_Y + SC(6), SW / 2 + SC(14), BK_Y + SC(6), SW / 2, BK_Y + SC(20)};
+    s_poly(p, 3, C_WHITE);
+  }
 }
 
 static void ls_key(uint8_t key, uint8_t rep) {
@@ -1649,7 +1657,10 @@ static void ls_key(uint8_t key, uint8_t rep) {
     case K_OK:    if (!rep) ls->action(ls_sel, 0); break;
     case K_MINUS: ls->action(ls_sel, -1); break;
     case K_PLUS:  ls->action(ls_sel, +1); break;
-    case K_BACK:  s_goto(&s_scr_menu); return;
+    case K_BACK:
+      if (ls->parent) {uint8_t ps = ls->parent_sel; s_goto((const s_screen_t *)ls->parent); ls_sel = ps;}
+      else s_goto(&s_scr_menu);
+      return;
   }
   s_dirty = 1;
 }
@@ -1794,19 +1805,26 @@ static void mem_action(int i, int d) {
   else {caldata_save(id); s_message = "Saved";}
 }
 
-static const s_list_t mem_list = {"Memory", 2 * SAVEAREA_MAX, mem_label, mem_value, mem_action};
+static const s_list_t mem_list = {"Memory", 2 * SAVEAREA_MAX, mem_label, mem_value, mem_action, NULL, 0};
 S_LIST_SCREEN(s_scr_mem, mem_list)
 
 //------------------------------------------------------------------------------
 //                                 Config
 //------------------------------------------------------------------------------
+// Start screen after power on, stored in config._reserved[0]
+enum {START_MENU = 0, START_FREE, START_HAM, START_MULTI, START_SINGLE, START_COUNT};
+static const char * const s_start_name[START_COUNT] = {"Menu", "Free", "HAM", "Multi", "Single"};
+#ifdef __USE_RTC__
+static const s_screen_t s_scr_dt;
+#endif
 enum {
   CF_CALRANGE = 0, CF_THEME, CF_ROTATE, CF_BW, CF_VF,
 #ifdef __LCD_BRIGHTNESS__
   CF_BRIGHT,
 #endif
+  CF_START,
 #ifdef __USE_RTC__
-  CF_YEAR, CF_MONTH, CF_DAY, CF_HOUR, CF_MIN,
+  CF_DATE,
 #endif
   CF_TOUCH,
 #ifdef __DFU_SOFTWARE_MODE__
@@ -1819,8 +1837,9 @@ static const char * const cf_names[CF_COUNT] = {
 #ifdef __LCD_BRIGHTNESS__
   "Bright",
 #endif
+  "Start",
 #ifdef __USE_RTC__
-  "Year", "Month", "Day", "Hour", "Min",
+  "Date/Time",
 #endif
   "Touch cal",
 #ifdef __DFU_SOFTWARE_MODE__
@@ -1872,9 +1891,10 @@ static void cf_value(int i, char *b) {
 #ifdef __LCD_BRIGHTNESS__
     case CF_BRIGHT: plot_printf(b, 20, "%u%%", config._brightness); break;
 #endif
+    case CF_START: strcpy(b, s_start_name[config._reserved[0] < START_COUNT ? config._reserved[0] : 0]); break;
 #ifdef __USE_RTC__
-    case CF_YEAR: case CF_MONTH: case CF_DAY: case CF_HOUR: case CF_MIN:
-      plot_printf(b, 20, "%02d", cf_rtc(i - CF_YEAR, 0)); break;
+    case CF_DATE:
+      plot_printf(b, 20, "%02d-%02d-%02d", cf_rtc(0, 0), cf_rtc(1, 0), cf_rtc(2, 0)); break;
 #endif
   }
 }
@@ -1912,9 +1932,15 @@ static void cf_action(int i, int d) {
       break;
     }
 #endif
+    case CF_START:
+      config._reserved[0] = ((config._reserved[0] < START_COUNT ? config._reserved[0] : 0) + START_COUNT + step) % START_COUNT;
+      config_save();
+      break;
 #ifdef __USE_RTC__
-    case CF_YEAR: case CF_MONTH: case CF_DAY: case CF_HOUR: case CF_MIN:
-      cf_rtc(i - CF_YEAR, step); break;
+    case CF_DATE:
+      if (d) return;
+      s_goto(&s_scr_dt);
+      return;
 #endif
     case CF_TOUCH:
       if (d) return;
@@ -1936,9 +1962,19 @@ static void cf_action(int i, int d) {
   }
 }
 
-static const s_list_t cf_list = {"Config", CF_COUNT, cf_label, cf_value, cf_action};
+static const s_list_t cf_list = {"Config", CF_COUNT, cf_label, cf_value, cf_action, NULL, 0};
 
 S_LIST_SCREEN(s_scr_cfg, cf_list)
+
+#ifdef __USE_RTC__
+// Date / time sub menu of Config
+static const char * const dt_names[] = {"Year", "Month", "Day", "Hour", "Min"};
+static void dt_label(int i, char *b)  {strcpy(b, dt_names[i]);}
+static void dt_value(int i, char *b)  {plot_printf(b, 20, "%02d", cf_rtc(i, 0));}
+static void dt_action(int i, int d)   {cf_rtc(i, d ? d : 1);}
+static const s_list_t dt_list = {"Date/Time", 5, dt_label, dt_value, dt_action, &s_scr_cfg, CF_DATE};
+S_LIST_SCREEN(s_scr_dt, dt_list)
+#endif
 
 //==============================================================================
 //                         Screen switching / public API
@@ -1962,6 +1998,9 @@ void stick_ui_init(void) {
   cal_range_init();
   s_set_portrait();
   s_goto(&s_scr_menu);
+  static const s_screen_t * const start[START_COUNT] = {NULL, &s_scr_free, &s_scr_ham, &s_scr_multi, &s_scr_single};
+  if (config._reserved[0] < START_COUNT && start[config._reserved[0]])
+    s_goto(start[config._reserved[0]]);
   s_render_all();
   s_dirty = 0;
 }
