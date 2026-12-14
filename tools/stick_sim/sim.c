@@ -1,0 +1,99 @@
+#include "nanovna.h"
+pixel_t spi_buffer[SPI_BUFFER_SIZE];
+uint8_t sweep_mode; uint16_t sweep_points = 101;
+float measured[2][SWEEP_POINTS_MAX][2];
+uint16_t cal_status = CALSTAT_APPLY;
+typeof(config) config;
+static freq_t f0 = 7000000, f1 = 7200000;
+freq_t get_sweep_frequency(int t){return t==ST_START?f0:f1;}
+freq_t getFrequency(uint16_t i){return f0 + (uint64_t)(f1-f0)*i/(sweep_points-1);}
+void set_sweep_points(uint16_t p){sweep_points=p;}
+void set_sweep_frequency(int t, freq_t f){if(t==ST_START)f0=f;else if(t==ST_STOP)f1=f;else f0=f1=f;}
+int16_t adc_vbat_read(void){return 3900;}
+void lcd_set_rotation(uint8_t r){(void)r;}
+void lcd_set_flip(bool f){(void)f;}
+int config_save(void){return 0;}
+systime_t chVTGetSystemTimeX(void){return 0;}
+void chThdSleepMilliseconds(int ms){(void)ms;}
+static uint16_t fb[480*480];
+#define PW LCD_HEIGHT
+#define PH LCD_WIDTH
+void lcd_bulk(int x,int y,int w,int h){for(int j=0;j<h;j++)for(int i=0;i<w;i++)fb[(y+j)*PW+x+i]=spi_buffer[j*w+i];}
+// printf with %F (SI prefix) support
+int plot_printf(char *s, int n, const char *fmt, ...){
+  va_list ap; va_start(ap, fmt); char *o=s; char *end=s+n-1; char spec[32];
+  for(const char*p=fmt;*p && o<end;p++){
+    if(*p!='%'){*o++=*p;continue;}
+    const char*q=p+1; while(*q && !strchr("diuFfsqc%",*q))q++;
+    int l=q-p+1; memcpy(spec,p,l); spec[l]=0;
+    if(*q=='F'){double v=va_arg(ap,double); const char*pre=" kMG"; const char*sm="mun\x1dp"; char c=0;
+      double a=fabs(v); if(a>=1000){int k=0;while(a>=1000&&k<3){a/=1000;v/=1000;k++;}c=pre[k];}
+      else if(a<1&&a>0){const char*sp="mupn"; int k=-1; const char*u="m\x1dnp"; while(a<1&&k<3){a*=1000;v*=1000;k++;} c=u[k]; (void)sp;}
+      (void)sm; o+=snprintf(o,end-o,a>=100?"%.0f%c":a>=10?"%.1f%c":"%.2f%c",v,c?c:' '); if(!c)o--;}
+    else if(*q=='f'){double v=va_arg(ap,double); o+=snprintf(o,end-o,spec,v);}
+    else if(*q=='s'){o+=snprintf(o,end-o,spec,va_arg(ap,char*));}
+    else if(*q=='%'){*o++='%';}
+    else {o+=snprintf(o,end-o,spec,va_arg(ap,int));}
+    p=q;
+  }
+  *o=0; va_end(ap); return o-s;
+}
+// ui.c statics used by stick_ui.c
+#define EVT_BUTTON_SINGLE_CLICK 1
+#define EVT_BUTTON_DOWN_LONG 4
+#define EVT_UP 0x10
+#define EVT_DOWN 0x20
+#define BUTTON_PUSH 2
+#define BUTTON_DOUBLE_TICKS 250
+#define BUTTON_DOWN_LONG_TICKS 500
+#define EVT_TOUCH_PRESSED 2
+#define EVT_TOUCH_RELEASED 3
+#define OP_LEVER 1
+#define OP_TOUCH 2
+static uint16_t last_button; static systime_t last_button_down_ticks; static uint8_t operation_requested;
+static uint16_t get_buttons(void){return 0;}
+static uint16_t btn_check(void){return 0;}
+static uint16_t btn_wait_release(void){return 0;}
+static int touch_check(void){return EVT_TOUCH_RELEASED;}
+static void touch_wait_release(void){}
+static void touch_position(int*x,int*y){*x=*y=0;}
+enum {UI_NORMAL, UI_MENU}; static int ui_mode, menu_current_level, selection;
+static const int menu_cal[1];
+static void menu_push_submenu(const int*m){(void)m;}
+static void ui_mode_menu(void){} static void ui_mode_normal(void){}
+static void set_area_size(int w,int h){(void)w;(void)h;}
+#define AREA_WIDTH_NORMAL 0
+#define AREA_HEIGHT_NORMAL 0
+#define REDRAW_ALL 0
+static void request_to_redraw(int f){(void)f;} static void draw_all(void){}
+#define UI_FUNCTION_CALLBACK(n) void n(uint16_t data)
+#include "../../vna_modules/stick_ui.c"
+
+// antenna model: series RLC resonant at fr
+static void model(freq_t fr, float r, float q){
+  for(int i=0;i<sweep_points;i++){float f=getFrequency(i); float x=r*q*(f/fr-fr/f);
+    float zr=r/50, zx=x/50; float dr=(zr+1)*(zr+1)+zx*zx;
+    measured[0][i][0]=((zr*zr+zx*zx)-1)/dr; measured[0][i][1]=2*zx/dr;}
+}
+static void save(const char*name){
+  char p[64]; sprintf(p,"%s.ppm",name); FILE*f=fopen(p,"wb"); fprintf(f,"P6 %d %d 255\n",PW,PH);
+  for(int i=0;i<PW*PH;i++){uint16_t c=fb[i]; fputc((c>>8)&0xf8,f); fputc((c>>3)&0xfc,f); fputc((c<<3)&0xf8,f);} fclose(f);
+}
+int main(void){
+  s_goto(&s_scr_menu); s_render_all(); save("01_menu");
+  s_page=1; s_tile=2; s_dirty=1; s_render_all(); save("02_menu_tools");
+  s_page=0; s_tile=0;
+  s_goto(&s_scr_single); model(7080000,55,8); sg_data(); s_render_all(); save("03_single_swr");
+  sg_page=1; s_render_all(); save("04_single_rx");
+  sg_page=2; s_render_all(); save("05_single_lc");
+  sg_page=4; s_render_all(); save("06_single_par");
+  ham_band=5; s_goto(&s_scr_ham); model(7096000,57,12); ham_data(); s_render_all(); save("07_ham_40m");
+  free_set_center_span(10100000,10000000); s_goto(&s_scr_free); model(7096000,57,12); free_data(); s_render_all(); save("08_free");
+  s_goto(&s_scr_multi); mu_scanning=1; mu_scan=5; s_render_all(); save("09_multi_scan");
+  mu_scanning=0; mu_count=3; mu_band[0]=3; mu_swr100[0]=260; mu_khz[0]=3650;
+  mu_band[1]=5; mu_swr100[1]=115; mu_khz[1]=7086; mu_band[2]=12; mu_swr100[2]=142; mu_khz[2]=28600; mu_sel=1; s_render_all(); save("10_multi_result");
+  mu_count=0; s_render_all(); save("11_multi_none");
+  s_freq_edit("Frequency", 7100000, sg_set_freq); s_render_all(); save("12_freq_edit");
+  s_goto(&s_scr_info); s_render_all(); save("13_info");
+  return 0;
+}

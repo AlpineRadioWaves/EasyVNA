@@ -53,11 +53,17 @@
 // Use unique serial string for USB
 #define __USB_UID__
 // If enabled serial in halconf.h, possible enable serial console control
+#ifdef NANOVNA_F303 // EasyVNA: not enough flash on NanoVNA-H
 #define __USE_SERIAL_CONSOLE__
+#endif
 // Add show y grid line values option
+#ifdef NANOVNA_F303 // EasyVNA: not enough flash on NanoVNA-H
 #define __USE_GRID_VALUES__
+#endif
 // Add remote desktop option
+#ifdef NANOVNA_F303 // EasyVNA: not enough flash on NanoVNA-H
 #define __REMOTE_DESKTOP__
+#endif
 // Add RLE8 compression capture image format
 #define __CAPTURE_RLE8__
 // Allow flip display
@@ -83,9 +89,13 @@
 #define __USE_DSP__
 #endif
 // Add measure module option (allow made some measure calculations on data)
+#ifdef NANOVNA_F303 // EasyVNA: not enough flash on NanoVNA-H
 #define __VNA_MEASURE_MODULE__
+#endif
 // Add Z normalization feature
 //#define __VNA_Z_RENORMALIZATION__
+// EasyVNA: RigExpert Stick Pro style user interface (portrait display)
+#define __STICK_UI__
 
 /*
  * Submodules defines
@@ -95,7 +105,9 @@
 // Allow run commands from SD card (config.ini in root)
 #define __SD_CARD_LOAD__
 // Allow screenshots in TIFF format
+#ifdef NANOVNA_F303 // EasyVNA: not enough flash on NanoVNA-H
 #define __SD_CARD_DUMP_TIFF__
+#endif
 // Allow dump firmware to SD card
 #define __SD_CARD_DUMP_FIRMWARE__
 // Enable SD card file browser, and allow load files from it
@@ -1298,6 +1310,7 @@ void lcd_vector_draw(int x, int y, const vector_data *v);
 
 uint32_t lcd_send_register(uint8_t cmd, uint8_t len, const uint8_t *data);
 void     lcd_set_flip(bool flip);
+void     lcd_set_rotation(uint8_t r);
 
 // SD Card support, discio functions for FatFS lib implemented in ili9341.c
 #ifdef  __USE_SD_CARD__
@@ -1405,6 +1418,12 @@ void clear_all_config_prop_data(void);
 
 void ui_init(void);
 void ui_process(void);
+#ifdef __STICK_UI__
+extern uint8_t stick_ui_active;
+void stick_ui_init(void);
+void stick_ui_input(void);
+void stick_ui_draw(bool completed);
+#endif
 
 void handle_touch_interrupt(void);
 

@@ -237,6 +237,9 @@ static THD_FUNCTION(Thread1, arg)
   ui_init();
   //Initialize graph plotting
   plot_init();
+#ifdef __STICK_UI__
+  stick_ui_init();
+#endif
   while (1) {
     bool completed = false;
     uint16_t mask = get_sweep_mask();
@@ -272,6 +275,10 @@ static THD_FUNCTION(Thread1, arg)
     }
     request_to_redraw(REDRAW_BATTERY);
 #ifndef DEBUG_CONSOLE_SHOW
+#ifdef __STICK_UI__
+    if (stick_ui_active) stick_ui_draw(completed);
+    else
+#endif
     // plot trace and other indications as raster
     draw_all();
 #endif
@@ -1220,7 +1227,11 @@ static bool sweep(bool break_on_operation, uint16_t mask)
     if (operation_requested && break_on_operation) break;
     st_delay = 0;
     // Display SPI made noise on measurement (can see in CW mode), use reduced update
+#ifdef __STICK_UI__
+    if (config._bandwidth >= BANDWIDTH_100 && !stick_ui_active){
+#else
     if (config._bandwidth >= BANDWIDTH_100){
+#endif
       int current_bar =  (p_sweep * WIDTH)/(sweep_points-1);
       if (current_bar - bar_start > 0){
         lcd_fill(OFFSETX+CELLOFFSETX + bar_start, OFFSETY, current_bar - bar_start, 1);

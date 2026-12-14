@@ -10,6 +10,49 @@ TAKAHASHI Tomohiro (edy555). It is licensed under the GNU GPL v3.
 
 Supported hardware: NanoVNA-H (STM32F072, 2.8") and NanoVNA-H4 (STM32F303, 4").
 
+## Status
+
+Version 0.1, stage 1: main menu, Single, Multi, HAM and Free mode.
+TOOLS (Bound, TDR, R&X, RLoss) and CABLE (StubT, cLen, cImp, cLoss) follow.
+Not yet tested on real hardware.
+
+## Controls
+
+The Stick Pro has six keys, the NanoVNA a jog switch and a touch screen:
+
+| Stick Pro | NanoVNA |
+|---|---|
+| < / > | jog left / right (hold to repeat) |
+| OK (start/stop, confirm) | jog push |
+| Double OK (measure in a loop) | jog double push |
+| Back / main menu | jog long push |
+| - / + | touch left / right third of the screen |
+| OK | touch center of the screen |
+
+Main menu: touch a tile to start it, touch the top or bottom tab to change the
+page (SHEET, TOOLS, CABLE, SETUP). Touch the frequency at the top of Single or
+Free mode to enter it digit by digit; touch the band name in HAM mode to change
+the band.
+
+SETUP page:
+* **Calib** opens the classic calibration menu (50 kHz - 450 MHz).
+* **Rotate** turns the portrait display by 180 degrees (saved).
+* **Classic** switches to the classic NanoVNA-D user interface;
+  the menu entry **EASY UI** brings you back.
+* **Info** shows the version.
+
+Multi mode rates every HAM band from 1 to 5 stars
+(5: SWR <= 1.1, 4: <= 1.15, 3: <= 1.3, 2: <= 1.7, 1: <= 3.0).
+HAM bands follow IARU Region 1.
+
+On the NanoVNA-H some classic features are left out to make room
+(measure module, UART console, TIFF screenshots, remote desktop, grid values).
+USB control (NanoVNA-Saver etc.), SD card and calibration are kept.
+
+## Screen preview on the PC
+
+`tools/stick_sim/build.sh` renders all screens for both displays with gcc.
+
 ---
 
 ## Original NanoVNA-D README

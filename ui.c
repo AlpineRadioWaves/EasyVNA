@@ -2560,7 +2560,13 @@ const menuitem_t menu_config[] = {
   { MT_NEXT, 0, NULL, menu_back } // next-> menu_back
 };
 
+#ifdef __STICK_UI__
+static void menu_easy_ui_cb(uint16_t data);
+#endif
 const menuitem_t menu_top[] = {
+#ifdef __STICK_UI__
+  { MT_CALLBACK,0, "EASY UI",   menu_easy_ui_cb },
+#endif
   { MT_SUBMENU, 0, "DISPLAY",   menu_display },
   { MT_SUBMENU, 0, "MARKER",    menu_marker },
   { MT_SUBMENU, 0, "STIMULUS",  menu_stimulus },
@@ -3730,6 +3736,14 @@ static void ui_process_touch(void) {
 
 void ui_process(void) {
 //if (ui_mode >= UI_END) return; // for safe
+#ifdef __STICK_UI__
+  if (stick_ui_active) {
+    stick_ui_input();
+    touch_start_watchdog();
+    operation_requested = OP_NONE;
+    return;
+  }
+#endif
   if (operation_requested&OP_LEVER)
     ui_process_lever();
   if (operation_requested&OP_TOUCH)
@@ -3812,3 +3826,7 @@ void ui_init() {
   lcd_setBrightness(config._brightness);
 #endif
 }
+
+#ifdef __STICK_UI__
+#include "vna_modules/stick_ui.c"
+#endif
