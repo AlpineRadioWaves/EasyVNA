@@ -66,7 +66,7 @@
 #define G_AT          "\x05"                     // "@"
 
 // Calibration range used when calibration is started from EasyVNA
-#define EASYVNA_VERSION     "0.3.3"
+#define EASYVNA_VERSION     "0.3.4"
 #define STICK_CAL_START     50000U
 #define STICK_CAL_STOP  450000000U
 
@@ -1566,9 +1566,9 @@ static void info_draw(void) {
   s_title("EasyVNA");
   s_fill(0, CH_LINE1_Y, SW, 2, C_WHITE);
   static const char * const t[] = {
-    "Version " EASYVNA_VERSION, "Board " BOARD_NAME, "", "based on", "NanoVNA-D 1.2.52", "by DiSlord", "", "GPL v3",
+    "Version " EASYVNA_VERSION, "Board " BOARD_NAME, "", "By OE4JHW", "youtube.com/@AH6UN_OE4JHW", "", "GPL v3",
   };
-  for (uint32_t i = 0; i < sizeof t / sizeof t[0]; i++) s_text_c(SW / 2, SC(70) + i * SC(26), t[i], T_SMALL, C_FG);
+  for (uint32_t i = 0; i < sizeof t / sizeof t[0]; i++) s_text_fit(SW / 2, SC(70) + i * SC(26), t[i], T_SMALL, SW - SC(8), C_FG);
   s_text_c(SW / 2, SH - SC(34), "push: back", T_SMALL, C_WHITE);
 }
 static void info_key(uint8_t key, uint8_t rep) {(void)key; if (!rep) s_goto(&s_scr_menu);}

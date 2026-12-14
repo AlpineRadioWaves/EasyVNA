@@ -17,11 +17,11 @@ SETUP -> Info shows the board (from EasyVNA 0.3.0 on).
 
 ## Status
 
-Version 0.3.3. The classic NanoVNA-D user interface is removed; everything is
+Version 0.3.4. The classic NanoVNA-D user interface is removed; everything is
 done in the Stick style user interface. Not yet tested on all hardware.
 
-Firmware files are named with the version: `EasyVNA_H_v0.3.3.bin`,
-`EasyVNA_H4_v0.3.3.bin`. Build them with `tools/release.sh` (output in `release/`).
+Firmware files are named with the version: `EasyVNA_H_v0.3.4.bin`,
+`EasyVNA_H4_v0.3.4.bin`. Build them with `tools/release.sh` (output in `release/`).
 
 ## Menu
 
