@@ -3,7 +3,11 @@ from __future__ import annotations
 
 from PySide6.QtCore import QObject, Signal, Slot
 
+import logging
+
 from .device import DeviceError, NanoVNA
+
+log = logging.getLogger("easyvna")
 
 
 class Worker(QObject):
@@ -22,6 +26,7 @@ class Worker(QObject):
 
     def _lost(self, err: Exception):
         """Connection errors close the port; the user can connect again."""
+        log.error("connection lost: %r", err)
         if self.dev is not None:
             self.dev.close()
             self.dev = None
@@ -42,6 +47,7 @@ class Worker(QObject):
                 dev.close()
             except Exception:
                 pass
+            log.error("open %s: %r", port, e)
             self.closed.emit(f"{port}: {e}")
             return
         self.dev = dev
@@ -64,6 +70,8 @@ class Worker(QObject):
         try:
             self.frame.emit(self.dev.capture())
         except DeviceError as e:
+            log.warning("screen: %s", e)
+            self.message.emit("Screen: " + str(e))
             # one lost frame is no reason to give up: resync and report
             try:
                 self.dev._sync()
@@ -104,6 +112,7 @@ class Worker(QObject):
                 self.dev._sync()
             except Exception:
                 pass
+            log.warning("scan: %s", e)
             self.scan_failed.emit(str(e))
         except Exception as e:
             self.scan_failed.emit(str(e))

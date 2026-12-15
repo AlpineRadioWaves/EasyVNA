@@ -1,6 +1,7 @@
 """Serial protocol of NanoVNA-D / EasyVNA (USB CDC, shell prompt "ch> ")."""
 from __future__ import annotations
 
+import logging
 import re
 import time
 from dataclasses import dataclass
@@ -13,6 +14,7 @@ try:
 except ImportError:  # pragma: no cover - checked at start
     serial = None
 
+log = logging.getLogger("easyvna")
 PROMPT = b"ch> "
 VID, PID = 0x0483, 0x5740           # STM32 virtual COM port of the NanoVNA
 SEGMENT = 101                       # points per scan command (works on every model)
@@ -24,6 +26,7 @@ class DeviceInfo:
     easy: bool = False              # EasyVNA firmware (portrait, remote control)
     version: str = ""
     board: str = ""
+    ecap: bool = False              # packed screen, only when changed (0.6.1+)
     width: int = 320                # size of the screen as the user sees it
     height: int = 240
 
@@ -57,6 +60,7 @@ class NanoVNA:
         self.link = link
         self.info = DeviceInfo(port=port)
         self._buf = bytearray()
+        self._frame = None
 
     # ---------------------------------------------------------------- link
     def open(self) -> DeviceInfo:
@@ -66,6 +70,7 @@ class NanoVNA:
             self.link = serial.Serial(self.port, 115200, timeout=0.5, write_timeout=2)
         self._sync()
         self.info = self._identify()
+        log.info("connected %s", self.info)
         return self.info
 
     def close(self):
@@ -75,54 +80,103 @@ class NanoVNA:
             finally:
                 self.link = None
 
-    def _sync(self):
-        """Bring the shell into a known state: empty line, wait for the prompt."""
-        self._buf = bytearray()
-        self.link.reset_input_buffer()
-        self.link.write(b"\r")
-        try:
-            self._read_until(PROMPT, timeout=2)
-        except DeviceError:
-            self.link.write(b"\r")              # a second try, e.g. after a reboot
-            self._read_until(PROMPT, timeout=2)
-        time.sleep(0.05)
-        self.link.reset_input_buffer()
+    def _drain(self, quiet: float = 0.3, limit: float = 15.0):
+        """Read and drop everything until the line is quiet. Also frees a device that is
+        still sending data from an earlier, interrupted command."""
+        end = time.monotonic() + limit
+        last = time.monotonic()
+        while time.monotonic() < end and time.monotonic() - last < quiet:
+            if self.link.read(max(1, self.link.in_waiting)):
+                last = time.monotonic()
         self._buf = bytearray()
 
-    def _fill(self, end: float) -> bool:
+    def _sync(self):
+        """Bring the shell into a known state: empty line, wait for the prompt."""
+        self._drain()
+        for _ in range(3):
+            self.link.write(b"\r")
+            try:
+                self._read_until(PROMPT, timeout=2)
+                break
+            except DeviceError:
+                self._drain()
+        else:
+            raise DeviceError("the NanoVNA does not answer")
+        self._drain(quiet=0.05, limit=1)
+
+    def _fill(self) -> bool:
+        """Read what is there. True if data arrived."""
         chunk = self.link.read(max(1, self.link.in_waiting))
         if chunk:
             self._buf += chunk
             return True
-        return time.monotonic() < end
+        return False
 
     def _read_until(self, marker: bytes, timeout: float) -> bytes:
-        end = time.monotonic() + timeout
+        """timeout = longest time without any data (not total time)."""
+        last = time.monotonic()
         while True:
             i = self._buf.find(marker)
             if i >= 0:
                 out = bytes(self._buf[:i + len(marker)])
                 del self._buf[:i + len(marker)]
                 return out
-            if not self._fill(end) or time.monotonic() > end:
+            if self._fill():
+                last = time.monotonic()
+            elif time.monotonic() - last > timeout:
                 raise DeviceError(f"no answer from device ({bytes(self._buf[-40:])!r})")
 
     def _read_exact(self, n: int, timeout: float) -> bytes:
-        end = time.monotonic() + timeout
+        last = time.monotonic()
         while len(self._buf) < n:
-            if not self._fill(end) or time.monotonic() > end:
+            if self._fill():
+                last = time.monotonic()
+            elif time.monotonic() - last > timeout:
                 raise DeviceError(f"screen data incomplete ({len(self._buf)} of {n} bytes)")
         out = bytes(self._buf[:n])
         del self._buf[:n]
         return out
 
+    def _read_rle(self, npix: int, timeout: float) -> bytes:
+        """Unpack the RLE screen of "ecap": returns npix big endian RGB565 pixels."""
+        out = bytearray()
+        buf = self._buf
+        pos, got = 0, 0
+        last = time.monotonic()
+        while got < npix:
+            avail = len(buf) - pos
+            if avail >= 1:
+                c = buf[pos]
+                need = 3 if c & 0x80 else 1 + 2 * (c + 1)
+                if avail >= need:
+                    if c & 0x80:
+                        n = (c & 0x7F) + 1
+                        out += bytes(buf[pos + 1:pos + 3]) * n
+                    else:
+                        n = c + 1
+                        out += buf[pos + 1:pos + need]
+                    got += n
+                    pos += need
+                    continue
+            if self._fill():
+                last = time.monotonic()
+            elif time.monotonic() - last > timeout:
+                del buf[:pos]
+                raise DeviceError(f"screen data incomplete ({got} of {npix} pixels)")
+        del buf[:pos]
+        if got != npix:
+            raise DeviceError("screen data damaged")
+        return bytes(out)
+
     def _send(self, cmd: str):
+        if not cmd.startswith("ecap"):
+            log.info("> %s", cmd)
         self.link.write(cmd.encode("ascii") + b"\r")
         echo = self._read_until(b"\r\n", timeout=2)       # the shell echoes the line
         if cmd.encode() not in echo:
             raise DeviceError(f"unexpected echo {echo!r}")
 
-    def command(self, cmd: str, timeout: float = 3.0) -> list[str]:
+    def command(self, cmd: str, timeout: float = 10.0) -> list[str]:
         """Run a text command, return its output lines."""
         self._send(cmd)
         out = self._read_until(PROMPT, timeout)[: -len(PROMPT)]
@@ -147,24 +201,44 @@ class NanoVNA:
         if m:
             info.easy = True
             info.version, info.width, info.height = m.group(1), int(m.group(2)), int(m.group(3))
+            try:
+                info.ecap = tuple(int(x) for x in info.version.split(".")[:3]) >= (0, 6, 1)
+            except ValueError:
+                info.ecap = False
         else:
             big = "H4" in text or "H 4" in text or "4.0" in info.board
             info.width, info.height = (480, 320) if big else (320, 240)
         return info
 
     # ---------------------------------------------------------------- screen
-    def capture(self) -> np.ndarray:
-        """Screen as RGB uint8 array (height, width, 3)."""
+    def capture(self):
+        """Screen as RGB uint8 array (height, width, 3), or None if it did not change."""
         w, h = self.info.width, self.info.height
-        self._send("capture")
-        raw = self._read_exact(w * h * 2, timeout=5)
-        self._read_until(PROMPT, timeout=2)
+        if self.info.ecap:
+            self._send(f"ecap {self._frame}" if self._frame is not None else "ecap")
+            head = self._read_until(b"\r\n", timeout=10).split()
+            if len(head) != 2:
+                raise DeviceError(f"unexpected answer {head!r}")
+            if head[1] == b"0":
+                self._read_until(PROMPT, timeout=3)
+                return None
+            raw = self._read_rle(w * h, timeout=3)
+            self._read_until(PROMPT, timeout=3)
+            self._frame = int(head[0])
+        else:
+            self._send("capture")
+            raw = self._read_exact(w * h * 2, timeout=3)
+            self._read_until(PROMPT, timeout=3)
         px = np.frombuffer(raw, dtype=">u2").reshape(h, w)
         rgb = np.empty((h, w, 3), np.uint8)
         rgb[..., 0] = ((px >> 11) & 0x1F) * 255 // 31
         rgb[..., 1] = ((px >> 5) & 0x3F) * 255 // 63
         rgb[..., 2] = (px & 0x1F) * 255 // 31
         return rgb
+
+    def force_frame(self):
+        """Next capture sends the screen even if unchanged."""
+        self._frame = None
 
     def tap(self, x: int, y: int, ms: int = 100):
         if not self.info.easy:

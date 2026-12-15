@@ -8,7 +8,7 @@ and the measuring modes Single, Multi, HAM and Free (more to follow).
 [https://alpineradiowaves.github.io/EasyVNA/flasher/](https://alpineradiowaves.github.io/EasyVNA/flasher/)
 
 **Download:** firmware in [firmware/](firmware/) ·
-manual as PDF: [English](docs/EasyVNA_MANUAL_v0.6.0.pdf) · [Deutsch](docs/EasyVNA_HANDBUCH_v0.6.0.pdf)
+manual as PDF: [English](docs/EasyVNA_MANUAL_v0.6.1.pdf) · [Deutsch](docs/EasyVNA_HANDBUCH_v0.6.1.pdf)
 
 **Manual:** [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md) · [Release notes](CHANGELOG.md)
 
@@ -30,8 +30,8 @@ SETUP -> Info shows the board (from EasyVNA 0.3.0 on).
 Version 0.5.0. The classic NanoVNA-D user interface is removed; everything is
 done in the Stick style user interface. Not yet tested on all hardware.
 
-Firmware files are named with the version: `EasyVNA_H_v0.6.0.bin`,
-`EasyVNA_H4_v0.6.0.bin`. Build them with `tools/release.sh` (output in `release/`).
+Firmware files are named with the version: `EasyVNA_H_v0.6.1.bin`,
+`EasyVNA_H4_v0.6.1.bin`. Build them with `tools/release.sh` (output in `release/`).
 
 ## Menu
 

@@ -215,6 +215,17 @@ def main(argv=None):
     ap.add_argument("--demo", action="store_true", help="start with the simulated device")
     ap.add_argument("--version", action="version", version=__version__)
     args, qt_args = ap.parse_known_args(argv)
+    import logging
+    from logging.handlers import RotatingFileHandler
+    try:
+        h = RotatingFileHandler(os.path.join(os.path.expanduser("~"), "EasyVNA-Desktop.log"),
+                                maxBytes=500_000, backupCount=1, encoding="utf-8")
+        h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+        logging.getLogger("easyvna").addHandler(h)
+        logging.getLogger("easyvna").setLevel(logging.INFO)
+        logging.getLogger("easyvna").info("EasyVNA Desktop %s start", __version__)
+    except OSError:
+        pass
     QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication([sys.argv[0]] + qt_args)
     app.setApplicationName("EasyVNA Desktop")

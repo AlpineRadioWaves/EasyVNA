@@ -23,7 +23,7 @@ Written in Python (PySide6 / Qt, pyqtgraph, pyserial).
 
 **Demo device** in the port list: try everything without hardware.
 
-Remote control needs EasyVNA firmware **0.6.0** or later. With other NanoVNA-D firmware
+Remote control needs EasyVNA firmware **0.6.1** or later. With other NanoVNA-D firmware
 the program shows the (landscape) screen and can measure, but cannot tap.
 
 ![Measurement](../docs/images/desktop_ham.png)
@@ -80,7 +80,8 @@ USB serial port (VID 0483, PID 5740), shell prompt `ch> `. Commands used:
 | Command | Use |
 |---|---|
 | `easy` | `EasyVNA <version> <width> <height>` – detects EasyVNA |
-| `capture` | screen, width × height pixels RGB565 big endian |
+| `ecap [n]` | screen RLE packed, only if changed since frame n (0.6.1+) |
+| `capture` | screen, width × height pixels RGB565 big endian (older firmware) |
 | `etap x y ms` | tap at x, y (portrait pixels), held for ms |
 | `ekey left\|right\|minus\|plus\|ok\|back\|double` | Stick keys |
 | `scan start stop points 7` | frequency, S11 and S21 (101 points per command) |

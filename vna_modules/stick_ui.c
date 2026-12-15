@@ -84,7 +84,7 @@ static void s_theme_apply(void) {memcpy(s_col, s_themes[s_theme()], sizeof s_col
 #define G_AT          "\x05"                     // "@"
 
 // Calibration range used when calibration is started from EasyVNA
-#define EASYVNA_VERSION     "0.6.0"
+#define EASYVNA_VERSION     "0.6.1"
 #define STICK_CAL_START     50000U
 
 uint8_t stick_ui_active = 1;
@@ -92,6 +92,9 @@ uint8_t stick_ui_active = 1;
 //==============================================================================
 //                           Band renderer primitives
 //==============================================================================
+static volatile uint16_t s_frame;               // counts screen updates (USB "ecap")
+uint16_t stick_frame(void) {return s_frame;}
+
 static int16_t band_y0, band_y1;                 // current band [y0, y1)
 
 static inline void s_px(int x, int y, pixel_t c) {
@@ -285,6 +288,7 @@ static void s_render(int y0, int y1) {
     if (s_draw_fn && s_draw_fn != s_menu_draw && s_draw_fn != tc_draw && s_draw_fn != splash_draw) s_draw_back();
     if (s_message) s_draw_popup();
     lcd_bulk(0, band_y0, SW, band_y1 - band_y0);
+    s_frame++;                                   // screen changed (for the PC mirror)
   }
 }
 

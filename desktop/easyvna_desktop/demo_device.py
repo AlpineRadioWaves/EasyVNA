@@ -51,11 +51,22 @@ class DemoLink:
         self._in = bytearray()
         self._lock = threading.Lock()
         self._cache = {}
-        self.screen = "splash"
+        self._screen = "splash"
+        self.frame = 1
         self.page = 0
         self.sweep = (50_000, 450_000_000, 101)
         self.timeout = 0.5
         self._boot = time.monotonic()
+
+    @property
+    def screen(self):
+        return self._screen
+
+    @screen.setter
+    def screen(self, v):
+        if v != self._screen:
+            self._screen = v
+            self.frame = (self.frame + 1) & 0xFFFF
 
     # serial API --------------------------------------------------------
     @property
@@ -114,12 +125,35 @@ class DemoLink:
         return b"Board: NanoVNA-H (demo)\r\n"
 
     def c_easy(self, cmd, args):
-        return f"EasyVNA 0.6.0 {W} {H}\r\n".encode()
+        return f"EasyVNA 0.6.1 {W} {H}\r\n".encode()
 
     def c_capture(self, cmd, args):
         if self.screen not in self._cache:
             self._cache[self.screen] = _load(self.screen)
         return self._cache[self.screen]
+
+    def c_ecap(self, cmd, args):
+        if args and int(args[0]) == self.frame:
+            return f"{self.frame} 0\r\n".encode()
+        raw = self.c_capture(cmd, args)
+        px = [raw[i:i + 2] for i in range(0, len(raw), 2)]
+        out = bytearray(f"{self.frame} 1\r\n".encode())
+        for row in range(0, len(px), 2 * W):            # like the firmware: per 2 rows
+            p, i, n = px[row:row + 2 * W], 0, 2 * W
+            while i < n:
+                r = 1
+                while i + r < n and r < 128 and p[i + r] == p[i]:
+                    r += 1
+                if r >= 2:
+                    out += bytes([0x80 | (r - 1)]) + p[i]
+                    i += r
+                    continue
+                k = 1
+                while i + k < n and k < 128 and not (i + k + 1 < n and p[i + k] == p[i + k + 1]):
+                    k += 1
+                out += bytes([k - 1]) + b"".join(p[i:i + k])
+                i += k
+        return bytes(out)
 
     def c_etap(self, cmd, args):
         x, y = int(args[0]), int(args[1])

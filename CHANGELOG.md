@@ -7,6 +7,18 @@ Manual: [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md)
 
 ---
 
+## 0.6.1 – 2026-12-15 · EasyVNA Desktop 1.0.1
+
+Fix: with the PC program connected the NanoVNA could freeze and the program showed
+"disconnected".
+- Firmware: the device no longer waits forever when the PC stops reading (USB writes give up
+  after 1 s). New command `ecap`: the screen is sent packed (about 10× smaller) and only when
+  it changed, so the NanoVNA keeps measuring and reacting while the mirror runs.
+  `capture` and `ekey` always run in the sweep thread (no clash with drawing).
+- Desktop: waits as long as data keeps coming instead of a fixed time, empties the line before
+  it talks to the device (also frees a device stuck from an earlier session), pauses between
+  pictures, writes a log file `EasyVNA-Desktop.log` in the home folder.
+
 ## 0.6.0 – 2026-12-15 · EasyVNA Desktop 1.0.0
 
 **New: EasyVNA Desktop** – PC program for Windows, macOS and Linux (Python, folder

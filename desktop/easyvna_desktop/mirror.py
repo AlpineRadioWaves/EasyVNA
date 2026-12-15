@@ -176,7 +176,8 @@ class MirrorPanel(QWidget):
         lay.addWidget(self.view, 1)
         lay.addLayout(side)
 
-        self.timer = QTimer(self, interval=80, timeout=self._tick)
+        # one request at a time; pauses leave the NanoVNA time to measure and to react
+        self.timer = QTimer(self, singleShot=True, timeout=self._tick)
         self._zoom_changed(self.zoom.currentIndex())
         self.set_remote(False)
 
@@ -186,7 +187,7 @@ class MirrorPanel(QWidget):
         self.waiting = False
         self.set_remote(on and remote)
         if on and self.live.isChecked():
-            self.timer.start()
+            self.timer.start(300)
         else:
             self.timer.stop()
 
@@ -197,7 +198,7 @@ class MirrorPanel(QWidget):
 
     def _live_changed(self, on):
         if on and self.connected:
-            self.timer.start()
+            self.timer.start(50)
         else:
             self.timer.stop()
 
@@ -206,12 +207,26 @@ class MirrorPanel(QWidget):
         self.view.set_zoom(i + 1)
 
     def _tick(self):
-        if not self.waiting and self.isVisible():
-            self.waiting = True
-            self.want_frame.emit()
+        if not (self.connected and self.live.isChecked()):
+            return
+        if self.waiting:
+            return
+        if not self.isVisible():
+            self.timer.start(500)
+            return
+        self.waiting = True
+        self.want_frame.emit()
+
+    def _next(self, ms):
+        if self.connected and self.live.isChecked():
+            self.timer.start(ms)
 
     def on_frame(self, rgb):
         self.waiting = False
+        if rgb is None:                 # screen unchanged
+            self._next(150)
+            return
+        self._next(350)
         self.view.set_frame(rgb)
         now = time.monotonic()
         self.frames = [t for t in self.frames if now - t < 2] + [now]
@@ -220,6 +235,7 @@ class MirrorPanel(QWidget):
 
     def on_frame_failed(self, _msg):
         self.waiting = False
+        self._next(1000)
 
     def keyPressEvent(self, ev):
         k = self.KEYS.get(ev.key())

@@ -830,6 +830,45 @@ VNA_SHELL_FUNCTION(cmd_etap) {
   if (argc < 2) {shell_printf("usage: etap x y [ms]" VNA_SHELL_NEWLINE_STR); return;}
   stick_cmd_tap(my_atoi(argv[0]), my_atoi(argv[1]), argc > 2 ? my_atoi(argv[2]) : 100);
 }
+// Write to USB, but give up if the PC does not read for 1 s (else the sweep thread
+// would wait forever and the device would freeze, e.g. when the PC program closes)
+static bool shell_write_to(const void *buf, uint32_t n) {
+  if (shell_stream == NULL) return false;
+  return chnWriteTimeout((BaseChannel *)shell_stream, buf, n, MS2ST(1000)) == n;
+}
+
+// PackBits style RLE of RGB565 pixels: c&0x80 -> (c&0x7f)+1 times next pixel, else c+1 pixels follow
+static uint32_t rle_pack(const uint16_t *p, int n, uint8_t *o) {
+  uint8_t *s = o;
+  int i = 0;
+  while (i < n) {
+    int r = 1;
+    while (i + r < n && r < 128 && p[i + r] == p[i]) r++;
+    if (r >= 2) {*o++ = 0x80 | (r - 1); memcpy(o, &p[i], 2); o += 2; i += r; continue;}
+    int l = 1;
+    while (i + l < n && l < 128 && !(i + l + 1 < n && p[i + l] == p[i + l + 1])) l++;
+    *o++ = l - 1; memcpy(o, &p[i], 2 * l); o += 2 * l; i += l;
+  }
+  return o - s;
+}
+
+uint16_t stick_frame(void);
+// "ecap [last]": screen for the PC mirror. Prints "<frame> 0" if the screen did not change
+// since frame <last>, else "<frame> 1" and the RLE packed portrait screen.
+VNA_SHELL_FUNCTION(cmd_ecap) {
+  uint16_t fr = stick_frame();
+  if (argc > 0 && (uint16_t)my_atoui(argv[0]) == fr) {
+    shell_printf("%u 0" VNA_SHELL_NEWLINE_STR, fr);
+    return;
+  }
+  shell_printf("%u 1" VNA_SHELL_NEWLINE_STR, fr);
+  uint8_t *out = (uint8_t *)&spi_buffer[SPI_BUFFER_SIZE / 2];   // second half of the buffer
+  for (int y = 0; y < LCD_WIDTH; y += 2) {
+    lcd_read_memory(0, y, LCD_HEIGHT, 2, (uint16_t *)spi_buffer);
+    if (!shell_write_to(out, rle_pack((uint16_t *)spi_buffer, 2 * LCD_HEIGHT, out))) return;
+  }
+}
+
 VNA_SHELL_FUNCTION(cmd_ekey) {
   if (argc != 1) {shell_printf("usage: ekey left|right|minus|plus|ok|back|double" VNA_SHELL_NEWLINE_STR); return;}
   if (!stick_cmd_key(argv[0]))
@@ -837,6 +876,7 @@ VNA_SHELL_FUNCTION(cmd_ekey) {
 }
 #endif
 
+static bool shell_write_to(const void *buf, uint32_t n);
 VNA_SHELL_FUNCTION(cmd_capture)
 {
   (void)argc;
@@ -845,7 +885,7 @@ VNA_SHELL_FUNCTION(cmd_capture)
   // EasyVNA: portrait screen, LCD_HEIGHT x LCD_WIDTH pixels, RGB565 big endian
   for (int y = 0; y < LCD_WIDTH; y += 2) {
     lcd_read_memory(0, y, LCD_HEIGHT, 2, (uint16_t *)spi_buffer);
-    shell_write(spi_buffer, 2 * LCD_HEIGHT * sizeof(uint16_t));
+    if (!shell_write_to(spi_buffer, 2 * LCD_HEIGHT * sizeof(uint16_t))) return;
   }
   return;
 #endif
@@ -3022,11 +3062,16 @@ static const VNAShellCommand commands[] =
     {"marker"      , cmd_marker      , CMD_RUN_IN_LOAD},
     {"edelay"      , cmd_edelay      , CMD_RUN_IN_LOAD},
     {"s21offset"   , cmd_s21offset   , CMD_RUN_IN_LOAD},
+#ifdef __EASY_ONLY__
+    {"capture"     , cmd_capture     , CMD_WAIT_MUTEX},
+#else
     {"capture"     , cmd_capture     , CMD_WAIT_MUTEX|CMD_BREAK_SWEEP|CMD_RUN_IN_UI},
+#endif
 #ifdef __STICK_UI__
     {"easy"        , cmd_easy        , 0},
     {"etap"        , cmd_etap        , 0},
-    {"ekey"        , cmd_ekey        , CMD_WAIT_MUTEX|CMD_RUN_IN_UI},
+    {"ekey"        , cmd_ekey        , CMD_WAIT_MUTEX},
+    {"ecap"        , cmd_ecap        , CMD_WAIT_MUTEX},
 #endif
 #ifdef __VNA_MEASURE_MODULE__
     {"measure"     , cmd_measure     , CMD_WAIT_MUTEX|CMD_BREAK_SWEEP|CMD_RUN_IN_UI|CMD_RUN_IN_LOAD},
