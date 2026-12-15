@@ -10,3 +10,9 @@ TAGS
 .emacs-dirvars
 *png
 release/
+
+# EasyVNA Desktop and its pictures are part of the project
+!desktop/**/*.py
+!desktop/*.py
+!desktop/**/*.png
+!docs/images/*.png

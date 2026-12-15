@@ -1,0 +1,70 @@
+# Builds EasyVNA Desktop for Windows, macOS and Linux.
+# Start it by hand (Actions -> "EasyVNA Desktop" -> Run workflow) or push a tag "desktop-v1.0.0".
+# With a tag, the three programs are attached to a GitHub release of that tag.
+name: EasyVNA Desktop
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["desktop-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: Windows
+          - os: macos-latest
+            name: macOS
+          - os: ubuntu-22.04
+            name: Linux
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libxkbcommon-x11-0 libxcb-cursor0
+      - name: Build
+        run: pyinstaller --noconfirm EasyVNA-Desktop.spec
+      - name: Package
+        shell: bash
+        run: |
+          mkdir -p out
+          case "${{ runner.os }}" in
+            Windows) cp dist/EasyVNA-Desktop.exe out/EasyVNA-Desktop-Windows.exe ;;
+            macOS)   (cd dist && ditto -c -k --keepParent EasyVNA-Desktop.app ../out/EasyVNA-Desktop-macOS.zip) ;;
+            Linux)   cp dist/EasyVNA-Desktop out/EasyVNA-Desktop-Linux && chmod +x out/EasyVNA-Desktop-Linux ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EasyVNA-Desktop-${{ matrix.name }}
+          path: desktop/out/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: EasyVNA Desktop ${{ github.ref_name }}
+          files: out/*

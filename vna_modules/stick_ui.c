@@ -84,7 +84,7 @@ static void s_theme_apply(void) {memcpy(s_col, s_themes[s_theme()], sizeof s_col
 #define G_AT          "\x05"                     // "@"
 
 // Calibration range used when calibration is started from EasyVNA
-#define EASYVNA_VERSION     "0.5.0"
+#define EASYVNA_VERSION     "0.6.0"
 #define STICK_CAL_START     50000U
 
 uint8_t stick_ui_active = 1;
@@ -2151,6 +2151,28 @@ void stick_ui_init(void) {
 // Map touch (landscape coordinates) to portrait coordinates.
 // ILI9341 / ST7796S: x = ly, y = W-1-lx; ST7789 portrait is turned by 180 degree.
 // The touch check in Config can turn it once more (VNA_MODE_STICK_TOUCH).
+//------------------------------------------------------------------------------
+// Remote tap from the PC (USB command etap): a touch at portrait coordinates that
+// releases itself after a given time. Used by the input code instead of the panel.
+//------------------------------------------------------------------------------
+static volatile uint8_t rt_state;              // 0 none, 1 pressed (not reported), 2 down
+static int16_t   rt_x, rt_y;
+static systime_t rt_release;
+
+static int s_touch_check(void) {
+  if (rt_state == 1) {rt_state = 2; return EVT_TOUCH_PRESSED;}
+  if (rt_state == 2) {
+    if ((int32_t)(chVTGetSystemTimeX() - rt_release) >= 0) {rt_state = 0; return EVT_TOUCH_RELEASED;}
+    return EVT_TOUCH_DOWN;
+  }
+  return touch_check();
+}
+
+static void s_touch_wait_release(void) {
+  if (rt_state) {while (s_touch_check() != EVT_TOUCH_RELEASED) chThdSleepMilliseconds(10); return;}
+  touch_wait_release();
+}
+
 static void s_touch_map(int lx, int ly, int *x, int *y) {
   *x = ly;
   *y = LCD_WIDTH - 1 - lx;
@@ -2162,6 +2184,7 @@ static void s_touch_map(int lx, int ly, int *x, int *y) {
 
 static void s_touch_pos(int *x, int *y) {
   int lx, ly;
+  if (rt_state) {*x = rt_x; *y = rt_y; return;}  // remote tap: already portrait
   touch_position(&lx, &ly);                       // landscape, flip applied
   s_touch_map(lx, ly, x, y);
 }
@@ -2283,7 +2306,7 @@ static void s_process_lever(void) {
 #define STICK_HOLD_TICKS  MS2ST(2000)                 // press and hold on a tile: 2 s
 
 static void s_process_touch(void) {
-  int status = touch_check();
+  int status = s_touch_check();
   if (status != EVT_TOUCH_PRESSED) return;
   int x, y;
   s_touch_pos(&x, &y);
@@ -2293,7 +2316,7 @@ static void s_process_touch(void) {
     s_render_all();
     systime_t t0 = chVTGetSystemTimeX();
     bool held = false;
-    while (touch_check() != EVT_TOUCH_RELEASED) {
+    while (s_touch_check() != EVT_TOUCH_RELEASED) {
       if (!held && chVTGetSystemTimeX() - t0 > STICK_HOLD_TICKS && s_page < FAV_PAGES) {
         held = true;
         int idx = s_page * 4 + s_tile;
@@ -2314,14 +2337,14 @@ static void s_process_touch(void) {
   if (!s_message && s_scr == &s_scr_menu && y >= MN_TILE_BOT) {
     if (x < MN_ARROW_W || x >= SW - MN_ARROW_W) {
       s_key(x < MN_ARROW_W ? K_MINUS : K_PLUS, 0);
-      touch_wait_release();
+      s_touch_wait_release();
       return;
     }
     static systime_t last_tap;
     static uint8_t taps;
     systime_t t0 = chVTGetSystemTimeX();
     bool held = false;
-    while (touch_check() != EVT_TOUCH_RELEASED) {
+    while (s_touch_check() != EVT_TOUCH_RELEASED) {
       if (!held && chVTGetSystemTimeX() - t0 > STICK_HOLD_TICKS) {
         held = true;
         config._vna_mode ^= 1 << VNA_MODE_FLIP_DISPLAY;
@@ -2348,14 +2371,14 @@ static void s_process_touch(void) {
   else key = s_scr->tap ? s_scr->tap(x, y) : s_tap_default(x, y);
   if (key == K_NONE) {
     if (s_dirty) {s_render_all(); s_dirty = 0;}
-    touch_wait_release();
+    s_touch_wait_release();
     return;
   }
   s_key(key, 0);
   // hold: repeat for value keys
   systime_t t0 = chVTGetSystemTimeX();
   uint8_t repeatable = key != K_OK && key != K_BACK;
-  while (touch_check() != EVT_TOUCH_RELEASED) {
+  while (s_touch_check() != EVT_TOUCH_RELEASED) {
     if (repeatable && chVTGetSystemTimeX() - t0 > BUTTON_DOWN_LONG_TICKS) {
       s_key(key, 1);
       chThdSleepMilliseconds(60);
@@ -2363,6 +2386,29 @@ static void s_process_touch(void) {
       chThdSleepMilliseconds(10);
   }
 }
+
+// USB: "easy" -> identification for PC software (printed in main.c)
+const char *stick_version(void) {return EASYVNA_VERSION;}
+
+// USB: "etap x y [ms]" -> tap at portrait coordinates, held for ms (default 100)
+void stick_cmd_tap(int x, int y, int ms) {
+  if ((uint32_t)x >= SW || (uint32_t)y >= SH) return;
+  rt_x = x; rt_y = y;
+  rt_release = chVTGetSystemTimeX() + MS2ST(ms < 50 ? 50 : ms);
+  rt_state = 1;
+  operation_requested |= OP_TOUCH;
+}
+
+// USB: "ekey name" -> key of the Stick (runs in the UI thread)
+bool stick_cmd_key(const char *name) {
+  static const char * const names[] = {"left", "right", "minus", "plus", "ok", "back", "double"};
+  static const uint8_t keys[] = {K_LEFT, K_RIGHT, K_MINUS, K_PLUS, K_OK, K_BACK, K_DOUBLE};
+  for (uint32_t i = 0; i < sizeof keys; i++)
+    if (strcmp(name, names[i]) == 0) {s_key(keys[i], 0); return true;}
+  return false;
+}
+
+bool stick_ui_pending(void) {return rt_state == 1;}
 
 void stick_ui_input(void) {
   if (operation_requested & OP_LEVER) s_process_lever();

@@ -3766,7 +3766,8 @@ void ui_process(void) {
   {
     stick_ui_input();
     touch_start_watchdog();
-    operation_requested = OP_NONE;
+    // a remote tap that arrived while processing is handled on the next call
+    operation_requested = stick_ui_pending() ? OP_TOUCH : OP_NONE;
     return;
   }
 #endif

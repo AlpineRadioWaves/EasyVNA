@@ -817,10 +817,38 @@ void capture_rle8(void) {
 }
 #endif
 
+#ifdef __STICK_UI__
+const char *stick_version(void);
+void stick_cmd_tap(int x, int y, int ms);
+bool stick_cmd_key(const char *name);
+// Identification for PC software: "EasyVNA <version> <width> <height>" (portrait)
+VNA_SHELL_FUNCTION(cmd_easy) {
+  (void)argc; (void)argv;
+  shell_printf("EasyVNA %s %d %d" VNA_SHELL_NEWLINE_STR, stick_version(), LCD_HEIGHT, LCD_WIDTH);
+}
+VNA_SHELL_FUNCTION(cmd_etap) {
+  if (argc < 2) {shell_printf("usage: etap x y [ms]" VNA_SHELL_NEWLINE_STR); return;}
+  stick_cmd_tap(my_atoi(argv[0]), my_atoi(argv[1]), argc > 2 ? my_atoi(argv[2]) : 100);
+}
+VNA_SHELL_FUNCTION(cmd_ekey) {
+  if (argc != 1) {shell_printf("usage: ekey left|right|minus|plus|ok|back|double" VNA_SHELL_NEWLINE_STR); return;}
+  if (!stick_cmd_key(argv[0]))
+    shell_printf("keys: left right minus plus ok back double" VNA_SHELL_NEWLINE_STR);
+}
+#endif
+
 VNA_SHELL_FUNCTION(cmd_capture)
 {
   (void)argc;
   (void)argv;
+#ifdef __EASY_ONLY__
+  // EasyVNA: portrait screen, LCD_HEIGHT x LCD_WIDTH pixels, RGB565 big endian
+  for (int y = 0; y < LCD_WIDTH; y += 2) {
+    lcd_read_memory(0, y, LCD_HEIGHT, 2, (uint16_t *)spi_buffer);
+    shell_write(spi_buffer, 2 * LCD_HEIGHT * sizeof(uint16_t));
+  }
+  return;
+#endif
 #ifdef __CAPTURE_RLE8__
   if (argc > 0) { capture_rle8(); return; }
 #endif
@@ -2995,6 +3023,11 @@ static const VNAShellCommand commands[] =
     {"edelay"      , cmd_edelay      , CMD_RUN_IN_LOAD},
     {"s21offset"   , cmd_s21offset   , CMD_RUN_IN_LOAD},
     {"capture"     , cmd_capture     , CMD_WAIT_MUTEX|CMD_BREAK_SWEEP|CMD_RUN_IN_UI},
+#ifdef __STICK_UI__
+    {"easy"        , cmd_easy        , 0},
+    {"etap"        , cmd_etap        , 0},
+    {"ekey"        , cmd_ekey        , CMD_WAIT_MUTEX|CMD_RUN_IN_UI},
+#endif
 #ifdef __VNA_MEASURE_MODULE__
     {"measure"     , cmd_measure     , CMD_WAIT_MUTEX|CMD_BREAK_SWEEP|CMD_RUN_IN_UI|CMD_RUN_IN_LOAD},
 #endif

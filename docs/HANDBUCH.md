@@ -1,6 +1,6 @@
 # EasyVNA – Handbuch
 
-**Version 0.5.0** · Firmware für NanoVNA-H und NanoVNA-H4 · Autor: OE4JHW ·
+**Version 0.6.0** · Firmware für NanoVNA-H und NanoVNA-H4 · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA macht aus dem NanoVNA einen einfach bedienbaren Antennenanalysator im Stil
@@ -26,7 +26,7 @@ steht unter der GNU GPL v3.
 10. [Seite SETUP](#10-seite-setup): Calib, Memory, Config, Info
 11. [Frequenz eingeben](#11-frequenz-eingeben)
 12. [Themes](#12-themes)
-13. [USB-Betrieb](#13-usb-betrieb)
+13. [USB-Betrieb und PC-Software](#13-usb-betrieb-und-pc-software)
 14. [Fehlersuche](#14-fehlersuche)
 
 ---
@@ -37,8 +37,8 @@ Die Firmware-Dateien tragen die Versionsnummer im Namen:
 
 | Datei | Prozessor | Gerät |
 |---|---|---|
-| `EasyVNA_H_v0.5.0.bin` | STM32F072 | NanoVNA-H (2,8″ und viele 4″-Geräte) |
-| `EasyVNA_H4_v0.5.0.bin` | STM32F303 | NanoVNA-H4 |
+| `EasyVNA_H_v0.6.0.bin` | STM32F072 | NanoVNA-H (2,8″ und viele 4″-Geräte) |
+| `EasyVNA_H4_v0.6.0.bin` | STM32F303 | NanoVNA-H4 |
 
 **Wählen Sie nach dem Prozessor, nicht nach der Beschriftung des Gehäuses.** Viele
 Geräte mit 4″-Display, die als „H4“ verkauft werden, haben die Platine des NanoVNA-H
@@ -68,7 +68,7 @@ Er lässt sich mit dem Programm Zadig installieren.
 2. **Flashen**, zum Beispiel mit `dfu-util`:
 
    ```
-   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D EasyVNA_H_v0.5.0.bin
+   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D EasyVNA_H_v0.6.0.bin
    ```
 
    Alternativ geht es mit dem Firmware-Update von NanoVNA-App oder mit STM32CubeProgrammer
@@ -448,11 +448,72 @@ Unter Config → Theme:
 
 Rot (Minimum, Warnungen) und Grün (gute Ergebnisse) bleiben in allen Themes erhalten.
 
-## 13. USB-Betrieb
+## 13. USB-Betrieb und PC-Software
 
-Die USB-Schnittstelle von NanoVNA-D bleibt erhalten. Programme wie **NanoVNA-Saver** oder
-**NanoVNA-App** können messen, Daten auslesen und Kalibrierungen verwalten. Die
-Bildschirmkopie über USB (`capture`) unterstützt das Hochformat noch nicht.
+### EasyVNA Desktop
+
+Für Windows, macOS und Linux gibt es das Programm **EasyVNA Desktop** (Ordner
+[`desktop/`](../desktop/)). Es braucht **EasyVNA ab Firmware 0.6.0** für die Fernbedienung;
+mit anderer NanoVNA-D-Firmware zeigt es nur den Bildschirm.
+
+**Screen Mirror** – der Bildschirm des NanoVNA live am PC:
+
+![Screen Mirror](images/desktop_mirror.png)
+
+- **Klick** auf das Bild = Antippen am Gerät. **Maustaste halten** = langer Druck
+  (z. B. 2 s für die Favoriten-Kachel; ein Ring zeigt die Haltezeit).
+- **Mausrad** = + / −, Tasten **◀ OK ▶ − BACK +** wie beim Jog-Schalter.
+  Tastatur: Pfeiltasten, Enter = OK, Esc = BACK.
+- **Zoom** 1×–4×, **Save PNG** speichert den Bildschirm (Pixel scharf, in der Zoomgröße),
+  **Copy** legt ihn in die Zwischenablage – ideal für Videos und Anleitungen.
+- Der PC tippt erst, wenn die Maustaste losgelassen wird, dann mit der gehaltenen Dauer.
+
+**Measure** – Messen und Auswerten am PC:
+
+![Messung am PC](images/desktop_ham.png)
+
+- Bereich mit **Start / Stop** (z. B. `7.1M`, `7100k`, `145M`) oder **HAM band** wählen;
+  das Band wird im Diagramm hinterlegt. **Points** bis 2001 (wird in Stücken zu 101
+  Punkten gemessen). **Sweep** (F5) misst einmal, **Continuous** fortlaufend.
+- Diagramme: **SWR, Return loss, R + jX, |Z|, Phase, Smith, S21** (S21 nur mit
+  „Measure S21“ und Port 2).
+- **Marker**: ins Diagramm klicken oder die Linie ziehen; zeigt SWR, RL, Z, |Z|, L bzw. C,
+  Phase, |Γ| und S21. „At min SWR“ setzt ihn auf das SWR-Minimum.
+- **Result**: Minimum, Bereich mit SWR < 2 und – bei gewähltem HAM-Band – derselbe
+  Hinweis wie am Gerät: *too long, shorten* / *too short, lengthen* / *OK*.
+- **Keep as reference** zeigt die aktuelle Kurve grau gestrichelt zum Vergleich
+  (z. B. vor und nach dem Kürzen der Antenne).
+- **Save…** als Touchstone **.s1p / .s2p** oder **.csv** (Trennzeichen `;`),
+  **Open…** lädt .s1p/.s2p, **Save chart as PNG** speichert das Diagramm.
+- Nach der Messung stellt das Programm den Messbereich des Geräts wieder her; das Gerät
+  misst danach selbst weiter.
+
+![SWR über 1–30 MHz](images/desktop_swr.png)
+
+**Demo:** In der Port-Liste steht immer „Demo device“ – ein simulierter NanoVNA zum
+Ausprobieren ohne Hardware.
+
+**Installation:** fertige Programme (Windows .exe, macOS .app, Linux) entstehen über
+GitHub Actions, siehe [desktop/README.md](../desktop/README.md). Oder mit Python 3.9+:
+
+```
+cd desktop
+pip install -r requirements.txt
+python run.py
+```
+
+Linux: Benutzer muss Zugriff auf `/dev/ttyACM0` haben (`sudo usermod -aG dialout $USER`,
+danach neu anmelden).
+
+### Andere Programme
+
+Die USB-Schnittstelle von NanoVNA-D bleibt erhalten. **NanoVNA-Saver** oder
+**NanoVNA-App** können messen, Daten auslesen und Kalibrierungen verwalten. Es kann immer
+nur **ein** Programm den Port offen haben.
+
+Zusätzliche Befehle von EasyVNA (ab 0.6.0): `easy` (Version und Bildgröße),
+`capture` (Bildschirm im Hochformat, RGB565), `etap x y [ms]` (Antippen),
+`ekey left|right|minus|plus|ok|back|double` (Tasten).
 
 ## 14. Fehlersuche
 
@@ -467,6 +528,8 @@ Bildschirmkopie über USB (`capture`) unterstützt das Hochformat noch nicht.
 | Bild steht auf dem Kopf | Im Hauptmenü den Seitennamen unten 2 Sekunden halten, oder SETUP → Config → Rotate |
 | Hauptmenü zeigt eine Liste statt Kacheln (oder umgekehrt) | Seitennamen unten 5-mal schnell antippen |
 | Seite lässt sich durch Antippen des Namens nicht wechseln | Seiten wechseln nur mit den Pfeilen ◄ / ► links und rechts davon |
+| PC-Programm: „No connection“ | Gerät eingeschaltet und nicht im DFU-Modus? Anderes Programm (NanoVNA-Saver …) schließen. Linux: Gruppe `dialout` |
+| PC-Programm: Klicks bewirken nichts | Firmware ab 0.6.0 flashen; ältere Versionen zeigen nur das Bild |
 
 ---
 

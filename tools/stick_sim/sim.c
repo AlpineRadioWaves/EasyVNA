@@ -56,6 +56,7 @@ int plot_printf(char *s, int n, const char *fmt, ...){
 #define BUTTON_PUSH 2
 #define BUTTON_DOUBLE_TICKS 250
 #define BUTTON_DOWN_LONG_TICKS 500
+#define EVT_TOUCH_DOWN 1
 #define EVT_TOUCH_PRESSED 2
 #define EVT_TOUCH_RELEASED 3
 #define OP_LEVER 1

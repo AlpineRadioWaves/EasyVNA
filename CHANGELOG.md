@@ -7,6 +7,23 @@ Manual: [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md)
 
 ---
 
+## 0.6.0 – 2026-12-15 · EasyVNA Desktop 1.0.0
+
+**New: EasyVNA Desktop** – PC program for Windows, macOS and Linux (Python, folder
+[desktop/](desktop/)):
+- **Screen Mirror:** the NanoVNA screen live on the PC, operated with the mouse
+  (click = tap, hold = press and hold, wheel = + / −), Stick keys, zoom 1×–4×,
+  save as PNG or copy to the clipboard.
+- **Measure:** sweeps up to 2001 points, HAM bands, charts SWR, return loss, R + jX, |Z|,
+  phase, Smith, S21; marker with all values, antenna hint (too long / too short),
+  reference trace, export Touchstone .s1p/.s2p and CSV, charts as PNG.
+- Demo device to try it without hardware.
+
+**Firmware**
+- USB command `capture` sends the screen in portrait (as you see it).
+- New USB commands `easy` (version, screen size), `etap x y [ms]` (tap on the screen)
+  and `ekey …` (Stick keys) for remote control from the PC.
+
 ## 0.5.0 – 2026-12-15
 
 **Main menu**

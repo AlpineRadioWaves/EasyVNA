@@ -1429,6 +1429,7 @@ extern uint8_t stick_ui_active;
 #define VNA_MODE_STICK_TOUCH  15
 void stick_ui_init(void);
 void stick_ui_input(void);
+bool stick_ui_pending(void);
 void stick_ui_draw(bool completed);
 #endif
 
