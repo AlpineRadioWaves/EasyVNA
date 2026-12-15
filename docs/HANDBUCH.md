@@ -8,7 +8,7 @@ des RigExpert Stick Pro: Hochformat, große gut lesbare Werte, klare Messmodi st
 verschachtelter Menüs. EasyVNA basiert auf der Firmware NanoVNA-D von DiSlord und
 steht unter der GNU GPL v3.
 
-> English version: [MANUAL.md](MANUAL.md)
+> English version: [MANUAL.md](MANUAL.md) · Änderungen je Version: [CHANGELOG.md](../CHANGELOG.md)
 
 ---
 
@@ -130,7 +130,8 @@ Zusätzlich:
 
 <img src="images/menu_swr.png" width="180"> <img src="images/menu_tools.png" width="180"> <img src="images/menu_cable.png" width="180"> <img src="images/menu_extra.png" width="180"> <img src="images/menu_setup.png" width="180">
 
-Das Hauptmenü hat fünf Seiten mit je vier Kacheln:
+Das Hauptmenü hat fünf Seiten mit je vier Einträgen. Sie erscheinen als Kacheln oder als
+Liste (siehe unten):
 
 | Seite | Kacheln |
 |---|---|
@@ -398,7 +399,7 @@ NanoVNA-H4 hat 7.
 |---|---|
 | Range | Frequenzbereich der Kalibrierung |
 | Theme | Farbschema (siehe [Themes](#12-themes)) – wird sofort gespeichert |
-| Rotate | Bild um 180° drehen – wird sofort gespeichert |
+| Rotate | Bild um 180° drehen – wird sofort gespeichert (auch: Seitennamen im Hauptmenü 2 s halten) |
 | IF BW | Messbandbreite: kleiner = genauer und rauschärmer, aber langsamer |
 | VF | Verkürzungsfaktor für TDR und cLen |
 | Start | Bildschirm nach dem Einschalten: Menu oder eine Kachel (wie [Favorit](#favorit)) – wird sofort gespeichert |
@@ -463,7 +464,9 @@ Bildschirmkopie über USB (`capture`) unterstützt das Hochformat noch nicht.
 | Messwerte unplausibel | Liegt die Frequenz im kalibrierten Bereich (Statuszeile)? Ggf. Range anpassen und neu kalibrieren |
 | Multi findet nichts | SWR ist überall über 3: Antenne, Kabel und Stecker prüfen |
 | cLen / StubT / cImp: „No resonance“ | Kabel zu lang oder zu kurz für den Messbereich, oder das Ende ist weder offen noch kurzgeschlossen |
-| Bild steht auf dem Kopf | SETUP → Config → Rotate |
+| Bild steht auf dem Kopf | Im Hauptmenü den Seitennamen unten 2 Sekunden halten, oder SETUP → Config → Rotate |
+| Hauptmenü zeigt eine Liste statt Kacheln (oder umgekehrt) | Seitennamen unten 5-mal schnell antippen |
+| Seite lässt sich durch Antippen des Namens nicht wechseln | Seiten wechseln nur mit den Pfeilen ◄ / ► links und rechts davon |
 
 ---
 

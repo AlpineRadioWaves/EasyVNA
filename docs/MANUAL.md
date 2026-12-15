@@ -8,7 +8,7 @@ RigExpert Stick Pro: portrait display, big readable values and clear measuring m
 instead of nested menus. EasyVNA is based on the NanoVNA-D firmware by DiSlord and is
 licensed under the GNU GPL v3.
 
-> Deutsche Version: [HANDBUCH.md](HANDBUCH.md)
+> Deutsche Version: [HANDBUCH.md](HANDBUCH.md) · Changes per version: [CHANGELOG.md](../CHANGELOG.md)
 
 ---
 
@@ -128,7 +128,8 @@ Also:
 
 <img src="images/menu_swr.png" width="180"> <img src="images/menu_tools.png" width="180"> <img src="images/menu_cable.png" width="180"> <img src="images/menu_extra.png" width="180"> <img src="images/menu_setup.png" width="180">
 
-The main menu has five pages with four tiles each:
+The main menu has five pages with four entries each, shown as tiles or as a list
+(see below):
 
 | Page | Tiles |
 |---|---|
@@ -392,7 +393,7 @@ has 7.
 |---|---|
 | Range | frequency range of the calibration |
 | Theme | color scheme (see [Themes](#12-themes)) – saved at once |
-| Rotate | turn the screen by 180° – saved at once |
+| Rotate | turn the screen by 180° – saved at once (also: hold the page name in the main menu for 2 s) |
 | IF BW | measuring bandwidth: smaller = more exact and less noise, but slower |
 | VF | velocity factor for TDR and cLen |
 | Start | screen after power on: Menu or a tile (like the [favorite](#favorite)) – saved at once |
@@ -456,7 +457,9 @@ does not support the portrait display yet.
 | Values look wrong | Is the frequency inside the calibrated range (status line)? Change Range and calibrate again |
 | Multi finds nothing | SWR is above 3 everywhere: check antenna, cable and connectors |
 | cLen / StubT / cImp: "No resonance" | Cable too long or too short for the range, or the end is neither open nor shorted |
-| Screen upside down | SETUP → Config → Rotate |
+| Screen upside down | In the main menu hold the page name at the bottom for 2 seconds, or SETUP → Config → Rotate |
+| Main menu shows a list instead of tiles (or the other way round) | Tap the page name at the bottom 5 times quickly |
+| Touching the page name does not change the page | Pages change only with the arrows ◄ / ► left and right of it |
 
 ---
 

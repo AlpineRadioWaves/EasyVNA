@@ -1,0 +1,119 @@
+# EasyVNA – Release Notes
+
+Firmware for NanoVNA-H (STM32F072) and NanoVNA-H4 (STM32F303) in the style of the
+RigExpert Stick Pro. Download: [firmware/](firmware/) or the
+[web flasher](https://alpineradiowaves.github.io/EasyVNA/flasher/).
+Manual: [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md)
+
+---
+
+## 0.5.0 – 2026-12-15
+
+**Main menu**
+- Pages change only with the arrows **◄ / ►** in the bottom line (or jog long push).
+  Touching the page name no longer changes the page.
+- **Hold the page name for 2 s:** turns the screen by 180° (saved, same as Config → Rotate).
+- **Tap the page name 5 times quickly:** switches between **tiles** and **list view** (saved).
+- New list view: the four entries of a page one below the other, each with a short
+  description. Favorite (press and hold 2 s) and star work in both views.
+
+## 0.4.6 – 2026-12-15
+
+- Favorite needs a **2 s** press and hold (was 0.6 s).
+
+## 0.4.5 – 2026-12-15
+
+- **Favorite start screen:** press and hold a tile to make it the screen after power on;
+  the tile shows a small star. Hold it again to go back to the main menu. Works for all
+  tiles of SWR, TOOLS, CABLE and EXTRA.
+- A short tap starts a tile when the finger is lifted.
+- Config → Start shows and cycles the favorite (for jog operation).
+
+## 0.4.4 – 2026-12-14
+
+- **Splash screen** at power on for 3 s: "Give me a ping, Vasily. One ping only, please."
+  Any key or touch skips it, Config → Splash switches it off.
+
+## 0.4.3 – 2026-12-14
+
+- **HAM mode: antenna length hint** from the resonance (lowest SWR):
+  *OK* / *too long, shorten by x %* / *too short, lengthen by x %*.
+
+## 0.4.2 – 2026-12-14
+
+- **User manual** in English and German with screenshots, also as PDF.
+- **Web flasher** (WebUSB, Chrome / Edge): detects the processor and picks the right
+  file, keeps settings and calibrations. Flasher 1.1 clears a DFU error state of the
+  bootloader before erasing.
+- StubT shows "push OK" before the first measurement.
+- Config → Save also stores the velocity factor.
+
+## 0.4.1 – 2026-12-14
+
+- Config: **Date/Time** as sub menu, **Start** screen setting (Menu, Free, HAM, Multi, Single).
+- Lists show scroll arrows up and down.
+
+## 0.4.0 – 2026-12-14
+
+- **Themes:** Orange, Black/White, White/Black, Green (Config → Theme).
+- Config: "Cal range" renamed to "Range".
+
+## 0.3.8 – 2026-12-14
+
+- Bigger BACK button, same size as the page arrows.
+
+## 0.3.7 – 2026-12-14
+
+- **Calibration assistant:** "Connect OPEN → OK", SHORT, LOAD, THRU (can be skipped),
+  saved automatically; BACK aborts and restores the saved calibration.
+- Calibration range moved to Config.
+
+## 0.3.6 – 2026-12-14
+
+- BACK button moved to the bottom left on every screen.
+- HAM mode: arrows top left / right to change the band.
+
+## 0.3.5 – 2026-12-14
+
+- First page renamed from SHEET to **SWR**.
+- Bigger page tab and arrows in the main menu.
+- NanoVNA-H: 3 memory slots, program flash 108 KB.
+
+## 0.3.4 – 2026-12-14
+
+- Info screen: author OE4JHW and YouTube channel.
+
+## 0.3.3 – 2026-12-14
+
+- NanoVNA-H: 4 memory slots, 6 KB more program flash.
+
+## 0.3.2 – 2026-12-14
+
+- No classic screen at power on any more; touch calibration, DFU message and console
+  messages in EasyVNA style. Brighter orange.
+
+## 0.3.1 – 2026-12-14
+
+- Touch fixed for ST7789 displays (portrait turned by 180° compared to ILI9341).
+- Stronger orange, main menu without top tab.
+
+## 0.3.0 – 2026-12-14
+
+- **Classic NanoVNA-D user interface removed**, everything in EasyVNA.
+- New pages **CABLE** (StubT, cLen, cImp, cLoss), **EXTRA** (Smith, S21, |Z|, Phase) and
+  **SETUP** (Calib, Memory, Config, Info).
+
+## 0.2 – 2026-12-14
+
+- Page **TOOLS**: Bound, TDR, R&X, RLoss.
+- BACK touch button on every screen.
+
+## 0.1 – 2026-12-14
+
+- First version: portrait user interface in the style of the RigExpert Stick Pro,
+  orange color scheme, main menu, **Single**, **Multi** (star rating), **HAM** and **Free**.
+
+---
+
+EasyVNA by OE4JHW · [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW) ·
+based on [NanoVNA-D](https://github.com/DiSlord/NanoVNA-D) by DiSlord · GPL v3
