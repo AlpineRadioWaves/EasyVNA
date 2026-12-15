@@ -7,6 +7,12 @@ Manual: [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md)
 
 ---
 
+## EasyVNA Desktop 1.0.2 – 2026-12-15
+
+- Fix: the program could crash (macOS) when the connection was lost during the screen
+  mirror. Device access now runs in a plain Python thread without Qt timers; the
+  "No connection" message no longer blocks the window.
+
 ## 0.6.2 – 2026-12-15
 
 Fix: on the NanoVNA-H every USB command that runs in the sweep thread (`sweep`, `scan`,

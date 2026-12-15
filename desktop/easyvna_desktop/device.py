@@ -217,8 +217,8 @@ class NanoVNA:
         if self.info.ecap:
             self._send(f"ecap {self._frame}" if self._frame is not None else "ecap")
             head = self._read_until(b"\r\n", timeout=10).split()
-            if len(head) != 2:
-                raise DeviceError(f"unexpected answer {head!r}")
+            if len(head) != 2 or not head[0].isdigit():
+                raise DeviceError(f"unexpected answer to ecap: {head!r}")
             if head[1] == b"0":
                 self._read_until(PROMPT, timeout=3)
                 return None

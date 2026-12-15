@@ -5,7 +5,7 @@ import argparse
 import os
 import sys
 
-from PySide6.QtCore import QSettings, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QSettings, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QIcon, QKeySequence
 from PySide6.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
                                QPushButton, QTabWidget, QToolBar, QWidget)
@@ -64,10 +64,8 @@ class MainWindow(QMainWindow):
         self.settings = QSettings("OE4JHW", "EasyVNA Desktop")
         self.info = None
 
-        # worker thread
-        self.thread = QThread(self)
+        # device access runs in a background thread inside Worker
         self.worker = Worker()
-        self.worker.moveToThread(self.thread)
         self.req_open.connect(self.worker.open)
         self.req_close.connect(self.worker.close)
         self.req_capture.connect(self.worker.capture)
@@ -77,7 +75,6 @@ class MainWindow(QMainWindow):
         self.worker.opened.connect(self.on_opened)
         self.worker.closed.connect(self.on_closed)
         self.worker.message.connect(lambda m: self.statusBar().showMessage(m, 6000))
-        self.thread.start()
 
         # toolbar
         tb = QToolBar()
@@ -195,17 +192,21 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage("Connection lost / failed: " + reason, 15000)
             if not self.isActiveWindow():
                 return
-            QMessageBox.warning(self, "Connection", f"No connection to the NanoVNA.\n\n{reason}\n\n"
-                                "Is the device switched on and not in DFU mode? "
-                                "Is another program (NanoVNA-Saver …) using the port?")
+            # not modal: no nested event loop while things keep running
+            box = QMessageBox(QMessageBox.Warning, "Connection",
+                              f"No connection to the NanoVNA.\n\n{reason}\n\n"
+                              "Is the device switched on and not in DFU mode? "
+                              "Is another program (NanoVNA-Saver …) using the port?", parent=self)
+            box.setAttribute(Qt.WA_DeleteOnClose)
+            box.setModal(False)
+            box.show()
         else:
             self.statusBar().showMessage("Disconnected", 4000)
 
     def closeEvent(self, ev):
         self.settings.setValue("main/geometry", self.saveGeometry())
-        self.req_close.emit()
-        self.thread.quit()
-        self.thread.wait(2000)
+        self.mirror.timer.stop()
+        self.worker.stop()
         super().closeEvent(ev)
 
 
