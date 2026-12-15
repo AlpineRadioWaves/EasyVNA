@@ -505,9 +505,16 @@
  * @details This hook is invoked in case to a system halting error before
  *          the system is halted.
  */
+#ifdef EASY_DIAG
+void diag_halt(const char *reason);
+#define CH_CFG_SYSTEM_HALT_HOOK(reason) {                                   \
+  diag_halt(reason);                                                        \
+}
+#else
 #define CH_CFG_SYSTEM_HALT_HOOK(reason) {                                   \
   /* System halt code here.*/                                               \
 }
+#endif
 
 /**
  * @brief   Trace hook.

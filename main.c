@@ -60,6 +60,14 @@ static char shell_line[VNA_SHELL_MAX_LENGTH];
 static char *shell_args[VNA_SHELL_MAX_ARGUMENTS + 1];
 static uint16_t shell_nargs;
 static volatile vna_shellcmd_t  shell_function = 0;
+#ifdef EASY_DIAG
+static volatile uint8_t  diag_mark;
+static volatile uint32_t diag_loops;
+static thread_t *diag_thd1;
+#define DIAG_MARK(n) do {diag_mark = (n); if ((n) == 1) diag_loops++;} while (0)
+#else
+#define DIAG_MARK(n) do {} while (0)
+#endif
 
 #define ENABLED_DUMP_COMMAND
 // Allow get threads debug info
@@ -246,6 +254,7 @@ static THD_FUNCTION(Thread1, arg)
 #endif
 #endif
   while (1) {
+    DIAG_MARK(1);
     bool completed = false;
     uint16_t mask = get_sweep_mask();
     if (sweep_mode&(SWEEP_ENABLE|SWEEP_ONCE)) {
@@ -254,16 +263,29 @@ static THD_FUNCTION(Thread1, arg)
     } else {
       __WFI();
     }
+    DIAG_MARK(2);
     // Run Shell command in sweep thread
     while (shell_function) {
+      DIAG_MARK(3);
       shell_function(shell_nargs - 1, &shell_args[1]);
+      DIAG_MARK(4);
+#ifdef __EASY_ONLY__
+      chSysLock();                                 // S/I class API: only with lock
       shell_function = 0;
       osalThreadDequeueNextI(&shell_thread, MSG_OK);
+      chSchRescheduleS();
+      chSysUnlock();
+#else
+      shell_function = 0;
+      osalThreadDequeueNextI(&shell_thread, MSG_OK);
+#endif
     }
     // Process UI inputs
+    DIAG_MARK(5);
     sweep_mode|= SWEEP_UI_MODE;
     ui_process();
     sweep_mode&=~SWEEP_UI_MODE;
+    DIAG_MARK(6);
     // Process collected data, calculate trace coordinates and plot only if scan completed
     if (completed) {
 #ifdef __USE_SMOOTH__
@@ -281,7 +303,9 @@ static THD_FUNCTION(Thread1, arg)
     request_to_redraw(REDRAW_BATTERY);
 #ifndef DEBUG_CONSOLE_SHOW
 #if defined(__STICK_UI__) && defined(__EASY_ONLY__)
+    DIAG_MARK(7);
     stick_ui_draw(completed);
+    DIAG_MARK(8);
 #else
 #ifdef __STICK_UI__
     if (stick_ui_active) stick_ui_draw(completed);
@@ -3237,6 +3261,9 @@ static bool shell_check_connect(void){
 
 // Init shell I/O connection over USB
 static void shell_init_connection(void){
+  // Queue for commands run in the sweep thread. Was missing in this USB only variant
+  // (only used without __USE_SERIAL_CONSOLE__): every such command froze the device.
+  osalThreadQueueObjectInit(&shell_thread);
 /*
  * Initializes and start serial-over-USB CDC driver SDU1, connected to USBD1
  */
@@ -3322,9 +3349,35 @@ static void VNAShell_executeLine(char *line)
     if (scp->flags & CMD_BREAK_SWEEP) operation_requested|=OP_CONSOLE;
     // Add function for run on sweep end or on break sweep
     if (cmd_flag & CMD_WAIT_MUTEX) {
-      shell_function = scp->sc_function;
       // Wait execute command in sweep thread
+#ifdef EASY_DIAG
+      chSysLock();
+      shell_function = scp->sc_function;
+      msg_t r = osalThreadEnqueueTimeoutS(&shell_thread, MS2ST(3000));
+      if (r == MSG_TIMEOUT) shell_function = 0;    // cancel, show where the sweep thread is
+      chSysUnlock();
+      if (r == MSG_TIMEOUT) {
+        thread_t *t = diag_thd1;
+        uint32_t *sp = (uint32_t *)t->ctx.sp;
+        shell_printf("DIAG timeout: mark %d loops %u state %d prio %d" VNA_SHELL_NEWLINE_STR,
+                     diag_mark, diag_loops, t->state, t->prio);
+        shell_printf("sweep_mode %x op %x sp %x" VNA_SHELL_NEWLINE_STR, sweep_mode, operation_requested, (uint32_t)sp);
+        for (int i = 0; i < 48; i += 4)
+          shell_printf("%08x %08x %08x %08x" VNA_SHELL_NEWLINE_STR, sp[i], sp[i+1], sp[i+2], sp[i+3]);
+        uint32_t *a = (uint32_t *)waThread1, *e = (uint32_t *)((uint8_t *)waThread1 + sizeof(waThread1));
+        int used = 0;
+        while (a < e && *a == 0x55555555) {a++; used++;}
+        shell_printf("free stack words %d of %d" VNA_SHELL_NEWLINE_STR, used, (int)(sizeof(waThread1) / 4));
+      }
+#elif defined(__EASY_ONLY__)
+      chSysLock();                                 // S class API: only with lock
+      shell_function = scp->sc_function;
       osalThreadEnqueueTimeoutS(&shell_thread, TIME_INFINITE);
+      chSysUnlock();
+#else
+      shell_function = scp->sc_function;
+      osalThreadEnqueueTimeoutS(&shell_thread, TIME_INFINITE);
+#endif
 //      do {
 //        chThdSleepMilliseconds(10);
 //      } while (shell_function);
@@ -3506,6 +3559,9 @@ int main(void)
 /*
  * Startup sweep thread
  */
+#ifdef EASY_DIAG
+  diag_thd1 =
+#endif
   chThdCreateStatic(waThread1, sizeof(waThread1), NORMALPRIO-1, Thread1, NULL);
 
   while (1) {
@@ -3535,65 +3591,83 @@ int main(void)
 
 /* The prototype shows it is a naked function - in effect this is just an
 assembly function. */
-void HardFault_Handler(void);
+void HardFault_Handler(void) __attribute__((naked));
+void hard_fault_handler_c(uint32_t *sp, uint32_t exc);
 
-void hard_fault_handler_c(uint32_t *sp) __attribute__((naked));
-
+#ifdef EASY_DIAG
+// Diagnose build: show where it crashed. The exception stack is only 256 bytes, too small
+// for drawing, so the handler switches to its own stack (the measured[] array).
+#define DIAG_STACK_TOP ((uint32_t)&measured[0][0][0] + sizeof(measured) - 8)
 void HardFault_Handler(void)
 {
-  uint32_t *sp;
-  //__asm volatile ("mrs %0, msp \n\t": "=r" (sp) );
-  __asm volatile("mrs %0, psp \n\t" : "=r"(sp));
-  hard_fault_handler_c(sp);
+  __asm volatile(
+    "movs r0, #4        \n"
+    "mov  r1, lr        \n"
+    "tst  r0, r1        \n"
+    "beq  1f            \n"
+    "mrs  r0, psp       \n"
+    "b    2f            \n"
+    "1: mrs r0, msp     \n"
+    "2: ldr r2, =diag_stack_top \n"
+    "ldr  r2, [r2]      \n"
+    "mov  sp, r2        \n"
+    "ldr  r2, =hard_fault_handler_c \n"
+    "bx   r2            \n");
 }
+const uint32_t diag_stack_top = DIAG_STACK_TOP;
 
-void hard_fault_handler_c(uint32_t *sp) 
-{
-#ifdef ENABLE_HARD_FAULT_HANDLER_DEBUG
-  uint32_t r0  = sp[0];
-  uint32_t r1  = sp[1];
-  uint32_t r2  = sp[2];
-  uint32_t r3  = sp[3];
-  register uint32_t  r4 __asm("r4");
-  register uint32_t  r5 __asm("r5");
-  register uint32_t  r6 __asm("r6");
-  register uint32_t  r7 __asm("r7");
-  register uint32_t  r8 __asm("r8");
-  register uint32_t  r9 __asm("r9");
-  register uint32_t r10 __asm("r10");
-  register uint32_t r11 __asm("r11");
-  uint32_t r12 = sp[4];
-  uint32_t lr  = sp[5];
-  uint32_t pc  = sp[6];
-  uint32_t psr = sp[7];
-  int y = 0;
-  int x = 20;
-  lcd_set_colors(LCD_FG_COLOR, LCD_BG_COLOR);
-  lcd_printf(x, y+=FONT_STR_HEIGHT, "SP  0x%08x",  (uint32_t)sp);
-  lcd_printf(x, y+=FONT_STR_HEIGHT, "R0  0x%08x",  r0);
-  lcd_printf(x, y+=FONT_STR_HEIGHT, "R1  0x%08x",  r1);
-  lcd_printf(x, y+=FONT_STR_HEIGHT, "R2  0x%08x",  r2);
-  lcd_printf(x, y+=FONT_STR_HEIGHT, "R3  0x%08x",  r3);
-  lcd_printf(x, y+=FONT_STR_HEIGHT, "R4  0x%08x",  r4);
-  lcd_printf(x, y+=FONT_STR_HEIGHT, "R5  0x%08x",  r5);
-  lcd_printf(x, y+=FONT_STR_HEIGHT, "R6  0x%08x",  r6);
-  lcd_printf(x, y+=FONT_STR_HEIGHT, "R7  0x%08x",  r7);
-  lcd_printf(x, y+=FONT_STR_HEIGHT, "R8  0x%08x",  r8);
-  lcd_printf(x, y+=FONT_STR_HEIGHT, "R9  0x%08x",  r9);
-  lcd_printf(x, y+=FONT_STR_HEIGHT, "R10 0x%08x", r10);
-  lcd_printf(x, y+=FONT_STR_HEIGHT, "R11 0x%08x", r11);
-  lcd_printf(x, y+=FONT_STR_HEIGHT, "R12 0x%08x", r12);
-  lcd_printf(x, y+=FONT_STR_HEIGHT, "LR  0x%08x",  lr);
-  lcd_printf(x, y+=FONT_STR_HEIGHT, "PC  0x%08x",  pc);
-  lcd_printf(x, y+=FONT_STR_HEIGHT, "PSR 0x%08x", psr);
-
-  shell_printf("===================================" VNA_SHELL_NEWLINE_STR);
-#else
-  (void)sp;
-#endif
+static void diag_blink(int ms) {
   while (true) {
+    GPIOC->ODR ^= (1U << GPIOC_LED);
+    for (volatile uint32_t i = 0; i < (uint32_t)ms * 4000; i++) {}
   }
 }
+
+void hard_fault_handler_c(uint32_t *sp, uint32_t exc)
+{
+  __disable_irq();
+  palClearPad(GPIOC, GPIOC_LED);
+  int y = 30;
+  lcd_set_colors(0xFFFF, 0x001F);
+  lcd_fill(0, 0, 240, 240);
+  lcd_printf(10, y, "EasyVNA HARD FAULT"); y += 20;
+  bool ok = (uint32_t)sp >= 0x20000000 && (uint32_t)sp < 0x20004000 - 32;
+  lcd_printf(10, y, "PC  %08x", ok ? sp[6] : 0); y += 14;
+  lcd_printf(10, y, "LR  %08x", ok ? sp[5] : 0); y += 14;
+  lcd_printf(10, y, "EXC %08x", exc);   y += 14;
+  lcd_printf(10, y, "SP  %08x", (uint32_t)sp); y += 14;
+  lcd_printf(10, y, "R0  %08x R1 %08x", ok ? sp[0] : 0, ok ? sp[1] : 0); y += 14;
+  lcd_printf(10, y, "R2  %08x R3 %08x", ok ? sp[2] : 0, ok ? sp[3] : 0); y += 14;
+  lcd_printf(10, y, "THD %08x", (uint32_t)chThdGetSelfX()); y += 20;
+  lcd_printf(10, y, "Please send a photo"); y += 14;
+  lcd_printf(10, y, "of this screen.");
+  diag_blink(150);                               // fast blink: hard fault
+}
+
+// ChibiOS halt (e.g. stack overflow check) -> show the reason
+void diag_halt(const char *reason)
+{
+  palClearPad(GPIOC, GPIOC_LED);
+  lcd_set_colors(0xFFFF, 0xF800);
+  lcd_fill(0, 0, 240, 240);
+  lcd_printf(10, 30, "EasyVNA SYSTEM HALT");
+  lcd_printf(10, 50, "%s", reason ? reason : "?");
+  lcd_printf(10, 64, "THD %08x", (uint32_t)chThdGetSelfX());
+  lcd_printf(10, 84, "Please send a photo");
+  diag_blink(600);                               // slow blink: system halt
+}
+#else
+void HardFault_Handler(void)
+{
+  __asm volatile("mrs r0, psp \n ldr r2, =hard_fault_handler_c \n bx r2 \n");
+}
+
+void hard_fault_handler_c(uint32_t *sp, uint32_t exc)
+{
+  (void)sp; (void)exc;
+  while (true) {}
+}
+#endif
 // For new compilers
 //void _exit(int x){(void)x;}
 //void _kill(void){}

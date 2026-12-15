@@ -1,6 +1,6 @@
 # EasyVNA – Handbuch
 
-**Version 0.6.1** · Firmware für NanoVNA-H und NanoVNA-H4 · Autor: OE4JHW ·
+**Version 0.6.2** · Firmware für NanoVNA-H und NanoVNA-H4 · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA macht aus dem NanoVNA einen einfach bedienbaren Antennenanalysator im Stil
@@ -37,8 +37,8 @@ Die Firmware-Dateien tragen die Versionsnummer im Namen:
 
 | Datei | Prozessor | Gerät |
 |---|---|---|
-| `EasyVNA_H_v0.6.1.bin` | STM32F072 | NanoVNA-H (2,8″ und viele 4″-Geräte) |
-| `EasyVNA_H4_v0.6.1.bin` | STM32F303 | NanoVNA-H4 |
+| `EasyVNA_H_v0.6.2.bin` | STM32F072 | NanoVNA-H (2,8″ und viele 4″-Geräte) |
+| `EasyVNA_H4_v0.6.2.bin` | STM32F303 | NanoVNA-H4 |
 
 **Wählen Sie nach dem Prozessor, nicht nach der Beschriftung des Gehäuses.** Viele
 Geräte mit 4″-Display, die als „H4“ verkauft werden, haben die Platine des NanoVNA-H
@@ -68,7 +68,7 @@ Er lässt sich mit dem Programm Zadig installieren.
 2. **Flashen**, zum Beispiel mit `dfu-util`:
 
    ```
-   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D EasyVNA_H_v0.6.1.bin
+   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D EasyVNA_H_v0.6.2.bin
    ```
 
    Alternativ geht es mit dem Firmware-Update von NanoVNA-App oder mit STM32CubeProgrammer
@@ -453,7 +453,7 @@ Rot (Minimum, Warnungen) und Grün (gute Ergebnisse) bleiben in allen Themes erh
 ### EasyVNA Desktop
 
 Für Windows, macOS und Linux gibt es das Programm **EasyVNA Desktop** (Ordner
-[`desktop/`](../desktop/)). Es braucht **EasyVNA ab Firmware 0.6.1** für die Fernbedienung;
+[`desktop/`](../desktop/)). Es braucht **EasyVNA ab Firmware 0.6.2** für die Fernbedienung;
 mit anderer NanoVNA-D-Firmware zeigt es nur den Bildschirm.
 
 **Screen Mirror** – der Bildschirm des NanoVNA live am PC:
@@ -511,7 +511,7 @@ Die USB-Schnittstelle von NanoVNA-D bleibt erhalten. **NanoVNA-Saver** oder
 **NanoVNA-App** können messen, Daten auslesen und Kalibrierungen verwalten. Es kann immer
 nur **ein** Programm den Port offen haben.
 
-Zusätzliche Befehle von EasyVNA (ab 0.6.1): `easy` (Version und Bildgröße),
+Zusätzliche Befehle von EasyVNA (ab 0.6.2): `easy` (Version und Bildgröße),
 `capture` (Bildschirm im Hochformat, RGB565), `etap x y [ms]` (Antippen),
 `ekey left|right|minus|plus|ok|back|double` (Tasten), `ecap [n]` (Bildschirm gepackt, nur bei Änderung).
 
@@ -529,7 +529,7 @@ Zusätzliche Befehle von EasyVNA (ab 0.6.1): `easy` (Version und Bildgröße),
 | Hauptmenü zeigt eine Liste statt Kacheln (oder umgekehrt) | Seitennamen unten 5-mal schnell antippen |
 | Seite lässt sich durch Antippen des Namens nicht wechseln | Seiten wechseln nur mit den Pfeilen ◄ / ► links und rechts davon |
 | PC-Programm: „No connection“ | Gerät eingeschaltet und nicht im DFU-Modus? Anderes Programm (NanoVNA-Saver …) schließen. Linux: Gruppe `dialout` |
-| PC-Programm: Klicks bewirken nichts | Firmware ab 0.6.1 flashen; ältere Versionen zeigen nur das Bild |
+| PC-Programm: Klicks bewirken nichts | Firmware ab 0.6.2 flashen; ältere Versionen zeigen nur das Bild |
 
 ---
 

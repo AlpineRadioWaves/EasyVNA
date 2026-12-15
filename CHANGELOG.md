@@ -7,6 +7,16 @@ Manual: [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md)
 
 ---
 
+## 0.6.2 – 2026-12-15
+
+Fix: on the NanoVNA-H every USB command that runs in the sweep thread (`sweep`, `scan`,
+`resume`, `capture`, `ecap`, `ekey` …) froze the device. The PC program (screen mirror and
+measurements) and other PC software did not work.
+- Cause: without the serial console (switched off on the H to save flash) the USB start code
+  of NanoVNA-D does not set up the queue for these commands. It is set up now.
+- The hand-over of commands to the sweep thread now locks the system as ChibiOS requires.
+- NanoVNA-H4 was not affected.
+
 ## 0.6.1 – 2026-12-15 · EasyVNA Desktop 1.0.1
 
 Fix: with the PC program connected the NanoVNA could freeze and the program showed

@@ -84,7 +84,7 @@ static void s_theme_apply(void) {memcpy(s_col, s_themes[s_theme()], sizeof s_col
 #define G_AT          "\x05"                     // "@"
 
 // Calibration range used when calibration is started from EasyVNA
-#define EASYVNA_VERSION     "0.6.1"
+#define EASYVNA_VERSION     "0.6.2"
 #define STICK_CAL_START     50000U
 
 uint8_t stick_ui_active = 1;
