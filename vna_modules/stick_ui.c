@@ -84,7 +84,7 @@ static void s_theme_apply(void) {memcpy(s_col, s_themes[s_theme()], sizeof s_col
 #define G_AT          "\x05"                     // "@"
 
 // Calibration range used when calibration is started from EasyVNA
-#define EASYVNA_VERSION     "0.4.6"
+#define EASYVNA_VERSION     "0.5.0"
 #define STICK_CAL_START     50000U
 
 uint8_t stick_ui_active = 1;
@@ -598,12 +598,32 @@ static const char * const s_tile_name[P_COUNT][4] = {
   {"Calib",  "Memory", "Config", "Info"},
 };
 static uint8_t s_page, s_tile;
+// Short description of each tile, shown in the list view
+static const char * const s_tile_info[5][4] = {
+  {"one freq.",     "all bands",    "band SWR",   "any range"},
+  {"bandwidth",     "cable fault",  "R and X",    "RL in dB"},
+  {"stub tune",     "cable length", "cable Z0",   "cable loss"},
+  {"Smith chart",   "S21 in dB",    "impedance",  "S11 phase"},
+  {"calibrate",     "slots",        "settings",   "version"},
+};
+
 
 #define MN_STATUS_H    SC(26)
 #define MN_TAB_H       SC(50)
 #define MN_TILE_TOP    (MN_STATUS_H + SC(2))
 #define MN_TILE_BOT    (SH - MN_TAB_H - SC(2))
 #define MN_TILE_H      ((MN_TILE_BOT - MN_TILE_TOP) / 2)
+#define MN_ROW_H       ((MN_TILE_BOT - MN_TILE_TOP) / 4)  // list view
+#define MN_ARROW_W     SC(56)                             // touch zone of the page arrows
+// Main menu as list instead of tiles (config._vna_mode bit 14, 5 taps on the page name)
+#define VNA_MODE_STICK_LIST  14
+#define MN_LIST        (VNA_MODE(VNA_MODE_STICK_LIST) != 0)
+
+// Tile / row under a touch point
+static int s_menu_hit(int x, int y) {
+  if (MN_LIST) {int r = (y - MN_TILE_TOP) / MN_ROW_H; return r > 3 ? 3 : r;}
+  return (x >= SW / 2 ? 1 : 0) + (y >= MN_TILE_TOP + MN_TILE_H ? 2 : 0);
+}
 
 static void s_draw_tab(int y, int h, const char *name, bool top) {
   int x0 = SW / 2 - SC(58), x1 = SW / 2 + SC(58), d = SC(14);
@@ -664,6 +684,23 @@ static void s_menu_draw(void) {
   s_draw_tab(SH - MN_TAB_H, MN_TAB_H - 1, s_page_name[s_page], false);
   s_triangle(SC(8), SH - MN_TAB_H / 2 - SC(18), SC(36), SC(36), false, C_WHITE);        // <
   s_triangle(SW - SC(44), SH - MN_TAB_H / 2 - SC(18), SC(36), SC(36), true, C_WHITE);   // >
+  if (MN_LIST) {
+    for (int i = 0; i < 4; i++) {
+      int y = MN_TILE_TOP + i * MN_ROW_H;
+      if (i == s_tile) {
+        s_fill(3, y + 2, SW - 6, MN_ROW_H - 4, C_SEL);
+        s_rect(3, y + 2, SW - 6, MN_ROW_H - 4, 2, C_FG);
+      }
+      int ty = y + (MN_ROW_H - s_text_h(T_BIG)) / 2;
+      int xe = s_text(SC(10), ty, s_tile_name[s_page][i], T_BIG, C_FG);
+      int star = s_fav() == s_page * 4 + i;
+      if (star) mu_star(SW - SC(18), y + MN_ROW_H / 2, SC(10), true, C_FG);
+      s_text_rfit(SW - (star ? SC(34) : SC(10)), y + (MN_ROW_H - s_text_h(1, 2)) / 2,
+                  s_tile_info[s_page][i], T_SMALL, SW - (star ? SC(34) : SC(10)) - xe - SC(8), C_WHITE);
+      if (i) s_fill(0, y - 1, SW, 1, C_GRID);
+    }
+    return;
+  }
   // tiles
   for (int i = 0; i < 4; i++) {
     int x = (i & 1) ? SW / 2 : 0, y = MN_TILE_TOP + (i >> 1) * MN_TILE_H;
@@ -712,8 +749,8 @@ static void s_menu_key(uint8_t key, uint8_t rep) {
 
 static uint8_t s_menu_tap(int x, int y) {
   if (y < MN_TILE_TOP)               return K_NONE;    // status line
-  if (y >= MN_TILE_BOT)              return x < SW / 2 ? K_MINUS : K_PLUS;   // page tab
-  s_tile = (x >= SW / 2 ? 1 : 0) + (y >= MN_TILE_TOP + MN_TILE_H ? 2 : 0);
+  if (y >= MN_TILE_BOT)              return K_NONE;    // page tab: see s_process_touch
+  s_tile = s_menu_hit(x, y);
   return K_OK;
 }
 
@@ -2252,7 +2289,7 @@ static void s_process_touch(void) {
   s_touch_pos(&x, &y);
   // Main menu tile: short tap starts it (on release), press and hold toggles the favorite
   if (!s_message && s_scr == &s_scr_menu && y >= MN_TILE_TOP && y < MN_TILE_BOT) {
-    s_tile = (x >= SW / 2 ? 1 : 0) + (y >= MN_TILE_TOP + MN_TILE_H ? 2 : 0);
+    s_tile = s_menu_hit(x, y);
     s_render_all();
     systime_t t0 = chVTGetSystemTimeX();
     bool held = false;
@@ -2270,6 +2307,39 @@ static void s_process_touch(void) {
     }
     if (held) {chThdSleepMilliseconds(600); s_message = NULL; s_render_all();}
     else s_key(K_OK, 0);
+    return;
+  }
+  // Main menu page tab: arrows change the page, the page name in the middle:
+  // hold 2 s = turn the screen by 180 degree, 5 quick taps = tiles / list view
+  if (!s_message && s_scr == &s_scr_menu && y >= MN_TILE_BOT) {
+    if (x < MN_ARROW_W || x >= SW - MN_ARROW_W) {
+      s_key(x < MN_ARROW_W ? K_MINUS : K_PLUS, 0);
+      touch_wait_release();
+      return;
+    }
+    static systime_t last_tap;
+    static uint8_t taps;
+    systime_t t0 = chVTGetSystemTimeX();
+    bool held = false;
+    while (touch_check() != EVT_TOUCH_RELEASED) {
+      if (!held && chVTGetSystemTimeX() - t0 > STICK_HOLD_TICKS) {
+        held = true;
+        config._vna_mode ^= 1 << VNA_MODE_FLIP_DISPLAY;
+        s_set_portrait();
+        config_save();
+        s_render_all();
+      }
+      chThdSleepMilliseconds(10);
+    }
+    if (held) {taps = 0; return;}
+    taps = (chVTGetSystemTimeX() - last_tap < MS2ST(700)) ? taps + 1 : 1;
+    last_tap = chVTGetSystemTimeX();
+    if (taps >= 5) {
+      taps = 0;
+      config._vna_mode ^= 1 << VNA_MODE_STICK_LIST;
+      config_save();
+      s_render_all();
+    }
     return;
   }
   uint8_t key;

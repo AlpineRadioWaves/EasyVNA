@@ -1,6 +1,6 @@
 # EasyVNA – Handbuch
 
-**Version 0.4.6** · Firmware für NanoVNA-H und NanoVNA-H4 · Autor: OE4JHW ·
+**Version 0.5.0** · Firmware für NanoVNA-H und NanoVNA-H4 · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA macht aus dem NanoVNA einen einfach bedienbaren Antennenanalysator im Stil
@@ -37,8 +37,8 @@ Die Firmware-Dateien tragen die Versionsnummer im Namen:
 
 | Datei | Prozessor | Gerät |
 |---|---|---|
-| `EasyVNA_H_v0.4.6.bin` | STM32F072 | NanoVNA-H (2,8″ und viele 4″-Geräte) |
-| `EasyVNA_H4_v0.4.6.bin` | STM32F303 | NanoVNA-H4 |
+| `EasyVNA_H_v0.5.0.bin` | STM32F072 | NanoVNA-H (2,8″ und viele 4″-Geräte) |
+| `EasyVNA_H4_v0.5.0.bin` | STM32F303 | NanoVNA-H4 |
 
 **Wählen Sie nach dem Prozessor, nicht nach der Beschriftung des Gehäuses.** Viele
 Geräte mit 4″-Display, die als „H4“ verkauft werden, haben die Platine des NanoVNA-H
@@ -68,7 +68,7 @@ Er lässt sich mit dem Programm Zadig installieren.
 2. **Flashen**, zum Beispiel mit `dfu-util`:
 
    ```
-   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D EasyVNA_H_v0.4.6.bin
+   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D EasyVNA_H_v0.5.0.bin
    ```
 
    Alternativ geht es mit dem Firmware-Update von NanoVNA-App oder mit STM32CubeProgrammer
@@ -141,8 +141,14 @@ Das Hauptmenü hat fünf Seiten mit je vier Kacheln:
 | SETUP | Calib, Memory, Config, Info |
 
 * **Kachel starten:** antippen (startet beim Loslassen), oder mit Jog ◄ ► auswählen und drücken.
-* **Seite wechseln:** linke / rechte Hälfte der unteren Zeile (◄ Seitenname ►)
-  antippen, oder Jog lang drücken (nächste Seite).
+* **Seite wechseln:** die Pfeile **◄** / **►** unten links und rechts antippen, oder Jog
+  lang drücken (nächste Seite). Antippen des Seitennamens blättert nicht.
+* **Seitenname 2 Sekunden halten:** dreht das Bild um 180° (wird gespeichert, wie Config → Rotate).
+* **Seitenname 5-mal schnell antippen:** schaltet zwischen **Kacheln** und **Liste** um
+  (wird gespeichert). Die Liste zeigt die vier Einträge der Seite untereinander, jeweils mit
+  einer kurzen Erklärung.
+
+<img src="images/menu_swr.png" width="180"> <img src="images/menu_list.png" width="180">
 * **Statuszeile oben:** kalibrierter Frequenzbereich (oder rot „NO CAL“) und Akkustand.
 
 <a id="favorit"></a>
@@ -155,7 +161,8 @@ Das Hauptmenü hat fünf Seiten mit je vier Kacheln:
   kleinen Stern ★, kurz erscheint „Start: …“.
 * **Nochmals lang drücken** auf die Favoriten-Kachel hebt das auf. Das Gerät startet wieder
   mit dem Hauptmenü („Start: Menu“).
-* Möglich für alle Kacheln der Seiten SWR, TOOLS, CABLE und EXTRA. Mit dem Jog-Schalter geht
+* Funktioniert in der Kachel- und in der Listenansicht, für alle Einträge der Seiten SWR,
+  TOOLS, CABLE und EXTRA. Mit dem Jog-Schalter geht
   es über Config → Start.
 
 ## 6. Seite SWR

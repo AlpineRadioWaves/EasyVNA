@@ -8,7 +8,7 @@ and the measuring modes Single, Multi, HAM and Free (more to follow).
 [https://alpineradiowaves.github.io/EasyVNA/flasher/](https://alpineradiowaves.github.io/EasyVNA/flasher/)
 
 **Download:** firmware in [firmware/](firmware/) ·
-manual as PDF: [English](docs/EasyVNA_MANUAL_v0.4.6.pdf) · [Deutsch](docs/EasyVNA_HANDBUCH_v0.4.6.pdf)
+manual as PDF: [English](docs/EasyVNA_MANUAL_v0.5.0.pdf) · [Deutsch](docs/EasyVNA_HANDBUCH_v0.5.0.pdf)
 
 **Manual:** [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md)
 
@@ -27,11 +27,11 @@ SETUP -> Info shows the board (from EasyVNA 0.3.0 on).
 
 ## Status
 
-Version 0.4.6. The classic NanoVNA-D user interface is removed; everything is
+Version 0.5.0. The classic NanoVNA-D user interface is removed; everything is
 done in the Stick style user interface. Not yet tested on all hardware.
 
-Firmware files are named with the version: `EasyVNA_H_v0.4.6.bin`,
-`EasyVNA_H4_v0.4.6.bin`. Build them with `tools/release.sh` (output in `release/`).
+Firmware files are named with the version: `EasyVNA_H_v0.5.0.bin`,
+`EasyVNA_H4_v0.5.0.bin`. Build them with `tools/release.sh` (output in `release/`).
 
 ## Menu
 
@@ -57,9 +57,9 @@ The Stick Pro has six keys, the NanoVNA a jog switch and a touch screen:
 | OK | touch center of the screen |
 
 Main menu: touch a tile to start it, press and hold a tile (2 s) to make it the
-start screen (favorite, marked with a star; hold again to remove it); the tab at the bottom shows the page,
-touch its left or right half (or jog long push) to change the page. Touch the frequency at the top of Single, Free style screens or StubT to
-enter it digit by digit; touch the band name in HAM mode to change the band.
+start screen (favorite, marked with a star; hold again to remove it); the tab at the bottom shows the page; touch the arrows < / > (or jog long push) to change
+the page. Hold the page name for 2 s to turn the screen by 180 degrees, tap it 5 times
+quickly to switch between tiles and list view.
 
 Lists (Calib, Memory, Config): < / > select a row, push runs it,
 touch a row to select it, touch it again: left - / middle OK / right +.

@@ -105,6 +105,10 @@ int main(void){ int tx, ty;
   config._reserved[0] = 0x80 | 2; s_tile = 2; s_render_all(); save("01b_menu_fav");
   s_message = "Start: HAM"; s_render_all(); save("01c_menu_fav_msg"); s_message = NULL;
   config._reserved[0] = 0; s_tile = 0;
+  config._vna_mode = 1 << VNA_MODE_STICK_LIST;
+  for (int pg = 0; pg < P_COUNT; pg++) {char nm[32]; s_page = pg; s_tile = 0; config._reserved[0] = pg == 0 ? (0x80 | 2) : 0; s_render_all(); sprintf(nm, "51_list%d", pg); save(nm);}
+  config._vna_mode |= 1 << THEME_SHIFT; s_theme_apply(); s_page = 0; config._reserved[0] = 0x80 | 2; s_render_all(); save("51b_list_bw");
+  config._vna_mode = 0; s_theme_apply(); s_page = 0; s_tile = 0; config._reserved[0] = 0;
   s_page=1; s_tile=2; s_dirty=1; s_render_all(); save("02_menu_tools");
   s_page=0; s_tile=0;
   s_goto(&s_scr_single); model(7080000,55,8); sg_data(); s_render_all(); save("03_single_swr");
