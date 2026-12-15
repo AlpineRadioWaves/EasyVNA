@@ -2,10 +2,20 @@
 
 Firmware for NanoVNA-H (STM32F072) and NanoVNA-H4 (STM32F303) in the style of the
 RigExpert Stick Pro. Download: [firmware/](firmware/) or the
-[web flasher](https://alpineradiowaves.github.io/EasyVNA/flasher/).
+[website with web flasher and web app](https://alpineradiowaves.github.io/EasyVNA/).
 Manual: [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md)
 
 ---
+
+## Website – 2026-12-15
+
+One page at [alpineradiowaves.github.io/EasyVNA](https://alpineradiowaves.github.io/EasyVNA/)
+with three tabs:
+- **Overview** in DE, EN, FR, ES, PT, RU, ZH, JA, KO
+- **Web Flasher** (as before; the old address `…/flasher/` forwards to it)
+- **Web App:** EasyVNA Desktop in the browser (Web Serial, Chrome/Edge) – screen mirror with
+  mouse control, sweeps up to 2001 points, SWR, return loss, R + jX, |Z|, phase, Smith, S21,
+  marker, antenna hint, reference trace, export .s1p/.s2p/.csv, charts as PNG, demo device
 
 ## 0.6.3 – 2026-12-15
 

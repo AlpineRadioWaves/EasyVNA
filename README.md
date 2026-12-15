@@ -4,8 +4,9 @@ Alternative firmware for the NanoVNA antenna analyzer, with a user interface
 modelled on the RigExpert Stick Pro: portrait display, big readable values,
 and the measuring modes Single, Multi, HAM and Free (more to follow).
 
-**Web flasher:** flash EasyVNA directly from the browser (Chrome / Edge):
-[https://alpineradiowaves.github.io/EasyVNA/flasher/](https://alpineradiowaves.github.io/EasyVNA/flasher/)
+**Website: [alpineradiowaves.github.io/EasyVNA](https://alpineradiowaves.github.io/EasyVNA/)** (Chrome / Edge)
+– overview in 9 languages, **Web Flasher** (flash EasyVNA from the browser) and
+**Web App** (screen mirror and measurements in the browser, no installation).
 
 **Download:** firmware in [firmware/](firmware/) ·
 manual as PDF: [English](docs/EasyVNA_MANUAL_v0.6.3.pdf) · [Deutsch](docs/EasyVNA_HANDBUCH_v0.6.3.pdf)

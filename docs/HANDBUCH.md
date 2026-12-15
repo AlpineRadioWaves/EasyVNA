@@ -51,7 +51,7 @@ Mit der falschen Datei bleibt der Bildschirm weiß. Dann einfach die andere Date
 
 ### Am einfachsten: Web Flasher
 
-Mit Google Chrome oder Microsoft Edge am PC: **[EasyVNA Web Flasher](https://alpineradiowaves.github.io/EasyVNA/flasher/)** öffnen,
+Mit Google Chrome oder Microsoft Edge am PC: **[EasyVNA-Webseite](https://alpineradiowaves.github.io/EasyVNA/#flasher)** öffnen, Tab **Web Flasher**,
 NanoVNA in den DFU-Modus bringen (siehe unten, Schritt 1) und „Verbinden & Flashen“
 klicken. Der Flasher erkennt den Prozessor und wählt die passende Datei selbst aus.
 Einstellungen und Kalibrierungen im Gerät bleiben dabei erhalten.
@@ -449,6 +449,14 @@ Unter Config → Theme:
 Rot (Minimum, Warnungen) und Grün (gute Ergebnisse) bleiben in allen Themes erhalten.
 
 ## 13. USB-Betrieb und PC-Software
+
+### Web App (im Browser)
+
+Auf der **[EasyVNA-Webseite](https://alpineradiowaves.github.io/EasyVNA/#app)** gibt es den Tab
+**Web App**: dieselben Funktionen wie EasyVNA Desktop (Screen Mirror und Measure), ohne
+Installation. Sie läuft in Google Chrome, Microsoft Edge und anderen Chromium-Browsern am PC
+(Web Serial). **Connect** klicken und den NanoVNA wählen; **Demo device** zeigt alles ohne
+Gerät. Messdaten (.s1p, .s2p, .csv) und Bilder landen im Download-Ordner.
 
 ### EasyVNA Desktop
 

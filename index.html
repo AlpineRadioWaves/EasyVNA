@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EasyVNA</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%23ff8a0a%22/%3E%3Ctext x=%2216%22 y=%2222%22 font-family=%22Arial%22 font-weight=%22bold%22 font-size=%2215%22 text-anchor=%22middle%22%3EEZ%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="site/style.css?v=2">
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>EasyVNA</h1><span class="sub" data-t="site_sub"></span>
+    <span class="lang" id="langs"></span>
+  </div>
+  <nav class="tabs">
+    <a href="#home" data-tab="home" data-t="tab_home"></a>
+    <a href="#flasher" data-tab="flasher" data-t="tab_flash"></a>
+    <a href="#app" data-tab="app" data-t="tab_app"></a>
+  </nav>
+</header>
+
+<!-- ======================================================== overview -->
+<section id="t-home" class="tab narrow">
+  <div class="hero">
+    <div>
+      <h2 data-t="ov_h"></h2>
+      <p data-t="ov_intro"></p>
+      <p class="mut" data-t="ov_browser"></p>
+      <p class="buttons">
+        <a class="btn" href="#flasher" data-t="tab_flash"></a>
+        <a class="btn ghost" href="#app" data-t="tab_app"></a>
+      </p>
+    </div>
+    <div class="shots">
+      <img src="docs/images/menu_swr.png" alt="EasyVNA menu" width="240" height="320">
+      <img src="docs/images/ham.png" alt="EasyVNA HAM" width="240" height="320">
+      <img src="docs/images/smith.png" alt="EasyVNA Smith chart" width="240" height="320">
+    </div>
+  </div>
+  <div class="card">
+    <h2 data-t="ov_feat_h"></h2>
+    <ul class="feat">
+      <li data-t="ov_f1"></li><li data-t="ov_f2"></li><li data-t="ov_f3"></li>
+      <li data-t="ov_f4"></li><li data-t="ov_f5"></li><li data-t="ov_f6"></li>
+    </ul>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h2 data-t="ov_start_h"></h2>
+      <ol><li data-t="ov_s1"></li><li data-t="ov_s2"></li><li data-t="ov_s3"></li></ol>
+    </div>
+    <div class="card">
+      <h2 data-t="ov_dev_h"></h2>
+      <p data-t="ov_dev"></p>
+      <p class="mut" id="ov-version"></p>
+    </div>
+  </div>
+  <div class="card">
+    <h2 data-t="ov_more_h"></h2>
+    <ul class="links">
+      <li><a class="manual" href="https://github.com/AlpineRadioWaves/EasyVNA/blob/main/docs/MANUAL.md" data-t="manual"></a></li>
+      <li><a href="https://github.com/AlpineRadioWaves/EasyVNA/tree/main/desktop" data-t="ov_l_desktop"></a></li>
+      <li><a href="https://github.com/AlpineRadioWaves/EasyVNA/blob/main/CHANGELOG.md" data-t="ov_l_changes"></a></li>
+      <li><a href="https://github.com/AlpineRadioWaves/EasyVNA" data-t="ov_l_source"></a></li>
+      <li><a href="https://youtube.com/@AH6UN_OE4JHW">YouTube: @AH6UN_OE4JHW</a></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ======================================================== web flasher -->
+<section id="t-flasher" class="tab narrow" hidden>
+  <p class="lead" data-t="subtitle"></p>
+  <div class="card warn" id="nousb" hidden><h2 data-t="nousb_h"></h2><p data-t="nousb"></p></div>
+  <div class="card">
+    <h2 data-t="s1_h"></h2>
+    <ol>
+      <li data-t="s1_a"></li>
+      <li data-t="s1_b"></li>
+      <li data-t="s1_c"></li>
+    </ol>
+    <p class="mut" data-t="s1_win"></p>
+  </div>
+  <div class="card">
+    <h2 data-t="s2_h"></h2>
+    <label><input type="radio" name="fw" value="auto" checked> <span data-t="fw_auto"></span></label>
+    <label><input type="radio" name="fw" value="H"> <span id="fw-H">NanoVNA-H</span></label>
+    <label><input type="radio" name="fw" value="H4"> <span id="fw-H4">NanoVNA-H4</span></label>
+    <label><input type="radio" name="fw" value="file"> <span data-t="fw_file"></span>
+      <input type="file" id="file" accept=".bin"></label>
+    <p class="mut" id="version"></p>
+  </div>
+  <div class="card">
+    <h2 data-t="s3_h"></h2>
+    <button id="flash" class="big" data-t="flash"></button>
+    <div class="bar"><div id="bar"></div></div>
+    <div id="status"></div>
+    <div id="log"></div>
+  </div>
+  <div class="card">
+    <h2 data-t="s4_h"></h2>
+    <p data-t="s4"></p>
+  </div>
+</section>
+
+<!-- ======================================================== web app -->
+<section id="t-app" class="tab wide" hidden>
+  <div class="card warn" id="a-noserial" hidden><h2 data-t="app_nosupport_h"></h2><p data-t="app_nosupport"></p></div>
+  <div class="appbar">
+    <button id="a-connect" class="accent">Connect</button>
+    <button id="a-demo">Demo device</button>
+    <span id="a-device" class="device">not connected</span>
+    <span class="spacer"></span>
+    <span class="subtabs">
+      <button class="subtab" data-s="mirror">Screen Mirror</button>
+      <button class="subtab" data-s="measure">Measure</button>
+    </span>
+  </div>
+  <div id="a-status" class="a-status mut" data-t="app_hint"></div>
+
+  <div id="p-mirror" class="mirror">
+    <div class="screenwrap">
+      <div id="a-screenbox" class="screenbox">
+        <canvas id="a-screen" width="240" height="320"></canvas>
+        <div id="a-ring" class="ring"></div>
+      </div>
+    </div>
+    <div class="side">
+      <div class="card">
+        <h3>Screen</h3>
+        <label class="row"><input type="checkbox" id="a-live" checked> Live</label>
+        <label class="row">Zoom <select id="a-zoom"><option>1</option><option>2</option><option>3</option><option>4</option></select>×</label>
+        <div id="a-fps" class="mut">–</div>
+        <div class="row"><button id="a-save">Save PNG</button><button id="a-copy">Copy</button></div>
+      </div>
+      <div class="card">
+        <h3>Stick keys</h3>
+        <div class="keys">
+          <button data-key="left">◀</button><button data-key="ok">OK</button><button data-key="right">▶</button>
+          <button data-key="minus">−</button><button data-key="back">BACK</button><button data-key="plus">+</button>
+        </div>
+        <p class="mut small">Click = tap, hold = press and hold, wheel = + / −.<br>Keys: arrows, Enter = OK, Esc = BACK</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="p-measure" class="measure" hidden>
+    <div class="chartarea">
+      <div id="m-charts" class="charttabs"></div>
+      <canvas id="m-canvas-xy" class="chart"></canvas>
+      <canvas id="m-canvas-smith" class="chart" hidden></canvas>
+    </div>
+    <div class="side">
+      <div class="card">
+        <h3>Sweep</h3>
+        <label class="row field">HAM band <select id="m-band"></select></label>
+        <label class="row field">Start <input id="m-start" size="10"></label>
+        <label class="row field">Stop <input id="m-stop" size="10"></label>
+        <label class="row field">Points <input id="m-points" type="number" min="11" max="2001" step="10"></label>
+        <label class="row"><input type="checkbox" id="m-s21"> Measure S21 (port 2)</label>
+        <div class="row"><button id="m-sweep" class="accent">Sweep</button><button id="m-cont">Continuous</button></div>
+        <div class="bar thin"><div id="m-bar"></div></div>
+      </div>
+      <div class="card">
+        <h3>Marker</h3>
+        <div id="m-readout" class="readout">–</div>
+        <div class="row"><button id="m-min">At min SWR</button><button id="m-off">Off</button></div>
+      </div>
+      <div class="card">
+        <h3>Result</h3>
+        <div id="m-summary" class="readout">–</div>
+      </div>
+      <div class="card">
+        <h3>Data</h3>
+        <div class="row"><button id="m-s1p">.s1p</button><button id="m-s2p">.s2p</button><button id="m-csv">.csv</button></div>
+        <div class="row"><button id="m-open">Open .s1p/.s2p</button><input type="file" id="m-file" accept=".s1p,.s2p" hidden></div>
+        <div class="row"><button id="m-keep">Keep as reference</button><button id="m-clear">Clear</button></div>
+        <div class="row"><button id="m-png">Chart as PNG</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  EasyVNA · by OE4JHW · <a href="https://youtube.com/@AH6UN_OE4JHW">youtube.com/@AH6UN_OE4JHW</a> ·
+  <a href="https://github.com/AlpineRadioWaves/EasyVNA">GitHub</a> ·
+  <a class="manual" href="https://github.com/AlpineRadioWaves/EasyVNA/blob/main/docs/MANUAL.md" data-t="manual"></a> ·
+  DFU: <a href="https://github.com/devanlai/webdfu">webdfu</a> (ISC) ·
+  based on <a href="https://github.com/DiSlord/NanoVNA-D">NanoVNA-D</a>
+</footer>
+
+<script src="flasher/dfu.js?v=2"></script>
+<script src="flasher/dfuse.js?v=2"></script>
+<script src="site/i18n.js?v=1"></script>
+<script src="site/flasher.js?v=1"></script>
+<script src="site/app.js?v=1"></script>
+<script src="site/main.js?v=1"></script>
+</body>
+</html>
