@@ -2,8 +2,8 @@
 
 | File | Processor | Device |
 |---|---|---|
-| `EasyVNA_H_v0.6.2.bin` | STM32F072 | NanoVNA-H (2.8" and many 4" devices) |
-| `EasyVNA_H4_v0.6.2.bin` | STM32F303 | NanoVNA-H4 |
+| `EasyVNA_H_v0.6.3.bin` | STM32F072 | NanoVNA-H (2.8" and many 4" devices) |
+| `EasyVNA_H4_v0.6.3.bin` | STM32F303 | NanoVNA-H4 |
 
 Choose by the processor, not by the label on the case (SETUP -> Info shows the board).
 How to flash: see the [manual](../docs/MANUAL.md#2-installing-the-firmware)

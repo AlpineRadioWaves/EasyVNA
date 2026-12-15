@@ -856,9 +856,16 @@ VNA_SHELL_FUNCTION(cmd_etap) {
 }
 // Write to USB, but give up if the PC does not read for 1 s (else the sweep thread
 // would wait forever and the device would freeze, e.g. when the PC program closes)
+// (The ChibiOS of NanoVNA-D has no write-with-timeout in the USB serial driver,
+//  so this goes to the USB output queue directly.)
 static bool shell_write_to(const void *buf, uint32_t n) {
   if (shell_stream == NULL) return false;
-  return chnWriteTimeout((BaseChannel *)shell_stream, buf, n, MS2ST(1000)) == n;
+  if (shell_stream != (BaseSequentialStream *)&SDU1) {   // serial console: plain write
+    streamWrite(shell_stream, buf, n);
+    return true;
+  }
+  if (SDU1.config->usbp->state != USB_ACTIVE) return false;
+  return obqWriteTimeout(&SDU1.obqueue, buf, n, MS2ST(1000)) == n;
 }
 
 // PackBits style RLE of RGB565 pixels: c&0x80 -> (c&0x7f)+1 times next pixel, else c+1 pixels follow
@@ -892,6 +899,25 @@ VNA_SHELL_FUNCTION(cmd_ecap) {
     if (!shell_write_to(out, rle_pack((uint16_t *)spi_buffer, 2 * LCD_HEIGHT, out))) return;
   }
 }
+
+#ifdef EASY_DIAG
+void lcd_read_test(void (*pr)(const char *fmt, ...));
+static void diag_pr(const char *fmt, ...) {
+  va_list ap;
+  va_start(ap, fmt);
+  chvprintf(shell_stream, fmt, ap);
+  va_end(ap);
+  streamWrite(shell_stream, (const uint8_t *)VNA_SHELL_NEWLINE_STR, 2);
+  chThdSleepMilliseconds(20);                    // let USB send it
+}
+VNA_SHELL_FUNCTION(cmd_lcdtest) {
+  (void)argc; (void)argv;
+  lcd_read_test(diag_pr);
+  diag_pr("7 USB write test");
+  static const char t[] = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+  diag_pr("8 written %d of 64", shell_write_to(t, 64) ? 64 : 0);
+}
+#endif
 
 VNA_SHELL_FUNCTION(cmd_ekey) {
   if (argc != 1) {shell_printf("usage: ekey left|right|minus|plus|ok|back|double" VNA_SHELL_NEWLINE_STR); return;}
@@ -3096,6 +3122,9 @@ static const VNAShellCommand commands[] =
     {"etap"        , cmd_etap        , 0},
     {"ekey"        , cmd_ekey        , CMD_WAIT_MUTEX},
     {"ecap"        , cmd_ecap        , CMD_WAIT_MUTEX},
+#ifdef EASY_DIAG
+    {"lcdtest"     , cmd_lcdtest     , CMD_WAIT_MUTEX},
+#endif
 #endif
 #ifdef __VNA_MEASURE_MODULE__
     {"measure"     , cmd_measure     , CMD_WAIT_MUTEX|CMD_BREAK_SWEEP|CMD_RUN_IN_UI|CMD_RUN_IN_LOAD},

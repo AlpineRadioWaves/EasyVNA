@@ -623,6 +623,35 @@ void lcd_read_memory(int x, int y, int w, int h, uint16_t *out) {
   SPI_BR_SET(LCD_SPI, LCD_SPI_SPEED);          // restore SPI speed
   LCD_CS_HIGH;                                 // stop read
 }
+#ifdef EASY_DIAG
+// Step by step LCD read for diagnosis; pr() prints a line to the USB console
+void lcd_read_test(void (*pr)(const char *fmt, ...)) {
+  uint8_t *b = (uint8_t *)spi_buffer;
+  pr("type %s, SPI CR1 %04x CR2 %04x SR %04x", lcd_type == st7789v ? "ST7789" : "ILI9341",
+     LCD_SPI->CR1, LCD_SPI->CR2, LCD_SPI->SR);
+  pr("1 setWindow");
+  lcd_setWindow(0, 0, 240, 2, LCD_RAMRD);
+  pr("2 speed");
+  if (lcd_type == st7789v && ST7789V_SPI_RX_SPEED != LCD_SPI_SPEED) SPI_BR_SET(LCD_SPI, ST7789V_SPI_RX_SPEED);
+  else if (                  ILI9341_SPI_RX_SPEED != LCD_SPI_SPEED) SPI_BR_SET(LCD_SPI, ILI9341_SPI_RX_SPEED);
+  pr("3 dropRx SR %04x", LCD_SPI->SR);
+  uint32_t n = 0;
+  while ((SPI_RX_IS_NOT_EMPTY(LCD_SPI) || SPI_IS_BUSY(LCD_SPI)) && n < 100000) {(void)SPI_READ_8BIT(LCD_SPI); n++;}
+  (void)SPI_READ_8BIT(LCD_SPI);
+  pr("4 dropRx done after %u loops, SR %04x", n, LCD_SPI->SR);
+  for (int i = 0; i < 1441; i++) {
+    SPI_WRITE_8BIT(LCD_SPI, 0xFF);
+    n = 0;
+    while (SPI_RX_IS_EMPTY(LCD_SPI) && n < 100000) n++;
+    if (n >= 100000) {pr("5 STUCK at byte %d, SR %04x", i, LCD_SPI->SR); break;}
+    b[i] = SPI_READ_8BIT(LCD_SPI);
+    if (i == 0 || i == 1440) pr("5 byte %d ok", i);
+  }
+  SPI_BR_SET(LCD_SPI, LCD_SPI_SPEED);
+  LCD_CS_HIGH;
+  pr("6 data %02x %02x %02x %02x %02x %02x %02x", b[0], b[1], b[2], b[3], b[4], b[5], b[6]);
+}
+#endif
 #elif defined(LCD_DRIVER_ST7796S)
 // ST7796S send data in RGB565 format, not need parse
 void lcd_read_memory(int x, int y, int w, int h, uint16_t *out) {

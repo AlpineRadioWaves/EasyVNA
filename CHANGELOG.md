@@ -7,6 +7,14 @@ Manual: [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md)
 
 ---
 
+## 0.6.3 – 2026-12-15
+
+Fix: the screen mirror (`ecap`, `capture`) froze the NanoVNA-H. The USB driver of the
+NanoVNA-D ChibiOS has no write-with-timeout function (`DISABLE_TIME_FUNCTIONS`); the screen data
+is now written to the USB output queue directly, still with a 1 s timeout.
+Tested on a NanoVNA-H (ST7789 display) with EasyVNA Desktop on macOS: screen mirror, remote
+control and measurements work.
+
 ## EasyVNA Desktop 1.0.2 – 2026-12-15
 
 - Fix: the program could crash (macOS) when the connection was lost during the screen
