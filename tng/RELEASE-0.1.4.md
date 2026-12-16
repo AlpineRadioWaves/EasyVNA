@@ -1,4 +1,4 @@
-**EasyVNA TNG 0.1.4 – tested on a real unit for the NanoVNA-F V2 (Rev.D, AT32F403A)**
+**EasyVNA TNG 0.1.4 for the NanoVNA-F V2 (Rev.D, AT32F403A)**
 
 > Early version: the first tests on a real NanoVNA-F V2 Rev.D went well. Keep SYSJOINT's stock `update.bin` at hand – it always gets you back. The bootloader is never changed.
 
