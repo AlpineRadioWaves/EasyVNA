@@ -433,6 +433,31 @@ int rf_measure_s11(cf_t *g, uint32_t n) {
   return 1;
 }
 
+/* EasyVNA-TNG: transmission. The source stays on port 1; the receiver first hears the bridge's
+   reference, then port 2 (PA5 = 0, PB0 = 1) with the chosen gain (0 = lowest, PC1 = bit 0, PC2 = bit 1).
+   Gives port 2 / reference, and both raw readings for the USB test. */
+int rf_measure_s21_raw(cf_t *ref, cf_t *p2, uint32_t n, int gain) {
+  adc_dead = 0;
+  sw_bridge(SW_REF); rd = adc_wr();
+  adc_skip(SETTLE); adc_acc(n, ref, 0, 0);
+  PIN_LO(GPIOC, 3); PIN_LO(GPIOC, 4);                /* bridge to the test port: the signal goes out on port 1 */
+  PIN_SET(GPIOC, 1, gain & 1); PIN_SET(GPIOC, 2, (gain >> 1) & 1);
+  PIN_LO(GPIOA, 5); PIN_HI(GPIOB, 0);                /* receiver: port 2 */
+  adc_skip(SETTLE * 2); adc_acc(n, p2, 0, 0);
+  PIN_LO(GPIOB, 0); PIN_HI(GPIOA, 5);                /* back to the bridge, lowest gain */
+  PIN_LO(GPIOC, 1); PIN_LO(GPIOC, 2);
+  return !adc_dead;
+}
+int rf_measure_s21(cf_t *g, uint32_t n, int gain) {
+  cf_t ref, p2;
+  if (!rf_measure_s21_raw(&ref, &p2, n, gain)) { g->re = g->im = 0; return 0; }
+  float d = ref.re * ref.re + ref.im * ref.im;
+  if (d <= 0) { g->re = g->im = 0; return 0; }
+  g->re = (p2.re * ref.re + p2.im * ref.im) / d;
+  g->im = (p2.im * ref.re - p2.re * ref.im) / d;
+  return 1;
+}
+
 float rf_level_db(const cf_t *z, uint32_t n) {
   float mag = sqrtf(z->re * z->re + z->im * z->im);
   float pk = 2.0f * mag / ((float)n * 32767.0f);     /* peak, in converter counts */

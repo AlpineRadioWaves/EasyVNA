@@ -135,6 +135,31 @@ static int cable_s11(cf_t *g) {
   g->re = (float)gm.re; g->im = (float)gm.im;
   return 1;
 }
+/* port 1 -> port 2: the unit's own path (some loss and delay) times the device:
+   sim_s21 0 = a THRU cable, 1 = a 14.2 MHz band-pass (Q 8, 1.5 dB loss), 2 = loads (leak only) */
+static int sim_s21;
+static cx s21_dev(double f) {
+  if (sim_s21 == 0) return (cx){0.98 * cos(-2 * M_PI * f * 1e-9), 0.98 * sin(-2 * M_PI * f * 1e-9)};
+  if (sim_s21 == 2) return (cx){0, 0};
+  double f0 = 14.2e6, q = 8, x = q * (f / f0 - f0 / f);
+  cx h = cdiv((cx){0.84, 0}, (cx){1, x});              /* one resonator */
+  return cmul(h, h);
+}
+int rf_measure_s21(cf_t *g, uint32_t n, int gain) {
+  double f = cur_f; (void)gain;
+  cx unit = {0.3 * cos(-2 * M_PI * f * 4e-9), 0.3 * sin(-2 * M_PI * f * 4e-9)};
+  cx r = cmul(unit, s21_dev(f));
+  r.re += 2e-5; r.im += 1e-5;                         /* a little leak inside */
+  clk += n / 1500 * 2;
+  g->re = (float)r.re; g->im = (float)r.im;
+  return 1;
+}
+int rf_measure_s21_raw(cf_t *ref, cf_t *p2, uint32_t n, int gain) {
+  cf_t g; rf_measure_s21(&g, n, gain);
+  ref->re = 1000; ref->im = 0; p2->re = g.re * 1000; p2->im = g.im * 1000;
+  return 1;
+}
+float rf_level_db(const cf_t *z, uint32_t n) { (void)n; return 20 * log10f(sqrtf(z->re * z->re + z->im * z->im) + 1e-9f) - 80; }
 int rf_measure_s11(cf_t *g, uint32_t n) {
   if (sim_cable) { clk += n / 1500; return cable_s11(g); }
   double f0 = 7.08e6, R = 46, Q = 12;
@@ -183,6 +208,7 @@ static void hold(int x, int y, uint32_t ms) { tx = x; ty = y; run_ms(ms); }
 static void release(void) { tx = ty = -1; run_ms(60); }
 static void press(int k) { keys = k; run_ms(40); keys = 0; run_ms(40); }
 static void side(int i) { tap(38, 150 + 88 * i); }
+static void sside(int i) { tap(38, 110 + 73 * i + 33); }      /* SETUP has six side buttons */
 static void tile(int i) { tap(188 + (i & 1) * 188, 204 + (i >> 1) * 188); }
 
 int main(int argc, char **argv) {
@@ -267,8 +293,12 @@ int main(int argc, char **argv) {
   sim_cable = 0;
   side(0); run_ms(200);
   side(2); run_ms(200); shot("main_extra");
-  tile(1); run_ms(200); shot("info");
-  side(0); side(0);
+  /* S21: no THRU yet, THRU with the cable, then a band-pass filter */
+  tile(0); sim_s21 = 1; run_ms(3000); shot("s21_no_thru");
+  side(2); run_ms(200); shot("s21_thru_ask");
+  sim_s21 = 0; tap(376, 670); run_ms(8000); shot("s21_thru_done");
+  sim_s21 = 1; run_ms(4000); tap(282, 300); run_ms(300); shot("s21_filter");
+  sim_s21 = 0; side(0); run_ms(200);
   tap(30, 700); run_ms(200); shot("theme_dialog");
   tap(250, 360); run_ms(200); shot("main_bw");
   tap(30, 700); tap(250, 456); run_ms(200); shot("main_wb");
@@ -278,10 +308,11 @@ int main(int argc, char **argv) {
   /* rotated: touch is mirrored by core; tap the DISPLAY corner again (now at the bottom right of the panel) */
   tap(LCD_W - 1 - 30, LCD_H - 1 - 40); tap(LCD_W - 1 - 332, LCD_H - 1 - 565); run_ms(200);
   side(3); run_ms(200); shot("setup_call_page");
-  side(2); run_ms(200); shot("setup_iaru");
-  side(3); run_ms(200); shot("setup_screen");
-  side(4); run_ms(200); shot("setup_boot");
-  side(0);
+  sside(2); run_ms(200); shot("setup_iaru");
+  sside(3); run_ms(200); shot("setup_screen");
+  sside(4); run_ms(200); shot("setup_boot");
+  sside(5); run_ms(200); shot("info");
+  sside(0);
   tile(0); run_ms(500); side(4); run_ms(200); shot("keypad");
   return 0;
 }

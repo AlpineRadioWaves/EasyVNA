@@ -8,7 +8,7 @@
 #include "board/hw.h"
 #include "board/rf.h"
 
-#define TNG_VERSION "0.2.8"
+#define TNG_VERSION "0.2.9"
 #define TNG_VERSION_SHORT "V " TNG_VERSION
 
 #define FREQ_MIN 50000u
@@ -67,6 +67,16 @@ bool sweep_paused(void);
 /* one frequency, averaged; uses the calibration */
 gam_t measure_point(uint32_t f, int avg);
 void measure_block(uint32_t f0, uint32_t f1, int n, gam_t *out);   /* for USB scans */
+/* transmission, port 1 -> port 2 */
+extern int s21_gain;                             /* receiver gain for port 2, 0..3 */
+gam_t s21_raw(uint32_t f, uint32_t nsamp);
+gam_t s21_point(uint32_t f, bool norm);
+void measure_s21_block(uint32_t f0, uint32_t f1, int n, gam_t *out);
+bool s21_norm_valid(uint32_t f0, uint32_t f1);   /* a THRU for this range and gain is stored */
+bool s21_iso_valid(void);
+int  s21_normalise(int which, uint32_t f0, uint32_t f1, void (*progress)(int pct));   /* 0 THRU, 1 ISOLATION */
+uint32_t s21_norm_f0(void);
+uint32_t s21_norm_f1(void);
 
 /* ---- readouts from a reflection coefficient ---- */
 float g_swr(gam_t g);

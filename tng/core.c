@@ -194,6 +194,91 @@ void measure_block(uint32_t f0, uint32_t f1, int n, gam_t *out) {
   }
 }
 
+/* ------------------------------------------------------------------ transmission (S21) */
+/* Normalised with a THRU sweep (and, if taken, an ISOLATION sweep): S21 = (m - iso) / (thru - iso).
+   Kept in its own flash area, with the range and receiver gain it was taken with. */
+static float cal_raw[3][CAL_SLOTS][POINTS_MAX][2];   /* defined with the calibration below */
+#define S21_ADDR (FLASH2_BASE + 0x8000u)
+typedef struct {
+  uint32_t magic, f0, f1;
+  uint16_t n, gain, has_iso, _r;
+  float thru[POINTS_MAX][2], iso[POINTS_MAX][2];
+  uint32_t checksum;
+} s21slot_t;
+_Static_assert(sizeof(s21slot_t) <= 0x2000, "the S21 normalisation fits its sectors");
+int s21_gain;
+static const s21slot_t *s21p(void) { return (const s21slot_t *)fptr(S21_ADDR); }
+bool s21_norm_valid(uint32_t f0, uint32_t f1) {
+  const s21slot_t *p = s21p();
+  if (p->magic != TNG_MAGIC || p->checksum != checksum(p, offsetof(s21slot_t, checksum)) || p->n < 2) return false;
+  return p->gain == (uint16_t)s21_gain && f0 >= p->f0 && f1 <= p->f1;
+}
+bool s21_iso_valid(void) { return s21p()->has_iso != 0; }
+static void s21_terms(uint32_t f, float t[2], float i2[2]) {
+  const s21slot_t *p = s21p();
+  int n = p->n, i; float u;
+  if (f <= p->f0) { i = 0; u = 0; }
+  else if (f >= p->f1) { i = n - 2; u = 1; }
+  else {
+    uint64_t pos = (uint64_t)(f - p->f0) * (uint32_t)(n - 1);
+    uint32_t span = p->f1 - p->f0;
+    i = (int)(pos / span); u = (float)(uint32_t)(pos % span) / (float)span;
+    if (i > n - 2) { i = n - 2; u = 1; }
+  }
+  for (int k = 0; k < 2; k++) {
+    t[k] = p->thru[i][k] + (p->thru[i + 1][k] - p->thru[i][k]) * u;
+    i2[k] = p->has_iso ? p->iso[i][k] + (p->iso[i + 1][k] - p->iso[i][k]) * u : 0;
+  }
+}
+gam_t s21_raw(uint32_t f, uint32_t nsamp) {
+  rf_set_freq(f);
+  cf_t g;
+  gam_t r = {0, 0};
+  if (rf_measure_s21(&g, nsamp, s21_gain)) { r.re = g.re; r.im = g.im; }
+  return r;
+}
+gam_t s21_point(uint32_t f, bool norm) {
+  gam_t m = s21_raw(f, NSAMP_SWEEP);
+  if (!norm) return m;
+  float t[2], i2[2]; s21_terms(f, t, i2);
+  float mr = m.re - i2[0], mi = m.im - i2[1], tr = t[0] - i2[0], ti = t[1] - i2[1], d = tr * tr + ti * ti;
+  if (d <= 0) return m;
+  gam_t a = {(mr * tr + mi * ti) / d, (mi * tr - mr * ti) / d};
+  return a;
+}
+void measure_s21_block(uint32_t f0, uint32_t f1, int n, gam_t *out) {
+  bool norm = s21_norm_valid(f0, f1);
+  for (int i = 0; i < n; i++) {
+    uint32_t f = n > 1 ? f0 + (uint32_t)((uint64_t)(f1 - f0) * (uint32_t)i / (uint32_t)(n - 1)) : f0;
+    out[i] = s21_point(f, norm);
+    idle_hook();
+  }
+}
+/* which: 0 = THRU (starts a new normalisation over f0..f1), 1 = ISOLATION (for the stored range) */
+int s21_normalise(int which, uint32_t f0, uint32_t f1, void (*progress)(int pct)) {
+  /* the calibration's raw buffer is free outside a calibration: use it as the work area */
+  _Static_assert(sizeof cal_raw >= sizeof(s21slot_t), "room for the S21 work area");
+  s21slot_t *wp = (s21slot_t *)(void *)cal_raw;
+#define w (*wp)
+  if (which == 0) { memset(&w, 0, sizeof w); w.f0 = f0; w.f1 = f1; w.n = POINTS_MAX; w.gain = (uint16_t)s21_gain; }
+  else { if (s21p()->magic != TNG_MAGIC) return -1; memcpy(&w, s21p(), sizeof w); }
+  for (int i = 0; i < w.n; i++) {
+    uint32_t f = w.f0 + (uint32_t)((uint64_t)(w.f1 - w.f0) * (uint32_t)i / (uint32_t)(w.n - 1));
+    gam_t s = {0, 0};
+    for (int k = 0; k < 2; k++) { gam_t g = s21_raw(f, NSAMP_CAL); s.re += g.re / 2; s.im += g.im / 2; }
+    if (which == 0) { w.thru[i][0] = s.re; w.thru[i][1] = s.im; } else { w.iso[i][0] = s.re; w.iso[i][1] = s.im; }
+    if (progress && (i % 10) == 0) progress(i * 100 / w.n);
+    idle_hook();
+  }
+  if (which == 1) w.has_iso = 1;
+  w.magic = TNG_MAGIC;
+  w.checksum = checksum(&w, offsetof(s21slot_t, checksum));
+  return flash2_erase(S21_ADDR, 0x2000) && flash2_write(S21_ADDR, &w, sizeof w) ? 0 : -1;
+#undef w
+}
+uint32_t s21_norm_f0(void) { return s21p()->f0; }
+uint32_t s21_norm_f1(void) { return s21p()->f1; }
+
 /* ------------------------------------------------------------------ sweeping */
 gam_t sw_g[POINTS_MAX];
 uint32_t sw_f0 = 1000000, sw_f1 = 30000000;

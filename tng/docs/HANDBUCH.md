@@ -1,6 +1,6 @@
 # EasyVNA TNG – Handbuch
 
-**Version 0.2.8** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
+**Version 0.2.9** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG macht aus dem NanoVNA-F V2 einen einfach bedienbaren Antennenanalysator mit
@@ -8,8 +8,9 @@ einer Oberfläche im LCARS-Stil: Hochformat 480 × 800, große Werte, Kacheln st
 verschachtelter Menüs, bedienbar per Touch oder mit den drei Tasten. EasyVNA TNG steht unter
 der GNU GPL v3.
 
-> **Version 0.2.8**, getestet auf einem echten NanoVNA-F V2 Rev.D (nur der Bildschirm-Spiegel der
-> Web App ist noch in Arbeit). Der Bootloader wird nie verändert –
+> **Version 0.2.9.** Version 0.2.8 wurde auf einem echten NanoVNA-F V2 Rev.D getestet (nur der
+> Bildschirm-Spiegel der Web App ist noch in Arbeit). Neu in 0.2.9 ist die S21-Messung – sie ist am
+> Gerät noch nicht geprüft. Der Bootloader wird nie verändert –
 > mit der Original-Firmware (`update.bin` von SYSJOINT) kommst du jederzeit zurück.
 
 > English version: [MANUAL.md](MANUAL.md) · Für NanoVNA-H und H4 gibt es
@@ -33,12 +34,13 @@ der GNU GPL v3.
 10. [FREE – beliebiger Bereich](#10-free--beliebiger-bereich)
 11. [ASSIST – SWR-Prüfung für alle](#11-assist--swr-prüfung-für-alle)
 12. [CABLE – Kabel messen](#12-cable--kabel-messen)
-13. [Kalibrieren](#13-kalibrieren)
-14. [Frequenz eingeben](#14-frequenz-eingeben)
-15. [SETUP](#15-setup)
-16. [Themes und Drehen](#16-themes-und-drehen)
-17. [USB](#17-usb)
-18. [Fehlersuche](#18-fehlersuche)
+13. [S21 – Durchgang messen](#13-s21--durchgang-messen)
+14. [Kalibrieren](#14-kalibrieren)
+15. [Frequenz eingeben](#15-frequenz-eingeben)
+16. [SETUP](#16-setup)
+17. [Themes und Drehen](#17-themes-und-drehen)
+18. [USB](#18-usb)
+19. [Fehlersuche](#19-fehlersuche)
 
 ---
 
@@ -74,7 +76,7 @@ Datei `update.bin` übernimmt. **Der Bootloader selbst wird nie verändert.**
 
 ### Von Hand
 
-1. `EasyVNA-TNG-FV2-0.2.8.bin` herunterladen und in **`update.bin`** umbenennen
+1. `EasyVNA-TNG-FV2-0.2.9.bin` herunterladen und in **`update.bin`** umbenennen
    (unter Windows zuerst die Dateiendungen einblenden, sonst entsteht `update.bin.bin`).
 2. Mittlere Taste halten, USB anstecken, einschalten.
 3. `update.bin` auf das Laufwerk kopieren, auswerfen, aus- und einschalten.
@@ -97,9 +99,9 @@ liegen in einem eigenen Speicherbereich und stören die Original-Firmware nicht.
 
 Bei Region und Rufzeichen gibt es jeweils **LATER**. Dann kommt genau diese Frage beim nächsten
 Einschalten wieder; bis dahin rechnet HAM mit Region 1. Beides lässt sich jederzeit im
-[SETUP](#15-setup) ändern.
+[SETUP](#16-setup) ändern.
 
-Danach: **Kalibrieren** (TOOLS → CALIB, siehe [Kapitel 13](#13-kalibrieren)).
+Danach: **Kalibrieren** (TOOLS → CALIB, siehe [Kapitel 14](#14-kalibrieren)).
 
 ## 4. Bedienung
 
@@ -128,8 +130,8 @@ Die Seitenleiste wählt die Seite:
 |---|---|
 | **SWR** | SINGLE · MULTI · HAM · FREE |
 | **TOOLS** | CALIB (Kalibrier-Assistent) · [ASSIST](#11-assist--swr-prüfung-für-alle) (SWR-Prüfung Schritt für Schritt) · [CABLE](#12-cable--kabel-messen) (Länge, Dämpfung, Z0, Fehlerort) · Punkte pro Sweep (51/101/201, antippen wechselt) |
-| **EXTRA** | THEME · INFO · BOOT SCREEN ein/aus · USB-Status |
-| **SETUP** | öffnet das [SETUP](#15-setup) |
+| **EXTRA** | [S21](#13-s21--durchgang-messen) (Durchgang Port 1 → Port 2) · USB-Status |
+| **SETUP** | öffnet das [SETUP](#16-setup) |
 
 Unter den Kacheln: Sweep-Bereich des Geräts und Kalibrierstatus (welche Bereiche kalibriert
 sind), ganz unten USB und Akkuspannung.
@@ -284,7 +286,7 @@ eine kurze Erklärung, was die Zahlen bedeuten. **AGAIN** misst nochmal (z. B. n
 **OTHER BAND** wählt ein anderes Band, **BACK** geht einen Schritt zurück, **EXIT** (unterster Knopf der Seitenleiste, ab dem zweiten Schirm) direkt ins Hauptmenü.
 
 Ohne Kalibrierung erinnert der erste Schirm daran; für genaue Werte vorher
-[kalibrieren](#13-kalibrieren). Die cm-Angabe ist ein Richtwert – lieber in kleinen Schritten
+[kalibrieren](#14-kalibrieren). Die cm-Angabe ist ein Richtwert – lieber in kleinen Schritten
 kürzen und nachmessen.
 
 ## 12. CABLE – Kabel messen
@@ -304,9 +306,34 @@ LMR400/Aircom (0,85), Ecoflex 10/15 (0,86) und Luft (1,00 = elektrische Länge).
 | **Z0** | Wellenwiderstand: erst Ende **offen** messen, dann Ende **kurzgeschlossen** (Innenleiter auf Schirm). Z0 = √(Z offen · Z kurz) über viele Frequenzen, der Median; dazu „sieht aus wie ein 50-Ω-Kabel“. |
 | **FAULT** | Fehlerort: wie stark es aus welcher Entfernung zurückkommt. **RANGE** 15 / 50 / 150 m (je kürzer, desto feiner). Das offene Ende ist die größte Spitze; Stecker, Knicke oder nasse Stellen davor zeigen sich als kleinere Spitzen. Mit 50-Ω-Abschluss am Ende sieht man nur die Fehler. Die Liste nennt die Spitzen der Reihe nach. |
 
-Für genaue Werte vorher [kalibrieren](#13-kalibrieren), über den ganzen Bereich (FULL).
+Für genaue Werte vorher [kalibrieren](#14-kalibrieren), über den ganzen Bereich (FULL).
 
-## 13. Kalibrieren
+## 13. S21 – Durchgang messen
+
+<img src="images/s21_no_thru.png" width="200"> <img src="images/s21_thru_ask.png" width="200"> <img src="images/s21_thru_done.png" width="200"> <img src="images/s21_filter.png" width="200">
+
+EXTRA → **S21** misst, was von **Port 1 nach Port 2** durchkommt – für Filter, Dämpfungsglieder,
+Verstärker oder Kabel. **Neu in 0.2.9 und am Gerät noch nicht geprüft.**
+
+1. **RANGE** wählt den Bereich: 1–30 MHz, 1–60 MHz, 50–200 MHz, 100–500 MHz, 400 MHz–1 GHz,
+   50 kHz–1,5 GHz, 50 kHz–3 GHz.
+2. **THRU:** Port 1 und Port 2 mit dem Kabel (oder Adapter) verbinden, mit dem später gemessen
+   wird → MEASURE. Das wird 0 dB für diesen Bereich (gespeichert, auch nach dem Ausschalten).
+   Ohne THRU steht unten „NO THRU FOR THIS RANGE“ und die Werte sind roh.
+3. Optional **ISO** (Isolation): 50-Ω-Lasten an beide Ports → MEASURE. Zieht ab, was im Gerät
+   selbst übersprecht – nur für sehr tiefe Sperrfilter nötig. Erst nach THRU.
+4. Das Messobjekt zwischen Port 1 und Port 2 einsetzen.
+
+Angezeigt werden die Kurve in dB, der **Marker** (antippen oder ◀ ▶), dort **S21** in dB und die
+**Phase**, die **Spitze** (höchster Wert und Frequenz) und die **−3-dB-Bandbreite** um die Spitze.
+**HOLD** (oder die mittlere Taste) hält die Messung an.
+
+Über USB liefern jetzt `data 1` und `scan … 4` echte S21-Werte (z. B. für NanoVNA-Saver).
+`s21test` gibt die Pegel von Referenz und Port 2 bei allen vier Empfänger-Verstärkungen aus,
+`s21gain 0…3` stellt die Verstärkung ein (Standard 0; ein THRU gilt nur für die Verstärkung, mit
+der er gemessen wurde).
+
+## 14. Kalibrieren
 
 <img src="images/cal_start.png" width="200"> <img src="images/cal_after_open.png" width="200">
 
@@ -324,7 +351,7 @@ verwendet automatisch den passendsten. THRU (Port 2) wird in dieser Version noch
 
 Am besten direkt am Ende des Kabels kalibrieren, an dem später die Antenne hängt.
 
-## 14. Frequenz eingeben
+## 15. Frequenz eingeben
 
 <img src="images/keypad.png" width="200">
 
@@ -332,7 +359,7 @@ Zahl eintippen (mit Punkt für Nachkommastellen), dann die Einheit **KHZ** oder 
 ist die Eingabe fertig. **DEL** löscht die letzte Ziffer, **BACK** bricht ab.
 Erlaubt sind 50 kHz bis 3000 MHz.
 
-## 15. SETUP
+## 16. SETUP
 
 <img src="images/setup_call_page.png" width="200"> <img src="images/setup_iaru.png" width="200"> <img src="images/setup_screen.png" width="200"> <img src="images/setup_boot.png" width="200">
 
@@ -341,19 +368,20 @@ Erlaubt sind 50 kHz bis 3000 MHz.
 | **CALL** | Tastatur für das Rufzeichen; oben umschalten zwischen **HAM CALLSIGN** und **CB SKIP** (bei CB gibt es eine Leertaste statt „/“). Bis zu 10 Zeichen. **SAVE** speichert und zeigt den Boot-Screen zur Kontrolle. |
 | **IARU** | IARU-Region 1, 2 oder 3 (Bandgrenzen in HAM) |
 | **SCREEN** | Farbschema · **ROTATE 180°** (Bild und Touch drehen) · **TOUCH** (Touch neu kalibrieren, 3 Ziele) |
+| **INFO** | Version, Gerät, Display-ID, Akku, Kalibrierstatus, USB, Lizenzen |
 | **BOOT** | Splash ein/aus · Favorit (antippen löscht) · ASK AT START (Rufzeichen vergessen, beim nächsten Start neu fragen) |
 
-**INFO** (Hauptmenü → EXTRA → INFO): Version, Gerät, Display-ID, Akku, Kalibrierstatus, USB.
+**INFO** (SETUP → INFO, unterster Knopf der Seitenleiste): Version, Gerät, Display-ID, Akku, Kalibrierstatus, USB.
 
 <img src="images/info.png" width="200">
 
-## 16. Themes und Drehen
+## 17. Themes und Drehen
 
 <img src="images/theme_dialog.png" width="200"> <img src="images/main_bw.png" width="200"> <img src="images/main_wb.png" width="200">
 
 Drei Farbschemata: **LCARS COLOR**, **BLACK / WHITE** (weiß auf schwarz) und
 **WHITE / BLACK** (schwarz auf weiß, gut im Sonnenlicht). Wählen über die Ecke THEME links unten,
-EXTRA → THEME oder SETUP → SCREEN.
+oder SETUP → SCREEN.
 
 <img src="images/rotate_dialog.png" width="200">
 
@@ -361,7 +389,7 @@ EXTRA → THEME oder SETUP → SCREEN.
 und rechts der Tasten werden mitgetauscht – praktisch, wenn die Buchsen nach oben zeigen sollen.
 Nochmals antippen dreht zurück.
 
-## 17. USB
+## 18. USB
 
 Am PC meldet sich EasyVNA TNG als serieller Port (VID/PID 0483:5740, wie jeder NanoVNA) mit
 einer Befehlszeile im NanoVNA-Stil (Prompt `ch> `):
@@ -370,7 +398,7 @@ einer Befehlszeile im NanoVNA-Stil (Prompt `ch> `):
 |---|---|
 | `info`, `version` | Firmware und Kalibrierstatus |
 | `sweep start stop [punkte]` | Bereich für `data` / `frequencies` setzen |
-| `data 0` / `data 1` | S11 als Real- und Imaginärteil / S21 (noch null) |
+| `data 0` / `data 1` | S11 / S21 als Real- und Imaginärteil (S21 mit THRU-Normierung, falls vorhanden) |
 | `frequencies` | die Frequenzen des Bereichs |
 | `scan start stop [punkte] [maske]` | messen und ausgeben (Maske 1 = Frequenz, 2 = S11, 4 = S21) |
 | `pause`, `resume` | Messung am Gerät anhalten / weiter |
@@ -381,6 +409,8 @@ einer Befehlszeile im NanoVNA-Stil (Prompt `ch> `):
 | `easy` | meldet `EasyVNA-TNG <version> 480 800` (so erkennt die Web App das Gerät) |
 | `etap x y [ms]` | Tippen auf den Schirm (Fernbedienung) |
 | `ekey left\|mid\|right\|long` | Taste drücken (`long` = mittlere Taste lang) |
+| `s21test` | Pegel von Referenz und Port 2 bei 9 Frequenzen und 4 Verstärkungen |
+| `s21gain [0…3]` | Empfänger-Verstärkung für Port 2 lesen / setzen |
 | `lcdtest` | prüft, wie das Display Pixel zurückliefert (Fehlersuche Bildschirmkopie) |
 | `touchcal`, `reset` | Touch-Kalibrierung / Neustart |
 
@@ -400,7 +430,7 @@ das Bild in der Web App schwarz, bitte die Antwort auf `lcdtest` schicken.
 
 Der USB-Teil ist der am wenigsten erprobte Teil dieser Version.
 
-## 18. Fehlersuche
+## 19. Fehlersuche
 
 | Problem | Lösung |
 |---|---|

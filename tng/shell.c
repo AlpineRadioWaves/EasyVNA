@@ -15,8 +15,8 @@ static char line[96];
 static int line_n;
 static uint32_t sh_f0 = 50000, sh_f1 = 900000000;
 static int sh_n = 101;
-static gam_t sh_g[POINTS_MAX];
-static bool sh_have;
+static gam_t sh_g[POINTS_MAX], sh_g21[POINTS_MAX];
+static bool sh_have, sh_have21;
 
 static void out(const char *s) { usb_puts(s); }
 static void out_u(uint32_t v) { char b[12], t[11]; int n = 0; do { t[n++] = (char)('0' + v % 10); v /= 10; } while (v); for (int k = 0; k < n; k++) b[k] = t[n - 1 - k]; b[n] = 0; out(b); }
@@ -34,6 +34,7 @@ static void out_f(float v) {
   *p = 0;
   out(b);
 }
+static void out_f1(float v) { char b[16]; fmt_float(b, v, 1); out(b); }
 static uint32_t parse_freq(const char *s) {
   /* plain Hz, or with k / M / G */
   double v = 0, frac = 0, div = 1; int dot = 0;
@@ -184,10 +185,36 @@ static void measure_shell(void) {
   sh_have = true;
 }
 
+static void measure_shell21(void) {
+  bool p = sweep_paused();
+  sweep_pause(true);
+  measure_s21_block(sh_f0, sh_f1, sh_n, sh_g21);
+  sweep_pause(p);
+  sh_have21 = true;
+}
+/* "s21test": levels of the reference and of port 2 at every receiver gain, for setting up S21 */
+static void cmd_s21test(void) {
+  static const uint32_t fq[9] = {1000000, 10000000, 30000000, 100000000, 145000000, 435000000, 1000000000, 2000000000, 3000000000u};
+  bool p = sweep_paused();
+  sweep_pause(true);
+  out("MHz gain ref_dBFS port2_dBFS S21_dB\r\n");
+  for (int i = 0; i < 9; i++)
+    for (int g = 0; g < 4; g++) {
+      rf_set_freq(fq[i]);
+      cf_t ref, p2;
+      rf_measure_s21_raw(&ref, &p2, 3000, g);
+      float lr = rf_level_db(&ref, 3000), lp = rf_level_db(&p2, 3000);
+      char b[16];
+      fmt_int(b, (int32_t)(fq[i] / 1000000)); out(b); out(" "); fmt_int(b, g); out(b); out(" ");
+      out_f1(lr); out(" "); out_f1(lp); out(" "); out_f1(lp - lr); out("\r\n");
+    }
+  sweep_pause(p);
+}
+
 static void run(char *argv[], int argc) {
   const char *c = argv[0];
   if (!strcmp(c, "help")) {
-    out("commands: info version sweep scan data frequencies pause resume callsign capture ecap ecapb easy etap ekey lcdtest touchcal reset\r\n");
+    out("commands: info version sweep scan data frequencies pause resume callsign capture ecap ecapb easy etap ekey lcdtest s21test s21gain touchcal reset\r\n");
   } else if (!strcmp(c, "version")) {
     out(TNG_VERSION "\r\n");
   } else if (!strcmp(c, "info")) {
@@ -207,11 +234,12 @@ static void run(char *argv[], int argc) {
   } else if (!strcmp(c, "data")) {
     int port = argc > 1 ? atoi(argv[1]) : 0;
     if (port == 0 && !sh_have) measure_shell();
+    if (port == 1 && !sh_have21) measure_shell21();
     for (int i = 0; i < sh_n; i++) {
-      if (port == 0) { out_f(sh_g[i].re); out(" "); out_f(sh_g[i].im); out("\r\n"); }
-      else out("0.000000000 0.000000000\r\n");
+      const gam_t *g = port == 1 ? &sh_g21[i] : &sh_g[i];
+      out_f(g->re); out(" "); out_f(g->im); out("\r\n");
     }
-    if (port == 1) sh_have = false;           /* the next "data 0" measures again */
+    if (port == 1) { sh_have = false; sh_have21 = false; }   /* the next "data 0" measures again */
   } else if (!strcmp(c, "scan")) {
     if (argc < 3) { out("usage: scan {start(Hz)} {stop(Hz)} [points] [outmask]\r\n"); return; }
     sh_f0 = parse_freq(argv[1]); sh_f1 = parse_freq(argv[2]);
@@ -220,12 +248,13 @@ static void run(char *argv[], int argc) {
     if (sh_n < 1) sh_n = 1;
     if (sh_n > POINTS_MAX) sh_n = POINTS_MAX;
     measure_shell();
+    if (mask & 4) measure_shell21();
     for (int i = 0; mask && i < sh_n; i++) {
       uint32_t f = sh_n > 1 ? sh_f0 + (uint32_t)((uint64_t)(sh_f1 - sh_f0) * (uint32_t)i / (uint32_t)(sh_n - 1)) : sh_f0;
       bool sp = false;
       if (mask & 1) { out_u(f); sp = true; }
       if (mask & 2) { if (sp) out(" "); out_f(sh_g[i].re); out(" "); out_f(sh_g[i].im); sp = true; }
-      if (mask & 4) { if (sp) out(" "); out("0.000000000 0.000000000"); }
+      if (mask & 4) { if (sp) out(" "); out_f(sh_g21[i].re); out(" "); out_f(sh_g21[i].im); }
       out("\r\n");
     }
   } else if (!strcmp(c, "pause")) {
@@ -250,6 +279,11 @@ static void run(char *argv[], int argc) {
     cmd_ecap(argc, argv);
   } else if (!strcmp(c, "ecapb")) {
     cmd_ecapb(argc, argv);
+  } else if (!strcmp(c, "s21test")) {
+    cmd_s21test();
+  } else if (!strcmp(c, "s21gain")) {
+    if (argc > 1) { int g = atoi(argv[1]); if (g >= 0 && g <= 3) s21_gain = g; }
+    char b[8]; fmt_int(b, s21_gain); out(b); out("\r\n");
   } else if (!strcmp(c, "lcdtest")) {
     cmd_lcdtest();
   } else if (!strcmp(c, "easy")) {

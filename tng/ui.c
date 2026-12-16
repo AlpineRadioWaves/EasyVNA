@@ -45,10 +45,10 @@ enum {
 };
 
 /* ------------------------------------------------------------------ screens */
-enum { S_SPLASH, S_FIRST, S_MAIN, S_SETUP, S_SINGLE, S_MULTI, S_HAM, S_FREE, S_CAL, S_THEME, S_ROTATE, S_KEYPAD, S_INFO, S_REGION, S_BANDS, S_ASSIST, S_CABLE };
+enum { S_SPLASH, S_FIRST, S_MAIN, S_SETUP, S_SINGLE, S_MULTI, S_HAM, S_FREE, S_CAL, S_THEME, S_ROTATE, S_KEYPAD, S_INFO, S_REGION, S_BANDS, S_ASSIST, S_CABLE, S_S21 };
 static int scr = S_SPLASH, scr_prev = S_MAIN;
 static int main_page;                            /* 0 SWR, 1 TOOLS, 2 EXTRA */
-static int setup_page = 1;                       /* 1 CALL, 2 IARU, 3 THEME, 4 BOOT, 5 INFO (from EXTRA) */
+static int setup_page = 1;                       /* 1 CALL, 2 IARU, 3 SCREEN, 4 BOOT, 5 INFO */
 static bool region_asked_this_boot;
 static bool need_full = true, need_data;
 static uint32_t splash_t0;
@@ -81,6 +81,7 @@ static void fmt_freq_auto(char *b, uint32_t hz) {          /* "14.200 MHZ", "475
 typedef struct { const char *label; uint8_t role; uint8_t dark; } side_t;
 static int frame_role = C_OR;                    /* the colour of the top elbow and bar */
 
+static int side_count = 5;                       /* 6 only in SETUP */
 static void frame(const char *title, const char *sub, const side_t *side, int active, const char *footer) {
   uint16_t top = A(frame_role);
   fill(0, 0, LCD_W, LCD_H, BG());
@@ -92,18 +93,19 @@ static void frame(const char *title, const char *sub, const side_t *side, int ac
   txt(440, 4, &f_27, 1, TX(C_PE), AL_RIGHT, title);
   if (sub) txt(464, 44, &f_20, 1, TX(C_LA), AL_RIGHT, sub);
   /* side buttons */
-  for (int i = 0; i < 5 && side; i++) {
-    int y = 110 + 88 * i;
-    if (!side[i].label) { fill(0, y, 76, 82, A(side[i].role)); continue; }
+  int ns = side_count, pitch = ns == 6 ? 73 : 88, sh = pitch - 6;
+  for (int i = 0; i < ns && side; i++) {
+    int y = 110 + pitch * i;
+    if (!side[i].label) { fill(0, y, 76, sh, A(side[i].role)); continue; }
     uint16_t bg = side[i].dark ? (T->outline ? BG() : A(C_DIM)) : A(side[i].role);
     uint16_t fg = side[i].dark ? TX(C_PE) : ON();
-    fill(0, y, 76, 82, bg);
-    if (side[i].dark && T->outline) gfx_rframe(0, y, 76, 82, 0, 0, 0, 0, 2, LINE());
-    if (i == active) gfx_rframe(0, y, 76, 82, 0, 0, 0, 0, 3, dim ? LINE() : (T->outline ? (T->bg == RGB(0, 0, 0) ? RGB(0, 0, 0) : RGB(255, 255, 255)) : RGB(255, 255, 255)));
+    fill(0, y, 76, sh, bg);
+    if (side[i].dark && T->outline) gfx_rframe(0, y, 76, sh, 0, 0, 0, 0, 2, LINE());
+    if (i == active) gfx_rframe(0, y, 76, sh, 0, 0, 0, 0, 3, dim ? LINE() : (T->outline ? (T->bg == RGB(0, 0, 0) ? RGB(0, 0, 0) : RGB(255, 255, 255)) : RGB(255, 255, 255)));
     if (side[i].label[0] == '<' && !side[i].label[1]) gfx_tri_left(40, y + 42, 26, 30, fg);
     else if (side[i].label[0] == '>' && !side[i].label[1]) gfx_tri_right(40, y + 42, 26, 30, fg);
-    else txt_on(70, y + 46, &f_23, 2, fg, bg, AL_RIGHT, side[i].label);
-    hit(0, y, 76, 82, H_SIDE0 + i);
+    else txt_on(70, y + sh - 36, &f_23, 2, fg, bg, AL_RIGHT, side[i].label);
+    hit(0, y, 76, sh, H_SIDE0 + i);
   }
   /* bottom elbow and bar */
   gfx_rbox(0, 550, 170, 250, 0, 0, 0, 64, A(C_LA));
@@ -241,7 +243,7 @@ static void splash_progress(void) {
 /* ================================================================== screens below: forward */
 static void open_fav_or_main(void);
 static void start_ham(void); static void start_free(void); static void start_single(void); static void start_multi(void); static void start_cal(void);
-static void start_assist(void); static void start_cable(void);
+static void start_assist(void); static void start_cable(void); static void start_s21(void);
 
 /* ================================================================== MAIN */
 typedef struct { const char *code, *sub, *name; uint8_t role; uint8_t fav; } tile_t;
@@ -265,14 +267,15 @@ static void tiles_for(int page, tile_t t[4]) {
     memcpy(t, a, sizeof a); return;
   }
   if (page == 2) {
-    tile_t a[4] = {{"04-01", "COLOURS", "THEME", C_PE, 0}, {"04-02", "ABOUT", "INFO", C_LA, 0},
-                   {"04-03", "BOOT SCREEN", spl, C_OR, 0}, {"04-04", usb, "USB", C_BL, 0}};
+    tile_t a[4] = {{"04-01", "PORT 1 " S_ARROW " PORT 2", "S21", C_BL, 0}, {"04-02", usb, "USB", C_LA, 0},
+                   {0, 0, 0, C_PE, 0}, {0, 0, 0, C_PE, 0}};
     memcpy(t, a, sizeof a); return;
   }
   memset(t, 0, sizeof(tile_t) * 4);
 }
 static void tile_draw(int i, const tile_t *t) {
   int x = 100 + (i & 1) * 188, y = 116 + (i >> 1) * 188;
+  if (!t->name) return;                          /* an empty place */
   uint16_t c = A(t->role);
   gfx_rbox(x, y, 176, 176, 0, 34, 34, 0, c);
   txt_on(x + 12, y + 14, &f_20, 1, ON(), c, AL_LEFT, t->code);
@@ -348,9 +351,7 @@ static void main_tile(int i, bool hold) {
     else if (i == 2) start_cable();
     else { cfg.points = (uint8_t)((cfg.points + 1) % 3); cfg_save(); need_full = true; }
   } else if (main_page == 2) {
-    if (i == 0) go(S_THEME);
-    else if (i == 1) go(S_INFO);
-    else if (i == 2) { cfg.splash ^= 1; cfg_save(); need_full = true; }
+    if (i == 0) start_s21();
     else need_full = true;
   }
 }
@@ -554,10 +555,12 @@ static uint32_t kp_value(int unit_mhz) {
 
 /* ================================================================== SETUP */
 static void setup_draw(void) {
-  static const side_t side[5] = {{"BACK", C_RE, 0}, {"CALL", C_OR, 0}, {"IARU", C_PE, 0}, {"SCREEN", C_LA, 0}, {"BOOT", C_BL, 0}};
+  static const side_t side[6] = {{"BACK", C_RE, 0}, {"CALL", C_OR, 0}, {"IARU", C_PE, 0}, {"SCREEN", C_LA, 0}, {"BOOT", C_BL, 0}, {"INFO", C_TA, 0}};
   char foot[32]; status_footer(foot);
   frame_role = C_OR;
-  frame("SETUP", "SETUP " S_DOT " 05-0001", side, setup_page <= 4 ? setup_page : -1, foot);
+  side_count = 6;
+  frame("SETUP", "SETUP " S_DOT " 05-0001", side, setup_page, foot);
+  side_count = 5;
   char b[48];
   if (setup_page == 1) setup_kb_draw();
   else if (setup_page == 2) {
@@ -1531,6 +1534,118 @@ static void cable_draw_full(void) {
   big_button(100, 640, 364, 60, r, lbl, H_OK);
 }
 
+/* ================================================================== S21: transmission, port 1 -> port 2 */
+/* Filters, attenuators, amplifiers, cables: what comes through from port 1 to port 2, in dB, over a
+   range. THRU (both ports joined by a cable) sets 0 dB; ISOLATION (loads on both ports) takes away
+   what leaks inside the unit. */
+#define S21_N 101
+static const uint32_t s21_ranges[7][2] = {{1000000, 30000000}, {1000000, 60000000}, {50000000, 200000000},
+  {100000000, 500000000}, {400000000, 1000000000}, {50000, 1500000000}, {50000, 3000000000u}};
+static uint8_t s21_r;
+static gam_t s21_g[S21_N];
+static int s21_i, s21_mark = S21_N / 2, s21_state;          /* state 0 run, 1 ask THRU, 2 ask ISO, 3 working */
+static bool s21_hold, s21_have;
+static float s21_db(int i) { gam_t g = s21_g[i]; float m = g.re * g.re + g.im * g.im; return m > 1e-14f ? 10 * log10f(m) : -140; }
+static uint32_t s21_f(int i) { const uint32_t *r = s21_ranges[s21_r % 7]; return r[0] + (uint32_t)((uint64_t)(r[1] - r[0]) * (uint32_t)i / (S21_N - 1)); }
+static void start_s21(void) { sweep_pause(true); s21_state = 0; s21_i = 0; s21_have = false; go(S_S21); }
+#define S21_PX 100
+#define S21_PY 150
+#define S21_PW 364
+#define S21_PH 290
+static float s21_top;
+static int s21_y(float db) {
+  float v = (s21_top - db) / 80;
+  if (v < 0) v = 0;
+  if (v > 1) v = 1;
+  return S21_PY + (int)(v * S21_PH);
+}
+static int s21_x(int i) { return S21_PX + 30 + i * (S21_PW - 38) / (S21_N - 1); }
+static void s21_draw_data(void) {
+  char b[40], *p;
+  float mx = -200; int pk = 0;
+  for (int i = 0; i < S21_N; i++) if (s21_db(i) > mx) { mx = s21_db(i); pk = i; }
+  s21_top = mx > 0 ? ceilf(mx / 10) * 10 : 0;
+  /* plot */
+  fill(S21_PX, S21_PY - 6, S21_PW, S21_PH + 40, BG());
+  for (int k = 0; k <= 8; k++) {
+    int y = S21_PY + S21_PH * k / 8;
+    gfx_hline(S21_PX + 30, y, S21_PW - 38, T->outline ? LINE() : A(C_DIM));
+    if (!(k & 1)) { fmt_int(b, (int)(s21_top - k * 10)); txt(S21_PX + 26, y - 7, &f_14, 1, TX(C_LA), AL_RIGHT, b); }
+  }
+  for (int k = 0; k <= 4; k++) gfx_vline(S21_PX + 30 + (S21_PW - 38) * k / 4, S21_PY, S21_PH, T->outline ? LINE() : A(C_DIM));
+  const uint32_t *r = s21_ranges[s21_r % 7];
+  fmt_mhz(b, r[0], r[0] < 10000000 ? 3 : 1); txt(S21_PX + 30, S21_PY + S21_PH + 8, &f_14, 1, TX(C_LA), AL_LEFT, b);
+  fmt_mhz(b, r[1], 0); txt(S21_PX + S21_PW - 8, S21_PY + S21_PH + 8, &f_14, 1, TX(C_LA), AL_RIGHT, b);
+  txt(S21_PX + 30 + (S21_PW - 38) / 2, S21_PY + S21_PH + 8, &f_14, 1, TX(C_LA), AL_CENTER, "MHZ " S_DOT " DB");
+  if (!s21_have) return;
+  int lx = 0, ly = 0;
+  for (int i = 0; i < S21_N; i++) {
+    int x = s21_x(i), y = s21_y(s21_db(i));
+    if (i) gfx_thick_line(lx, ly, x, y, 2, A(C_BL));
+    lx = x; ly = y;
+  }
+  gfx_vline(s21_x(s21_mark), S21_PY, S21_PH, A(C_TA));
+  /* readouts */
+  fmt_freq_auto(b, s21_f(s21_mark)); readout_pill(460, C_TA, "MARKER", b);
+  p = fmt_float(b, s21_db(s21_mark), 1); sc(p, " DB"); readout_pill(514, C_BL, "S21", b);
+  gam_t g = s21_g[s21_mark];
+  p = fmt_float(b, atan2f(g.im, g.re) * 57.29578f, 1); sc(p, S_DEG); readout_pill(568, C_LA, "PHASE", b);
+  p = fmt_float(b, mx, 1); p = sc(p, " DB  "); fmt_mhz(p, s21_f(pk), 3); p += strlen(p); sc(p, " MHZ");
+  readout_pill(622, C_OR, "PEAK", b);
+  int a = pk, z = pk;
+  while (a > 0 && s21_db(a - 1) >= mx - 3) a--;
+  while (z < S21_N - 1 && s21_db(z + 1) >= mx - 3) z++;
+  if (a == 0 || z == S21_N - 1) sc(b, "WIDER THAN THE RANGE");
+  else { p = sc(b, "BW "); p = fmt_float(p, (s21_f(z) - s21_f(a)) / 1e6f, 3); sc(p, " MHZ"); }
+  readout_pill(676, C_PE, "-3 DB", b);
+}
+static void s21_progress(int pct) { fill(100, 400, 364 * pct / 100, 30, A(C_TA)); }
+static void s21_draw_full(void) {
+  static const side_t side[5] = {{"BACK", C_RE, 0}, {"RANGE", C_PE, 0}, {"THRU", C_OR, 0}, {"ISO", C_LA, 0}, {"HOLD", C_BL, 0}};
+  frame_role = C_BL;
+  const uint32_t *r = s21_ranges[s21_r % 7];
+  char b[48], *p;
+  bool norm = s21_norm_valid(r[0], r[1]);
+  p = sc(b, norm ? "NORMALIZED" : "NO THRU FOR THIS RANGE");
+  if (norm && s21_iso_valid()) sc(p, " + ISO");
+  frame("S21", "TRANSMISSION " S_DOT " 04-0021", side, s21_hold ? 4 : -1, b);
+  fmt_mhz(b, r[0], r[0] < 10000000 ? 3 : 0); p = b + strlen(b); p = sc(p, " " S_DASH " "); fmt_mhz(p, r[1], 0); p += strlen(p); sc(p, " MHZ");
+  txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, b);
+  if (s21_state == 1 || s21_state == 2) {
+    bool thru = s21_state == 1;
+    txt(100, 150, &f_34, 3, TX(thru ? C_OR : C_LA), AL_LEFT, thru ? "THRU" : "ISOLATION");
+    int y = 210;
+    if (thru) {
+      txt(100, y, &f_23, 1, TX(C_PE), AL_LEFT, "JOIN PORT 1 AND PORT 2 WITH THE CABLE"); y += 34;
+      txt(100, y, &f_23, 1, TX(C_PE), AL_LEFT, "(OR ADAPTER) YOU WILL MEASURE WITH."); y += 34;
+      txt(100, y, &f_23, 1, TX(C_LA), AL_LEFT, "THIS BECOMES 0 DB FOR THIS RANGE."); y += 34;
+    } else {
+      txt(100, y, &f_23, 1, TX(C_PE), AL_LEFT, "50 " S_OHM " LOADS ON BOTH PORTS."); y += 34;
+      txt(100, y, &f_23, 1, TX(C_LA), AL_LEFT, "OPTIONAL: FOR VERY DEEP FILTERS."); y += 34;
+      txt(100, y, &f_23, 1, TX(C_LA), AL_LEFT, "DO IT AFTER THRU."); y += 34;
+    }
+    big_button(100, 640, 176, 60, C_RE, "CANCEL", H_CANCEL);
+    big_button(288, 640, 176, 60, thru ? C_OR : C_LA, "MEASURE", H_OK);
+    return;
+  }
+  if (s21_state == 3) {
+    txt(100, 300, &f_44, 3, TX(C_TA), AL_LEFT, "MEASURING");
+    fill(100, 400, 364, 30, T->outline ? BG() : A(C_DIM));
+    return;
+  }
+  if (!norm) txt(100, 112, &f_20, 1, TX(C_TA), AL_LEFT, "TAP THRU WITH A CABLE PORT 1 " S_ARROW " PORT 2");
+  hit(S21_PX, S21_PY, S21_PW, S21_PH, H_CHART);
+  s21_draw_data();
+}
+static void s21_work(void) {
+  /* a few points each turn, the picture when the sweep is done */
+  for (int k = 0; k < 6 && s21_i < S21_N; k++, s21_i++) {
+    const uint32_t *r = s21_ranges[s21_r % 7];
+    s21_g[s21_i] = s21_point(s21_f(s21_i), s21_norm_valid(r[0], r[1]));
+  }
+  if (s21_i >= S21_N) { s21_i = 0; s21_have = true; s21_draw_data(); }
+}
+
 /* ================================================================== FREE */
 static int mark_i;
 static void start_free(void) {
@@ -1750,6 +1865,7 @@ static void draw_full(void) {
   case S_BANDS: bands_draw(); break;
   case S_ASSIST: assist_draw_full(); break;
   case S_CABLE: cable_draw_full(); break;
+  case S_S21: s21_draw_full(); break;
   }
   need_full = false;
 }
@@ -1786,7 +1902,7 @@ static void action(int id, bool hold) {
     break;
   case S_SETUP:
     if (id == H_SIDE0) { go(S_MAIN); break; }
-    if (id > H_SIDE0 && id <= H_SIDE4) { setup_open(id - H_SIDE0); need_full = true; break; }
+    if (id > H_SIDE0 && id <= H_SIDE0 + 5) { setup_open(id - H_SIDE0); need_full = true; break; }
     if (setup_page == 1) {
       if (id == H_TOGGLE_HAM || id == H_TOGGLE_CB) { kb_mode = id == H_TOGGLE_CB; need_full = true; }
       else if (id == H_SAVE) {
@@ -1857,6 +1973,22 @@ static void action(int id, bool hold) {
       cfg_save();
       ham_from_multi = true; ham_range(); sweep_pause(false); go(S_HAM);
     }
+    break;
+  case S_S21:
+    if (s21_state == 3) break;
+    if (s21_state == 1 || s21_state == 2) {
+      if (id == H_CANCEL || id == H_SIDE0) { s21_state = 0; need_full = true; }
+      else if (id == H_OK) { s21_state = s21_state == 1 ? 13 : 14; need_full = true; }
+      break;
+    }
+    if (id == H_SIDE0) go(S_MAIN);
+    else if (id == H_SIDE0 + 1) { s21_r = (uint8_t)((s21_r + 1) % 7); s21_i = 0; s21_have = false; need_full = true; }
+    else if (id == H_SIDE0 + 2) { s21_state = 1; need_full = true; }
+    else if (id == H_SIDE0 + 3) {
+      const uint32_t *r = s21_ranges[s21_r % 7];
+      if (s21_norm_valid(r[0], r[1])) s21_state = 2; else toast("THRU FIRST");
+      need_full = true;
+    } else if (id == H_SIDE0 + 4) { s21_hold = !s21_hold; need_full = true; }
     break;
   case S_CABLE:
     if (cb_busy) break;
@@ -1942,6 +2074,11 @@ static void key(int k) {
   case S_CABLE:
     if (k == EV_KEY_MID) cable_measure();
     break;
+  case S_S21:
+    if (s21_state) break;
+    if (k == EV_KEY_MID) { s21_hold = !s21_hold; need_full = true; }
+    else { s21_mark += k == EV_KEY_LEFT ? -2 : 2; if (s21_mark < 0) s21_mark = 0; if (s21_mark >= S21_N) s21_mark = S21_N - 1; if (s21_have) s21_draw_data(); }
+    break;
   case S_CAL:
     if (k == EV_KEY_MID) cal_ok();
     else if (k == EV_KEY_LEFT && cal_step > 0 && cal_step < 3) { cal_step--; need_full = true; }
@@ -1970,6 +2107,11 @@ void ui_task(void) {
     down_id = hit_at(e.x, e.y);
     if (scr == S_MAIN && down_id >= H_TILE0 && down_id <= H_TILE3 && (main_page == 0 || (main_page == 1 && down_id <= H_TILE0 + 1))) {
       hold_tile = down_id - H_TILE0; hold_t0 = now_ms();
+    }
+    if (scr == S_S21 && down_id == H_CHART) {
+      int i = (e.x - S21_PX - 30) * (S21_N - 1) / (S21_PW - 38);
+      s21_mark = i < 0 ? 0 : i >= S21_N ? S21_N - 1 : i;
+      if (s21_have) s21_draw_data();
     }
     if (scr == S_FREE && down_id == H_CHART) {
       /* marker to the touched place */
@@ -2032,6 +2174,15 @@ void ui_task(void) {
     break;
   case S_CABLE:
     if (cb_busy && !need_full) cable_work();
+    break;
+  case S_S21:
+    if (s21_state >= 13 && !need_full) {
+      int which = s21_state - 13;
+      s21_state = 3; draw_full();
+      const uint32_t *r = s21_ranges[s21_r % 7];
+      if (s21_normalise(which, r[0], r[1], s21_progress)) toast("FLASH ERROR");
+      s21_state = 0; s21_i = 0; s21_have = false; need_full = true;
+    } else if (s21_state == 0 && !s21_hold && !need_full) s21_work();
     break;
   case S_MULTI:
     if (multi_hint_until && now_ms() >= multi_hint_until) { multi_hint_until = 0; need_full = true; }
