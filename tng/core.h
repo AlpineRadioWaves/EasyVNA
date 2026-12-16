@@ -8,7 +8,7 @@
 #include "board/hw.h"
 #include "board/rf.h"
 
-#define TNG_VERSION "0.1.2"
+#define TNG_VERSION "0.1.3"
 #define TNG_VERSION_SHORT "V 0.1"
 
 #define FREQ_MIN 50000u
@@ -27,7 +27,7 @@ typedef struct {
   uint32_t single_f;
   uint32_t multi_f[5];
   uint32_t free_f0, free_f1;
-  uint8_t  touch_ok, _s[3];
+  uint8_t  touch_ok, analog, _s[2];                  /* analog: SWR as a needle meter in HAM and SINGLE */
   int32_t  touch[5];
   uint32_t checksum;
 } config_t;

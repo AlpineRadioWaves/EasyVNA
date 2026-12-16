@@ -40,7 +40,7 @@ static int hit_at(int x, int y) {
 enum {
   H_NONE = 0, H_SIDE0 = 1, H_SIDE4 = 5, H_DISPLAY = 10, H_THEME, H_TILE0 = 20, H_TILE3 = 23,
   H_SKIP = 30, H_OK, H_CANCEL, H_LATER, H_HAMCALL, H_CBSKIP, H_OPT0 = 40, H_OPT1, H_OPT2, H_OPT3, H_OPT4,
-  H_KEY0 = 50, /* .. 50 + 39 keyboard keys */ H_KEYEND = 95, H_TITLE = 100, H_CHART, H_ROW0 = 110, H_ROW4 = 114,
+  H_KEY0 = 50, /* .. 50 + 39 keyboard keys */ H_KEYEND = 95, H_TITLE = 100, H_CHART, H_SWRVAL, H_ROW0 = 110, H_ROW4 = 114,
   H_TOGGLE_HAM = 120, H_TOGGLE_CB, H_SAVE, H_DEL, H_SPECIAL
 };
 
@@ -698,6 +698,55 @@ static void plot_curve(const plot_t *pl, float (*val)(int), uint16_t c) {
   }
 }
 
+/* ================================================================== the analog SWR meter */
+/* The needle moves linearly with the reflection |G| = (SWR - 1) / (SWR + 1), like the meter of a
+   classic SWR bridge: 1 at the left end, infinity at the right, 3 a little past the middle. */
+#define MET_HALF 55.0f                            /* degrees either side of upright */
+static float met_angle(float s) {
+  float rho = (isinf(s) || s > 1e6f) ? 1 : (s - 1) / (s + 1);
+  if (rho < 0) rho = 0;
+  if (rho > 1) rho = 1;
+  return (-MET_HALF + 2 * MET_HALF * rho) * 3.14159265f / 180;
+}
+static void swr_meter(int cx, int cy, int r, float s) {
+  int top = cy - r - 28, left = cx - r - 34, w = 2 * r + 68;
+  if (left < 100) { w -= 100 - left; left = 100; }
+  if (left + w > 464) w = 464 - left;
+  fill(left, top, w, cy + 18 - top, BG());
+  /* coloured scale band: good up to 1.5, fair to 2, bad beyond */
+  const float a15 = met_angle(1.5f), a2 = met_angle(2.0f);
+  for (int y = cy - r; y <= cy; y++) {
+    int run0 = -1; uint16_t runc = 0;
+    for (int x = cx - r; x <= cx + r + 1; x++) {
+      int dx = x - cx, dy = cy - y;
+      int d2 = dx * dx + dy * dy;
+      uint16_t c = 0; bool on = false;
+      if (x <= cx + r && d2 <= r * r && d2 >= (r - 12) * (r - 12)) {
+        float a = atan2f((float)dx, (float)dy);
+        if (a >= -MET_HALF * 3.14159265f / 180 && a <= MET_HALF * 3.14159265f / 180) {
+          on = true;
+          c = a <= a15 ? A(C_LA) : a <= a2 ? A(C_TA) : A(C_RE);
+        }
+      }
+      if (on && run0 >= 0 && c == runc) continue;
+      if (run0 >= 0) fill(run0, y, x - run0, 1, runc);
+      run0 = on ? x : -1; runc = c;
+    }
+  }
+  /* ticks and numbers */
+  static const float tick[7] = {1, 1.2f, 1.5f, 2, 3, 5, INFINITY};
+  static const char *const lab[7] = {"1", "1.2", "1.5", "2", "3", "5", S_INF};
+  for (int k = 0; k < 7; k++) {
+    float a = met_angle(tick[k]), sn = sinf(a), cs = cosf(a);
+    gfx_thick_line(cx + (int)(sn * (r - 14)), cy - (int)(cs * (r - 14)), cx + (int)(sn * (r - 28)), cy - (int)(cs * (r - 28)), 3, TX(C_PE));
+    gfx_text(cx + (int)(sn * (r + 16)), cy - (int)(cs * (r + 16)) - 9, &f_20, 0, TX(C_PE), BG(), AL_CENTER, lab[k]);
+  }
+  /* needle */
+  float a = met_angle(s), sn = sinf(a), cs = cosf(a);
+  gfx_thick_line(cx, cy, cx + (int)(sn * (r - 4)), cy - (int)(cs * (r - 4)), 5, A(C_OR));
+  gfx_disc(cx, cy, 11, A(C_OR));
+}
+
 /* ================================================================== HAM */
 static uint32_t ham_lo, ham_hi;
 static void ham_range(void) {
@@ -717,7 +766,8 @@ static void ham_draw_full(void) {
   txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, b);
   p = b; fmt_mhz(p, ham_lo, 3); p += strlen(p); p = sc(p, " " S_DASH " "); fmt_mhz(p, ham_hi, 3); p += strlen(p); sc(p, " MHZ " S_DOT " LIVE");
   txt(100, 112, &f_20, 1, TX(C_LA), AL_LEFT, b);
-  txt(100, 152, &f_23, 1, TX(C_TA), AL_LEFT, "SWR");
+  if (!cfg.analog) txt(100, 152, &f_23, 1, TX(C_TA), AL_LEFT, "SWR");
+  hit(100, 140, 364, 190, H_SWRVAL);
   need_data = true;
 }
 static float swr_of(int i) { return sw_swr(i); }
@@ -726,12 +776,20 @@ static void ham_draw_data(void) {
   float s = sw_swr(m);
   uint32_t fm = sweep_freq(m);
   char b[40], *p;
-  fill(150, 152, 314, 116, BG());
-  fmt_swr(b, s);
-  txt(464, 160, &f_huge, 0, TX(C_OR), AL_RIGHT, b);
-  fill(100, 284, 364, 40, BG());
-  p = sc(b, "AT "); fmt_freq_auto(p, fm);
-  txt(464, 290, &f_34, 1, TX(C_PE), AL_RIGHT, b);
+  if (cfg.analog) {
+    swr_meter(282, 314, 140, s);
+    fmt_swr(b, s);
+    txt(100, 292, &f_34, 1, TX(C_OR), AL_LEFT, b);
+    fmt_freq_auto(b, fm);
+    txt(464, 298, &f_23, 1, TX(C_PE), AL_RIGHT, b);
+  } else {
+    fill(150, 152, 314, 116, BG());
+    fmt_swr(b, s);
+    txt(464, 160, &f_huge, 0, TX(C_OR), AL_RIGHT, b);
+    fill(100, 284, 364, 40, BG());
+    p = sc(b, "AT "); fmt_freq_auto(p, fm);
+    txt(464, 290, &f_34, 1, TX(C_PE), AL_RIGHT, b);
+  }
   /* verdict */
   const char *v; int role;
   if (s > 3) { v = "NO MATCH IN RANGE"; role = C_RE; }
@@ -767,6 +825,7 @@ static void single_draw_full(void) {
   frame("SINGLE", "MEASURE " S_DOT " 01-0001", side, -1, 0);
   txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, "1 FREQUENCY");
   hit(100, 110, 364, 90, H_TITLE);
+  hit(100, 226, 364, 172, H_SWRVAL);
   need_data = true;
 }
 static void single_draw_data(bool values) {
@@ -781,15 +840,22 @@ static void single_draw_data(bool values) {
     return;
   }
   gam_t g = single_g;
-  txt(100, 236, &f_23, 1, TX(C_TA), AL_LEFT, "SWR");
-  fill(150, 236, 314, 116, BG());
-  fmt_swr(b, g_swr(g));
-  txt(464, 244, &f_huge, 0, TX(C_OR), AL_RIGHT, b);
-  /* SWR bar 1..3 */
-  float s = g_swr(g); if (isinf(s) || s > 3) s = 3;
-  int w = (int)((s - 1) / 2 * 364);
-  int role = s <= 1.5f ? C_LA : s <= 2 ? C_TA : C_RE;
-  fill(100, 372, w, 14, A(role)); fill(100 + w, 372, 364 - w, 14, T->outline ? BG() : A(C_DIM));
+  if (cfg.analog) {
+    swr_meter(282, 380, 140, g_swr(g));
+    fmt_swr(b, g_swr(g));
+    txt(100, 356, &f_34, 1, TX(C_OR), AL_LEFT, b);
+    txt(464, 362, &f_23, 1, TX(C_TA), AL_RIGHT, "SWR");
+  } else {
+    txt(100, 236, &f_23, 1, TX(C_TA), AL_LEFT, "SWR");
+    fill(150, 236, 314, 116, BG());
+    fmt_swr(b, g_swr(g));
+    txt(464, 244, &f_huge, 0, TX(C_OR), AL_RIGHT, b);
+    /* SWR bar 1..3 */
+    float s = g_swr(g); if (isinf(s) || s > 3) s = 3;
+    int w = (int)((s - 1) / 2 * 364);
+    int role = s <= 1.5f ? C_LA : s <= 2 ? C_TA : C_RE;
+    fill(100, 372, w, 14, A(role)); fill(100 + w, 372, 364 - w, 14, T->outline ? BG() : A(C_DIM));
+  }
   fmt_z(b, g); readout_pill(410, C_PE, "Z", b);
   float r, x; g_z(g, &r, &x);
   p = fmt_float(b, sqrtf(r * r + x * x), 1); sc(p, " " S_OHM); readout_pill(462, C_OR, "|Z|", b);
@@ -1124,6 +1190,7 @@ static void action(int id, bool hold) {
     }
     break;
   case S_SINGLE:
+    if (id == H_SWRVAL) { cfg.analog ^= 1; cfg_save(); need_full = true; break; }
     if (id == H_SIDE0) go(S_MAIN);
     else if (id == H_SIDE0 + 1 || id == H_SIDE0 + 2) {
       uint32_t st = steps[cfg.step_idx % 5];
@@ -1145,6 +1212,7 @@ static void action(int id, bool hold) {
     }
     break;
   case S_HAM:
+    if (id == H_SWRVAL) { cfg.analog ^= 1; cfg_save(); need_full = true; break; }
     if (id == H_SIDE0) go(S_MAIN);
     else if (id == H_SIDE0 + 1) { cfg.ham_band = (uint8_t)((cfg.ham_band + nbands() - 1) % nbands()); ham_range(); need_full = true; }
     else if (id == H_SIDE0 + 2) { cfg.ham_band = (uint8_t)((cfg.ham_band + 1) % nbands()); ham_range(); need_full = true; }

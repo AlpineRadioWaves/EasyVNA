@@ -154,13 +154,15 @@ int main(int argc, char **argv) {
   hold(188, 392, 1000); release(); shot("favorite_set");
   run_ms(3000);
   tile(2); run_ms(2500); shot("ham_40m");
+  tap(282, 220); run_ms(2500); shot("ham_analog");
   side(2); run_ms(2500); shot("ham_30m");
   side(0);
   tile(3); run_ms(3000); shot("free_swr");
   side(2); run_ms(3000); shot("free_smith");
   side(3); run_ms(3000); shot("free_rx");
   side(0);
-  tile(0); run_ms(1500); shot("single");
+  tile(0); run_ms(1500); shot("single_analog");
+  tap(282, 300); run_ms(1500); shot("single");
   side(0);
   tile(1); run_ms(1500); shot("multi");
   side(0);
