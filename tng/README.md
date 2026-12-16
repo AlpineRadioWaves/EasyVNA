@@ -2,9 +2,9 @@
 
 An LCARS-style firmware for the **SYSJOINT NanoVNA-F V2** (4.3" touch screen, 480 × 800, 50 kHz – 3 GHz), by OE4JHW.
 
-**Manual:** [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md) · PDF: [English](docs/EasyVNA_TNG_MANUAL_v0.2.6.pdf) · [Deutsch](docs/EasyVNA_TNG_HANDBUCH_v0.2.6.pdf)
+**Manual:** [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md) · PDF: [English](docs/EasyVNA_TNG_MANUAL_v0.2.7.pdf) · [Deutsch](docs/EasyVNA_TNG_HANDBUCH_v0.2.7.pdf)
 
-> **Version 0.2.6.** Version 0.1.4 was tested on a real NanoVNA-F V2 Rev.D; 0.2.6 adds the new MULTI, the SWR bar and calmer readings. The bootloader is never changed; SYSJOINT's stock firmware (`update.bin`) always gets you back.
+> **Version 0.2.7.** Version 0.1.4 was tested on a real NanoVNA-F V2 Rev.D; 0.2.7 adds the new MULTI, the SWR bar and calmer readings. The bootloader is never changed; SYSJOINT's stock firmware (`update.bin`) always gets you back.
 
 ![Screens of EasyVNA-TNG, drawn by the PC simulator](docs/screens.png)
 
@@ -15,7 +15,7 @@ Older units with a GigaDevice processor (Rev.C) have a different memory layout a
 
 ## Install
 
-1. Download `EasyVNA-TNG-FV2-0.2.6.bin` and rename it to **`update.bin`**. On Windows, turn on file extensions first so that you do not get `update.bin.bin`.
+1. Download `EasyVNA-TNG-FV2-0.2.7.bin` and rename it to **`update.bin`**. On Windows, turn on file extensions first so that you do not get `update.bin.bin`.
 2. Switch the unit off. Hold the **middle key**, connect USB and switch it on. A drive appears on the computer.
 3. Copy `update.bin` to the drive, wait until the copy has finished, eject the drive, then switch the unit off and on.
 4. The first time it starts, it asks you to tap three crosses to calibrate the touch screen.
@@ -23,7 +23,7 @@ Older units with a GigaDevice processor (Rev.C) have a different memory layout a
 The bootloader is never changed. To go back, do the same with SYSJOINT's stock `update.bin`.
 Settings and calibrations live in the second flash bank (0x08080000), away from the stock firmware's own data.
 
-## What it does (0.2.6)
+## What it does (0.2.7)
 
 | Screen | What you get |
 |---|---|
@@ -52,7 +52,7 @@ Keys: left / right = the arrow buttons (or the next page in the main menu), midd
 ## Build
 
 ```
-make            # build/EasyVNA-TNG-FV2-0.2.6.bin (needs only arm-none-eabi-gcc)
+make            # build/EasyVNA-TNG-FV2-0.2.7.bin (needs only arm-none-eabi-gcc)
 make sim        # build/sim: draws every screen into PPM pictures on a PC
 make fonts      # regenerates fonts.c from fonts/*.woff (python3 + pillow)
 tools/mkmanual.sh   # docs/*.md -> PDF (pandoc + wkhtmltopdf)

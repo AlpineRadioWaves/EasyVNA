@@ -220,7 +220,7 @@ int main(int argc, char **argv) {
   tap(100 + 2 * 93 + 40, 282); run_ms(6000); shot("assist_17m");
   tap(376, 670); run_ms(200);
   tap(100 + 1 * 93 + 40, 170); run_ms(6000); shot("assist_80m");
-  side(1); run_ms(200); shot("assist_exit");
+  side(4); run_ms(200); shot("assist_exit");
   side(2); run_ms(200); shot("main_extra");
   tile(1); run_ms(200); shot("info");
   side(0); side(0);

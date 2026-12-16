@@ -1209,11 +1209,11 @@ static void assist_result(void) {
 }
 static void assist_draw_full(void) {
   static const side_t side[5] = {{"BACK", C_RE, 0}, {0, C_PE, 0}, {0, C_TA, 0}, {0, C_PE, 0}, {0, C_PE, 0}};
-  static const side_t side_done[5] = {{"BACK", C_RE, 0}, {"EXIT", C_OR, 0}, {0, C_TA, 0}, {0, C_PE, 0}, {0, C_PE, 0}};
+  static const side_t side_exit[5] = {{"BACK", C_RE, 0}, {0, C_PE, 0}, {0, C_TA, 0}, {0, C_PE, 0}, {"EXIT", C_OR, 0}};
   frame_role = C_TA;
   char foot[40], *p;
   p = sc(foot, cal_any() ? "CAL ON" : "NO CAL"); p = sc(p, " " S_DOT " R"); fmt_int(p, cfg.region ? cfg.region : 1);
-  frame("ASSISTANT", "SWR CHECK " S_DOT " 02-0042", as_step == 3 ? side_done : side, -1, foot);
+  frame("ASSISTANT", "SWR CHECK " S_DOT " 02-0042", as_step ? side_exit : side, -1, foot);
   if (as_step == 0) {
     txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, "SWR CHECK " S_DASH " STEP BY STEP");
     static const char *const t[] = {
@@ -1582,7 +1582,7 @@ static void action(int id, bool hold) {
     break;
   case S_ASSIST:
     if (id == H_SIDE0) { if (as_step == 3 || as_step == 1) { as_step = as_step == 3 ? 1 : 0; need_full = true; } else go(S_MAIN); }
-    else if (as_step == 3 && id == H_SIDE0 + 1) go(S_MAIN);                /* EXIT: straight to the main menu */
+    else if (as_step && id == H_SIDE0 + 4) go(S_MAIN);                     /* EXIT: straight to the main menu */
     else if (as_step == 0 && id == H_OK) { as_step = 1; need_full = true; }
     else if (as_step == 1 && id >= H_KEY0 && id < H_KEY0 + as_n) assist_begin(as_list[id - H_KEY0]);
     else if (as_step == 3 && id == H_OPT0) assist_begin(as_b);

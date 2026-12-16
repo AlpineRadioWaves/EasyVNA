@@ -7,7 +7,7 @@
 CC      = arm-none-eabi-gcc
 OBJCOPY = arm-none-eabi-objcopy
 SIZE    = arm-none-eabi-size
-VERSION = 0.2.6
+VERSION = 0.2.7
 CFLAGS  = -mcpu=cortex-m4 -mthumb -mfloat-abi=soft -O2 -ffunction-sections -fdata-sections -fno-strict-aliasing \
           -Wall -Wextra -Wno-unused-parameter -std=gnu11 -I. -Iboard
 LDFLAGS = -T board/link.ld -nostartfiles -Wl,--gc-sections -specs=nano.specs -specs=nosys.specs
