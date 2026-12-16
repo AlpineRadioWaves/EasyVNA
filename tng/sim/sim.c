@@ -171,7 +171,8 @@ int main(int argc, char **argv) {
   tap(282, 630); run_ms(300); shot("cal_after_open");
   side(0);
   side(3); run_ms(200); shot("main_extra");
-  side(0);
+  tile(1); run_ms(200); shot("info");
+  side(0); side(0);
   tap(30, 700); run_ms(200); shot("theme_dialog");
   tap(250, 360); run_ms(200); shot("main_bw");
   tap(30, 700); tap(250, 456); run_ms(200); shot("main_wb");

@@ -8,6 +8,8 @@ function applyLang() {
   LANGS.forEach(l => $("l-" + l).classList.toggle("on", lang === l));
   const man = "https://github.com/AlpineRadioWaves/EasyVNA/blob/main/docs/" + (lang === "de" ? "HANDBUCH.md" : "MANUAL.md");
   document.querySelectorAll("a.manual").forEach(a => { a.href = man; });
+  const manT = "https://github.com/AlpineRadioWaves/EasyVNA/blob/main/tng/docs/" + (lang === "de" ? "HANDBUCH.md" : "MANUAL.md");
+  document.querySelectorAll("a.manual-tng").forEach(a => { a.href = manT; });
   flasherApplyLang();
   if (manifest) { $("ov-version").textContent = t("version", manifest.version); $("hm-version").textContent = t("version", manifest.version); }
 }

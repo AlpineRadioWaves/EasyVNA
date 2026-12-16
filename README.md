@@ -11,7 +11,7 @@ and the measuring modes Single, Multi, HAM and Free (more to follow).
 **Download:** firmware in [firmware/](firmware/) ·
 manual as PDF: [English](docs/EasyVNA_MANUAL_v0.6.3.pdf) · [Deutsch](docs/EasyVNA_HANDBUCH_v0.6.3.pdf)
 
-**New, experimental:** [EasyVNA-TNG](tng/) – LCARS-style firmware for the NanoVNA-F V2 (4.3", 480 × 800).
+**New, experimental:** [EasyVNA-TNG](tng/) – LCARS-style firmware for the NanoVNA-F V2 (4.3", 480 × 800) · manual: [English](tng/docs/MANUAL.md) · [Deutsch](tng/docs/HANDBUCH.md)
 
 **Manual:** [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md) · [Release notes](CHANGELOG.md)
 

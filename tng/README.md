@@ -2,6 +2,8 @@
 
 An LCARS-style firmware for the **SYSJOINT NanoVNA-F V2** (4.3" touch screen, 480 × 800, 50 kHz – 3 GHz), by OE4JHW.
 
+**Manual:** [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md) · PDF: [English](docs/EasyVNA_TNG_MANUAL_v0.1.3.pdf) · [Deutsch](docs/EasyVNA_TNG_HANDBUCH_v0.1.3.pdf)
+
 > **Experimental, version 0.1.3.** It has been built and its screens checked in a PC simulator, but it has **not yet run on a real unit**. Install it at your own risk. Before you start, keep the stock firmware (`update.bin` from SYSJOINT) at hand: it is the way back.
 
 ![Screens of EasyVNA-TNG, drawn by the PC simulator](docs/screens.png)
@@ -52,6 +54,7 @@ Keys: left / right = the arrow buttons (or the next page in the main menu), midd
 make            # build/EasyVNA-TNG-FV2-0.1.3.bin (needs only arm-none-eabi-gcc)
 make sim        # build/sim: draws every screen into PPM pictures on a PC
 make fonts      # regenerates fonts.c from fonts/*.woff (python3 + pillow)
+tools/mkmanual.sh   # docs/*.md -> PDF (pandoc + wkhtmltopdf)
 ```
 
 ## Credits and licence
