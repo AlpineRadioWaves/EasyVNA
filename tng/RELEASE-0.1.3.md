@@ -1,4 +1,4 @@
-**EasyVNA TNG 0.1.2 – first public test version for the NanoVNA-F V2 (Rev.D, AT32F403A)**
+**EasyVNA TNG 0.1.3 – first public test version for the NanoVNA-F V2 (Rev.D, AT32F403A)**
 
 > Experimental: built and checked in a PC simulator, not yet run on a real unit. Keep SYSJOINT's stock `update.bin` at hand – it always gets you back. The bootloader is never changed.
 
@@ -9,6 +9,7 @@
 - Boot screen with seal and your callsign or CB skip
 - First start: IARU region (band edges), then callsign / CB skip – both with LATER
 - SINGLE, MULTI (5 points), HAM (15–16 bands per IARU region), FREE (SWR, Smith, R/X, marker)
+- Tap the SWR value in HAM or SINGLE for an analog needle meter (and back)
 - Calibration wizard (open, short, load) for three ranges at once
 - Favourite tile (hold 2 s), three themes, 180° rotation
 - Setup: CALL, IARU, THEME, BOOT
