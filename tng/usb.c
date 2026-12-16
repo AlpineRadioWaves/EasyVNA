@@ -294,7 +294,7 @@ int usb_write(const void *buf, int len) {
     uint16_t nh = (uint16_t)((tx_h + 1) % TXB);
     if (nh == tx_t) {                         /* full: let the host take some */
       usb_poll();
-      if (!configured || now_ms() - t > 500) return 0;
+      if (!configured || now_ms() - t > 2000) return 0;
       continue;
     }
     txbuf[tx_h] = *p++; tx_h = nh; len--;

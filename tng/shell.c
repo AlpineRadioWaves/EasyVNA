@@ -112,7 +112,7 @@ static void cmd_capture(void) {
 /* "ecap [last]" as EasyVNA H: "<frame> 0" when nothing was drawn since frame <last>, else
    "<frame> 1" and the screen PackBits-packed (c & 0x80: (c & 0x7F) + 1 times the next pixel,
    else c + 1 pixels follow), pixels big endian */
-static uint8_t cap_pack[LCD_W * 2 + LCD_W / 64 + 8];
+static uint8_t cap_pack[2 + LCD_W * 2 + LCD_W / 64 + 8];
 static int rle_pack(const uint16_t *p, int n, uint8_t *o) {
   uint8_t *s = o;
   int i = 0;
@@ -141,6 +141,27 @@ static void cmd_ecap(int argc, char *argv[]) {
   }
 }
 
+/* "ecapb last y0 n": rows y0 .. y0+n-1 for the Web App, each row as a 2-byte length (big endian)
+   and the row PackBits-packed as in ecap; the PC can check every row and ask again for a band */
+static void cmd_ecapb(int argc, char *argv[]) {
+  bool ok = screen_ready();
+  uint16_t fr = (uint16_t)lcd_gen;
+  int y0 = argc > 2 ? atoi(argv[2]) : 0, n = argc > 3 ? atoi(argv[3]) : LCD_H;
+  if (y0 < 0) y0 = 0;
+  if (y0 > LCD_H) y0 = LCD_H;
+  if (n < 0 || y0 + n > LCD_H) n = LCD_H - y0;
+  char b[12];
+  fmt_int(b, fr); out(b);
+  if (y0 == 0 && argc > 1 && argv[1][0] != '-' && (uint16_t)atoi(argv[1]) == fr) { out(" 0\r\n"); return; }
+  out(" 1\r\n");
+  for (int y = y0; y < y0 + n; y++) {
+    if (ok) lcd_read(0, y, LCD_W, 1, cap_row); else for (int x = 0; x < LCD_W; x++) cap_row[x] = 0;
+    int len = rle_pack(cap_row, LCD_W, cap_pack + 2);
+    cap_pack[0] = (uint8_t)(len >> 8); cap_pack[1] = (uint8_t)len;
+    if (!usb_write(cap_pack, len + 2)) return;
+  }
+}
+
 static void cmd_info(void) {
   out("EasyVNA-TNG " TNG_VERSION "\r\n");
   out("Board: NanoVNA-F V2 (AT32F403A)\r\n");
@@ -166,7 +187,7 @@ static void measure_shell(void) {
 static void run(char *argv[], int argc) {
   const char *c = argv[0];
   if (!strcmp(c, "help")) {
-    out("commands: info version sweep scan data frequencies pause resume callsign capture ecap easy etap ekey lcdtest touchcal reset\r\n");
+    out("commands: info version sweep scan data frequencies pause resume callsign capture ecap ecapb easy etap ekey lcdtest touchcal reset\r\n");
   } else if (!strcmp(c, "version")) {
     out(TNG_VERSION "\r\n");
   } else if (!strcmp(c, "info")) {
@@ -227,6 +248,8 @@ static void run(char *argv[], int argc) {
     cmd_capture();
   } else if (!strcmp(c, "ecap")) {
     cmd_ecap(argc, argv);
+  } else if (!strcmp(c, "ecapb")) {
+    cmd_ecapb(argc, argv);
   } else if (!strcmp(c, "lcdtest")) {
     cmd_lcdtest();
   } else if (!strcmp(c, "easy")) {

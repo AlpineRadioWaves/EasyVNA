@@ -235,6 +235,8 @@ class NanoVNA {
     if (t || this.model === "tng") {         // EasyVNA TNG on the NanoVNA-F V2: 480 x 800 portrait
       i.easy = i.ecap = i.tng = true;
       if (t) i.version = t[1];
+      const tv = (i.version || "0").split(".").map(Number);
+      i.bands = !!t && (tv[0] * 10000 + tv[1] * 100 + (tv[2] || 0)) >= 204;   // "ecapb": the screen in checked bands
       i.width = t ? +t[2] : 480; i.height = t ? +t[3] : 800;
       i.title = `EasyVNA TNG ${i.version}` + (i.board ? ` – ${i.board}` : "");
       if (!t) i.old = true;                  // chosen by hand but the firmware does not say so: 0.2.2 or older
@@ -257,6 +259,7 @@ class NanoVNA {
   async capture() {
     const {width: w, height: h} = this.info;
     if (this.info.nomirror) return null;
+    if (this.info.bands) return this.captureBands();
     let raw;
     if (this.info.ecap) {
       await this.send(this.frameNo === null ? "ecap" : "ecap " + this.frameNo);
@@ -278,6 +281,38 @@ class NanoVNA {
       raw = await this.readExact(w * h * 2, 3000);
       await this.readUntil(PROMPT, 3000);
     }
+    return rgb565ToImage(raw, w, h);
+  }
+  // EasyVNA TNG 0.2.4+: the screen in bands of rows, each row with its length; a band that does
+  // not come through whole is asked for again
+  async captureBands() {
+    const {width: w, height: h} = this.info, BAND = 100;
+    const raw = new Uint8Array(w * h * 2);
+    let frame = null;
+    for (let y0 = 0; y0 < h; y0 += BAND) {
+      const n = Math.min(BAND, h - y0);
+      for (let tries = 0; ; tries++) {
+        try {
+          await this.send(`ecapb ${y0 === 0 && this.frameNo !== null ? this.frameNo : -1} ${y0} ${n}`);
+          const line = dec.decode(await this.readUntil(CRLF, 10000)).trim(), head = line.split(/\s+/);
+          if (head.length !== 2 || !/^\d+$/.test(head[0])) throw new DeviceError("unexpected answer to ecapb: " + JSON.stringify(line.slice(0, 60)));
+          if (head[1] === "0") { await this.readUntil(PROMPT, 3000); return null; }
+          if (y0 === 0) frame = +head[0];
+          for (let r = 0; r < n; r++) {
+            const lb = await this.readExact(2, 3000), len = (lb[0] << 8) | lb[1];
+            if (len < 3 || len > w * 3) throw new DeviceError(`screen row ${y0 + r} damaged (length ${len})`);
+            const row = await this.readExact(len, 3000);
+            if (!unpackRow(row, raw, (y0 + r) * w * 2, w)) throw new DeviceError(`screen row ${y0 + r} damaged`);
+          }
+          await this.readUntil(PROMPT, 3000);
+          break;
+        } catch (e) {
+          if (!(e instanceof DeviceError) || tries >= 2 || this.closed) throw e;
+          await this.sync();                       // throw away what is left, then this band again
+        }
+      }
+    }
+    this.frameNo = frame;
     return rgb565ToImage(raw, w, h);
   }
   async tap(x, y, ms) { if (this.info.easy) await this.command(`etap ${x | 0} ${y | 0} ${ms | 0}`); }
@@ -317,6 +352,25 @@ class NanoVNA {
 function mkData(f, ar, ai, br, bi, has21) {
   return {f: Float64Array.from(f), s11r: Float64Array.from(ar), s11i: Float64Array.from(ai),
           s21r: Float64Array.from(br), s21i: Float64Array.from(bi), has21: !!has21};
+}
+// one PackBits row into out at offset o; false if it does not give exactly w pixels
+function unpackRow(d, out, o, w) {
+  let i = 0, got = 0;
+  while (i < d.length) {
+    const c = d[i];
+    if (c & 0x80) {
+      const n = (c & 0x7f) + 1;
+      if (i + 3 > d.length || got + n > w) return false;
+      for (let k = 0; k < n; k++) { out[o++] = d[i + 1]; out[o++] = d[i + 2]; }
+      i += 3; got += n;
+    } else {
+      const n = c + 1;
+      if (i + 1 + 2 * n > d.length || got + n > w) return false;
+      out.set(d.subarray(i + 1, i + 1 + 2 * n), o); o += 2 * n;
+      i += 1 + 2 * n; got += n;
+    }
+  }
+  return got === w;
 }
 function rgb565ToImage(raw, w, h) {
   const img = new ImageData(w, h), p = img.data;

@@ -1009,7 +1009,9 @@ static void multi_reset(void) {
   for (int i = 0; i < MB_MAX; i++) { mb_swr[i] = NAN; mb_f[i] = 0; }
   mb_i = 0;
 }
-static void start_multi(void) { multi_reset(); sweep_pause(false); go(S_MULTI); }
+static uint32_t multi_hint_until;              /* the "tap on a band" pop-up, shown when MULTI opens */
+static void start_multi(void) { multi_reset(); sweep_pause(false); multi_hint_until = now_ms() + 2500; go(S_MULTI); }
+static bool multi_hint(void) { return multi_hint_until && now_ms() < multi_hint_until; }
 static void multi_measure(int i) {
   static gam_t g[MB_PTS];
   const band_t *bd = mb_list[i];
@@ -1058,6 +1060,12 @@ static void multi_draw_full(void) {
   p = sc(foot, mb_list[0]->name); p = sc(p, " " S_DASH " "); p = sc(p, mb_list[mb_n - 1]->name); sc(p, " " S_DOT " LOWEST SWR");
   txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, foot);
   for (int i = 0; i < mb_n; i++) multi_row(i, true);
+  if (multi_hint()) {
+    gfx_rbox(100, 330, 364, 96, 48, 48, 48, 48, BG());
+    gfx_rframe(100, 330, 364, 96, 48, 48, 48, 48, 4, A(C_TA));
+    txt(282, 349, &f_27, 3, TX(C_TA), AL_CENTER, "TAP ON A BAND");
+    txt(282, 385, &f_23, 3, TX(C_PE), AL_CENTER, "FOR DETAILS");
+  }
   /* HF / VHF-UHF */
   for (int k = 0; k < 2; k++) {
     int x = k ? 286 : 100, on = k == (cfg.multi_vhf ? 1 : 0);
@@ -1541,9 +1549,10 @@ void ui_task(void) {
     }
     break;
   case S_MULTI:
+    if (multi_hint_until && now_ms() >= multi_hint_until) { multi_hint_until = 0; need_full = true; }
     if (!sweep_paused()) {
       multi_measure(mb_i);
-      multi_row(mb_i, false);
+      if (!multi_hint()) multi_row(mb_i, false);
       mb_i = (mb_i + 1) % (mb_n ? mb_n : 1);
     }
     break;

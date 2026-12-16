@@ -8,8 +8,8 @@
 #include "board/hw.h"
 #include "board/rf.h"
 
-#define TNG_VERSION "0.2.3"
-#define TNG_VERSION_SHORT "V 0.2"
+#define TNG_VERSION "0.2.4"
+#define TNG_VERSION_SHORT "V " TNG_VERSION
 
 #define FREQ_MIN 50000u
 #define FREQ_MAX 3000000000u

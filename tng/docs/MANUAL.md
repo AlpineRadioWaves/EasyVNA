@@ -1,13 +1,13 @@
 # EasyVNA TNG – Manual
 
-**Version 0.2.3** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
+**Version 0.2.4** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG turns the NanoVNA-F V2 into an easy antenna analyzer with an LCARS-style interface:
 portrait 480 × 800, big values, tiles instead of nested menus, operated by touch or with the three
 keys. EasyVNA TNG is licensed under the GNU GPL v3.
 
-> **Version 0.2.3.** Version 0.1.4 was tested on a real NanoVNA-F V2 Rev.D; 0.2.3 adds the new
+> **Version 0.2.4.** Version 0.1.4 was tested on a real NanoVNA-F V2 Rev.D; 0.2.4 adds the new
 > MULTI, the SWR bar and calmer readings. The bootloader is never changed – the stock firmware
 > (`update.bin` from SYSJOINT) always gets you back.
 
@@ -63,7 +63,7 @@ The NanoVNA-F V2 has its own bootloader: it appears on the PC as a USB drive and
 
 ### By hand
 
-1. Download `EasyVNA-TNG-FV2-0.2.3.bin` and rename it to **`update.bin`**
+1. Download `EasyVNA-TNG-FV2-0.2.4.bin` and rename it to **`update.bin`**
    (on Windows, turn on file extensions first, otherwise you get `update.bin.bin`).
 2. Hold the middle key, connect USB, switch on.
 3. Copy `update.bin` to the drive, eject it, switch off and on.
@@ -164,7 +164,7 @@ Each band is measured in turn with 21 points; its row shows the **lowest SWR in 
 up to 1.5, yellow up to 2, red above), a short **bar** and the **frequency** of that minimum.
 Ideal for multiband antennas.
 
-**Tap a band** to open it in HAM with the curve and details. **BACK** returns from there to
+When MULTI opens, a short note "TAP ON A BAND FOR DETAILS" reminds you. **Tap a band** to open it in HAM with the curve and details. **BACK** returns from there to
 MULTI; only another BACK goes to the main menu. **HOLD** (or the middle key) stops measuring.
 The HF or VHF/UHF choice is remembered.
 
@@ -314,6 +314,7 @@ NanoVNA-style command line (prompt `ch> `):
 | `pause`, `resume` | stop / continue measuring on the device |
 | `callsign [text]` | read / set the callsign |
 | `capture` | the screen as 480 × 800 RGB565, big endian |
+| `ecapb last y0 n` | rows y0 … y0+n−1, each with its length (the Web App checks every row and asks again on errors) |
 | `ecap [frame]` | the screen packed, only when something changed (for the Web App) |
 | `easy` | answers `EasyVNA-TNG <version> 480 800` (how the Web App knows the device) |
 | `etap x y [ms]` | tap the screen (remote control) |

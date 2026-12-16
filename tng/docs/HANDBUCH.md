@@ -1,6 +1,6 @@
 # EasyVNA TNG – Handbuch
 
-**Version 0.2.3** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
+**Version 0.2.4** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG macht aus dem NanoVNA-F V2 einen einfach bedienbaren Antennenanalysator mit
@@ -8,7 +8,7 @@ einer Oberfläche im LCARS-Stil: Hochformat 480 × 800, große Werte, Kacheln st
 verschachtelter Menüs, bedienbar per Touch oder mit den drei Tasten. EasyVNA TNG steht unter
 der GNU GPL v3.
 
-> **Version 0.2.3.** Die Version 0.1.4 wurde auf einem echten NanoVNA-F V2 Rev.D getestet; 0.2.3
+> **Version 0.2.4.** Die Version 0.1.4 wurde auf einem echten NanoVNA-F V2 Rev.D getestet; 0.2.4
 > bringt das neue MULTI, die Balkenanzeige und ruhigere Werte. Der Bootloader wird nie verändert –
 > mit der Original-Firmware (`update.bin` von SYSJOINT) kommst du jederzeit zurück.
 
@@ -64,7 +64,7 @@ Datei `update.bin` übernimmt. **Der Bootloader selbst wird nie verändert.**
 
 ### Von Hand
 
-1. `EasyVNA-TNG-FV2-0.2.3.bin` herunterladen und in **`update.bin`** umbenennen
+1. `EasyVNA-TNG-FV2-0.2.4.bin` herunterladen und in **`update.bin`** umbenennen
    (unter Windows zuerst die Dateiendungen einblenden, sonst entsteht `update.bin.bin`).
 2. Mittlere Taste halten, USB anstecken, einschalten.
 3. `update.bin` auf das Laufwerk kopieren, auswerfen, aus- und einschalten.
@@ -166,7 +166,7 @@ Jedes Band wird reihum mit 21 Punkten gemessen; die Zeile zeigt das **tiefste SW
 (blau bis 1,5, gelb bis 2, rot darüber), einen kurzen **Balken** und die **Frequenz** dieses
 Minimums. Ideal für Mehrbandantennen.
 
-**Ein Band antippen** öffnet es im HAM-Modus mit Kurve und Details. **BACK** führt von dort
+Beim Öffnen erinnert ein kurzer Hinweis „TAP ON A BAND FOR DETAILS“ daran. **Ein Band antippen** öffnet es im HAM-Modus mit Kurve und Details. **BACK** führt von dort
 zurück zu MULTI, erst ein weiteres BACK ins Hauptmenü. **HOLD** (oder mittlere Taste) hält die
 Messung an. Die Wahl HF oder VHF/UHF bleibt gespeichert.
 
@@ -318,6 +318,7 @@ einer Befehlszeile im NanoVNA-Stil (Prompt `ch> `):
 | `pause`, `resume` | Messung am Gerät anhalten / weiter |
 | `callsign [text]` | Rufzeichen lesen / setzen |
 | `capture` | Bildschirm als 480 × 800 RGB565, Big Endian |
+| `ecapb letztes y0 n` | Zeilen y0 … y0+n−1, jede mit Länge (die Web App prüft jede Zeile und fragt bei Fehlern nochmal) |
 | `ecap [bild]` | Bildschirm gepackt, nur wenn sich etwas geändert hat (für die Web App) |
 | `easy` | meldet `EasyVNA-TNG <version> 480 800` (so erkennt die Web App das Gerät) |
 | `etap x y [ms]` | Tippen auf den Schirm (Fernbedienung) |
