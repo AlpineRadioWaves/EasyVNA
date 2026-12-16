@@ -220,7 +220,7 @@ int main(int argc, char **argv) {
   tap(100 + 2 * 93 + 40, 282); run_ms(6000); shot("assist_17m");
   tap(376, 670); run_ms(200);
   tap(100 + 1 * 93 + 40, 170); run_ms(6000); shot("assist_80m");
-  side(0); side(0); side(0); run_ms(200);
+  side(1); run_ms(200); shot("assist_exit");
   side(2); run_ms(200); shot("main_extra");
   tile(1); run_ms(200); shot("info");
   side(0); side(0);
@@ -232,7 +232,7 @@ int main(int argc, char **argv) {
   tap(332, 565); run_ms(200); shot("main_rotated");
   /* rotated: touch is mirrored by core; tap the DISPLAY corner again (now at the bottom right of the panel) */
   tap(LCD_W - 1 - 30, LCD_H - 1 - 40); tap(LCD_W - 1 - 332, LCD_H - 1 - 565); run_ms(200);
-  side(4); run_ms(200); shot("setup_call_page");
+  side(3); run_ms(200); shot("setup_call_page");
   side(2); run_ms(200); shot("setup_iaru");
   side(3); run_ms(200); shot("setup_screen");
   side(4); run_ms(200); shot("setup_boot");

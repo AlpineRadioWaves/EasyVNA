@@ -291,7 +291,7 @@ static void tile_hold_bar(int i, int pct) {
   fill(x + 12 + w, y + 76, 152 - w, 8, T->on_acc);
 }
 static void main_draw(void) {
-  static const side_t side[5] = {{"SWR", C_OR, 0}, {"TOOLS", C_PE, 0}, {"EXTRA", C_BL, 0}, {0, C_LA, 0}, {"SETUP", C_RE, 0}};
+  static const side_t side[5] = {{"SWR", C_OR, 0}, {"TOOLS", C_PE, 0}, {"EXTRA", C_BL, 0}, {"SETUP", C_RE, 0}, {0, C_LA, 0}};
   char foot[32]; status_footer(foot);
   static const char *const subs[3] = {"MAIN " S_DOT " 01-4471", "TOOLS " S_DOT " 02-0815", "EXTRA " S_DOT " 04-1966"};
   frame_role = C_OR;
@@ -1209,10 +1209,11 @@ static void assist_result(void) {
 }
 static void assist_draw_full(void) {
   static const side_t side[5] = {{"BACK", C_RE, 0}, {0, C_PE, 0}, {0, C_TA, 0}, {0, C_PE, 0}, {0, C_PE, 0}};
+  static const side_t side_done[5] = {{"BACK", C_RE, 0}, {"EXIT", C_OR, 0}, {0, C_TA, 0}, {0, C_PE, 0}, {0, C_PE, 0}};
   frame_role = C_TA;
   char foot[40], *p;
   p = sc(foot, cal_any() ? "CAL ON" : "NO CAL"); p = sc(p, " " S_DOT " R"); fmt_int(p, cfg.region ? cfg.region : 1);
-  frame("ASSISTANT", "SWR CHECK " S_DOT " 02-0042", side, -1, foot);
+  frame("ASSISTANT", "SWR CHECK " S_DOT " 02-0042", as_step == 3 ? side_done : side, -1, foot);
   if (as_step == 0) {
     txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, "SWR CHECK " S_DASH " STEP BY STEP");
     static const char *const t[] = {
@@ -1500,7 +1501,7 @@ static void action(int id, bool hold) {
     break;
   case S_MAIN:
     if (id >= H_SIDE0 && id <= H_SIDE0 + 2) { main_page = id - H_SIDE0; need_full = true; }
-    else if (id == H_SIDE0 + 4) setup_open(1);
+    else if (id == H_SIDE0 + 3) setup_open(1);
     else if (id >= H_TILE0 && id <= H_TILE3) main_tile(id - H_TILE0, hold);
     else if (id == H_DISPLAY) go(S_ROTATE);
     else if (id == H_THEME) go(S_THEME);
@@ -1581,6 +1582,7 @@ static void action(int id, bool hold) {
     break;
   case S_ASSIST:
     if (id == H_SIDE0) { if (as_step == 3 || as_step == 1) { as_step = as_step == 3 ? 1 : 0; need_full = true; } else go(S_MAIN); }
+    else if (as_step == 3 && id == H_SIDE0 + 1) go(S_MAIN);                /* EXIT: straight to the main menu */
     else if (as_step == 0 && id == H_OK) { as_step = 1; need_full = true; }
     else if (as_step == 1 && id >= H_KEY0 && id < H_KEY0 + as_n) assist_begin(as_list[id - H_KEY0]);
     else if (as_step == 3 && id == H_OPT0) assist_begin(as_b);

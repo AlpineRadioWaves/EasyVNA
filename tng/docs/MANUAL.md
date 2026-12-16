@@ -1,13 +1,13 @@
 # EasyVNA TNG – Manual
 
-**Version 0.2.5** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
+**Version 0.2.6** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG turns the NanoVNA-F V2 into an easy antenna analyzer with an LCARS-style interface:
 portrait 480 × 800, big values, tiles instead of nested menus, operated by touch or with the three
 keys. EasyVNA TNG is licensed under the GNU GPL v3.
 
-> **Version 0.2.5.** Version 0.1.4 was tested on a real NanoVNA-F V2 Rev.D; 0.2.5 adds the new
+> **Version 0.2.6.** Version 0.1.4 was tested on a real NanoVNA-F V2 Rev.D; 0.2.6 adds the new
 > MULTI, the SWR bar and calmer readings. The bootloader is never changed – the stock firmware
 > (`update.bin` from SYSJOINT) always gets you back.
 
@@ -64,7 +64,7 @@ The NanoVNA-F V2 has its own bootloader: it appears on the PC as a USB drive and
 
 ### By hand
 
-1. Download `EasyVNA-TNG-FV2-0.2.5.bin` and rename it to **`update.bin`**
+1. Download `EasyVNA-TNG-FV2-0.2.6.bin` and rename it to **`update.bin`**
    (on Windows, turn on file extensions first, otherwise you get `update.bin.bin`).
 2. Hold the middle key, connect USB, switch on.
 3. Copy `update.bin` to the drive, eject it, switch off and on.
@@ -270,7 +270,7 @@ For everyone who just wants to know: **is my antenna all right?** TOOLS → **AS
 
 Below: the SWR at the **start, middle and end** of the band, coloured like a traffic light, and a
 short note on what the numbers mean. **AGAIN** measures again (e.g. after trimming),
-**OTHER BAND** picks another band, **BACK** goes one step back.
+**OTHER BAND** picks another band, **BACK** goes one step back, **EXIT** (side bar, after measuring) straight to the main menu.
 
 Without calibration the first screen reminds you; for exact values
 [calibrate](#12-calibration) first. The cm figure is a guide – better trim in small steps and
