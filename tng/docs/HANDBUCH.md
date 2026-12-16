@@ -139,6 +139,8 @@ entfernt den Favoriten. Möglich bei SINGLE, MULTI, HAM, FREE und CALIB.
 
 Misst laufend auf einer Frequenz: **SWR** groß, darunter ein Balken (blau bis 1,5, gelb bis 2,
 rot darüber), **Z** (R ± jX), **|Z|**, **RL** (Rückflussdämpfung), **L oder C** und **Phase**.
+Die Messwerte stehen in großer Schrift; ist ein Wert einmal sehr lang (z. B. eine hohe Impedanz),
+nimmt die Anzeige automatisch die nächstkleinere Schrift, damit nichts über den Rand läuft.
 
 | Knopf | Wirkung |
 |---|---|

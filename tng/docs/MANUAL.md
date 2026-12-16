@@ -137,6 +137,8 @@ Possible for SINGLE, MULTI, HAM, FREE and CALIB.
 
 Measures continuously at one frequency: big **SWR**, below it a bar (blue up to 1.5, yellow up
 to 2, red above), **Z** (R ± jX), **|Z|**, **RL** (return loss), **L or C** and **phase**.
+Readouts use a large font; if a value is very long (a high impedance, say), the display
+switches to the next smaller font so nothing runs over the edge.
 
 | Button | Action |
 |---|---|

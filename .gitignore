@@ -16,3 +16,6 @@ release/
 !desktop/*.py
 !desktop/**/*.png
 !docs/images/*.png
+
+# Pictures of the TNG manual
+!tng/docs/images/*.png
