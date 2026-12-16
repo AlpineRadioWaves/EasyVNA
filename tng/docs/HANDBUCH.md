@@ -8,9 +8,9 @@ einer Oberfläche im LCARS-Stil: Hochformat 480 × 800, große Werte, Kacheln st
 verschachtelter Menüs, bedienbar per Touch oder mit den drei Tasten. EasyVNA TNG steht unter
 der GNU GPL v3.
 
-> **Frühe Version.** Die ersten Tests auf einem echten NanoVNA-F V2 Rev.D verliefen erfolgreich.
-> Installation trotzdem auf eigenes Risiko. Halte die Original-Firmware (`update.bin` von SYSJOINT)
-> bereit – damit kommst du jederzeit zurück.
+> **Getestete Version.** Version 0.1.4 wurde auf einem echten NanoVNA-F V2 Rev.D getestet.
+> Der Bootloader wird nie verändert – mit der Original-Firmware (`update.bin` von SYSJOINT)
+> kommst du jederzeit zurück.
 
 > English version: [MANUAL.md](MANUAL.md) · Für NanoVNA-H und H4 gibt es
 > [EasyVNA H & H4](../../docs/HANDBUCH.md).

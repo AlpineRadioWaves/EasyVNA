@@ -4,7 +4,7 @@ An LCARS-style firmware for the **SYSJOINT NanoVNA-F V2** (4.3" touch screen, 48
 
 **Manual:** [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md) · PDF: [English](docs/EasyVNA_TNG_MANUAL_v0.1.4.pdf) · [Deutsch](docs/EasyVNA_TNG_HANDBUCH_v0.1.4.pdf)
 
-> **Early version 0.1.4.** The first tests on a real NanoVNA-F V2 Rev.D went well; the USB serial port and `capture` are the least tried parts. Install it at your own risk and keep the stock firmware (`update.bin` from SYSJOINT) at hand: it is the way back.
+> **Tested version 0.1.4** – tested on a real NanoVNA-F V2 Rev.D. The bootloader is never changed; SYSJOINT's stock firmware (`update.bin`) always gets you back.
 
 ![Screens of EasyVNA-TNG, drawn by the PC simulator](docs/screens.png)
 
