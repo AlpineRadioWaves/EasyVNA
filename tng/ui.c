@@ -616,17 +616,28 @@ static void setup_open(int page) {
 /* ================================================================== measuring screens: shared parts */
 static float sw_swr(int i) { return g_swr(sw_g[i]); }
 static int sweep_min(void) { int m = 0; for (int i = 1; i < sw_n; i++) if (sw_swr(i) < sw_swr(m)) m = i; return m; }
+/* the largest font up to *max* whose caps fit in h and whose text fits in w */
+static const dt_font_t *fit_font(const char *s, int w, int h, const dt_font_t *max) {
+  static const dt_font_t *const fs[4] = {&f_44, &f_34, &f_27, &f_23};
+  int k = 0;
+  while (k < 3 && fs[k] != max) k++;
+  for (; k < 3; k++) if (fs[k]->height + 10 <= h && gfx_text_w(fs[k], 1, s) <= w) break;
+  return fs[k];
+}
 static void value_line(int y, int role, const char *label, const char *val) {
-  fill(100, y, 364, 28, BG());
-  txt(100, y + 5, &f_20, 1, TX(role), AL_LEFT, label);
-  txt(464, y + 3, &f_23, 1, TX(role), AL_RIGHT, val);
+  fill(100, y, 364, 36, BG());
+  txt(100, y + 10, &f_23, 1, TX(role), AL_LEFT, label);
+  const dt_font_t *f = fit_font(val, 280, 40, &f_34);
+  txt(464, y + 32 - f->height, f, 1, TX(role), AL_RIGHT, val);
 }
-static void readout_pill(int y, int role, const char *label, const char *val) {
-  gfx_rbox(100, y, 96, 44, 22, 0, 0, 22, A(role));
-  txt_on(114, y + 13, &f_20, 1, ON(), A(role), AL_LEFT, label);
-  fill(196, y, 268, 44, BG());
-  txt(464, y + 9, &f_27, 1, TX(role), AL_RIGHT, val);
+static void readout_pill_h(int y, int h, int role, const char *label, const char *val) {
+  gfx_rbox(100, y, 96, h, h / 2, 0, 0, h / 2, A(role));
+  txt_on(114, y + (h - 17) / 2, &f_23, 1, ON(), A(role), AL_LEFT, label);
+  fill(196, y, 268, h, BG());
+  const dt_font_t *f = fit_font(val, 256, h, &f_44);
+  txt(464, y + (h - f->height) / 2, f, 1, TX(role), AL_RIGHT, val);
 }
+static void readout_pill(int y, int role, const char *label, const char *val) { readout_pill_h(y, 50, role, label, val); }
 static char *fmt_z(char *b, gam_t g) {
   float r, x; g_z(g, &r, &x);
   b = fmt_float(b, r, 1);
@@ -875,18 +886,18 @@ static void ham_draw_data(void) {
   gfx_rbox(100, 340, 364, 46, 23, 23, 23, 23, A(role));
   txt_on(282, 352, &f_23, 2, ON(), A(role), AL_CENTER, v);
   static const float ticks[5] = {1, 1.5f, 2, 2.5f, 3};
-  plot_t pl = {100, 400, 364, 230, 1, 3};
+  plot_t pl = {100, 400, 364, 198, 1, 3};
   plot_frame(&pl, ticks, 5, ham_lo, ham_hi);
   plot_curve(&pl, swr_of, A(C_OR));
   /* readouts */
-  fmt_z(b, sw_g[m]); value_line(644, C_PE, "Z", b);
-  p = fmt_float(b, g_rl(sw_g[m]), 1); sc(p, " DB"); value_line(674, C_TA, "RL", b);
+  fmt_z(b, sw_g[m]); value_line(606, C_PE, "Z", b);
+  p = fmt_float(b, g_rl(sw_g[m]), 1); sc(p, " DB"); value_line(648, C_TA, "RL", b);
   int a = m, z = m;
   while (a > 0 && sw_swr(a - 1) <= 2) a--;
   while (z < sw_n - 1 && sw_swr(z + 1) <= 2) z++;
   if (s <= 2) { p = b; fmt_mhz(p, sweep_freq(a), 3); p += strlen(p); p = sc(p, " " S_DASH " "); fmt_mhz(p, sweep_freq(z), 3); }
   else sc(b, "--");
-  value_line(704, C_LA, "SWR<2", b);
+  value_line(690, C_LA, "SWR<2", b);
   sweep_footer();
 }
 
@@ -963,12 +974,12 @@ static void single_draw_data(bool values) {
     int role = s <= 1.5f ? C_LA : s <= 2 ? C_TA : C_RE;
     fill(100, 372, w, 14, A(role)); fill(100 + w, 372, 364 - w, 14, T->outline ? BG() : A(C_DIM));
   }
-  fmt_z(b, g); readout_pill(410, C_PE, "Z", b);
+  fmt_z(b, g); readout_pill_h(410, 56, C_PE, "Z", b);
   float r, x; g_z(g, &r, &x);
-  p = fmt_float(b, sqrtf(r * r + x * x), 1); sc(p, " " S_OHM); readout_pill(462, C_OR, "|Z|", b);
-  p = fmt_float(b, g_rl(g), 1); sc(p, " DB"); readout_pill(514, C_TA, "RL", b);
-  fmt_lc(b, g, cfg.single_f); readout_pill(566, C_LA, x >= 0 ? "L" : "C", b);
-  p = fmt_float(b, atan2f(g.im, g.re) * 57.29578f, 1); sc(p, S_DEG); readout_pill(618, C_BL, "PHASE", b);
+  p = fmt_float(b, sqrtf(r * r + x * x), 1); sc(p, " " S_OHM); readout_pill_h(472, 56, C_OR, "|Z|", b);
+  p = fmt_float(b, g_rl(g), 1); sc(p, " DB"); readout_pill_h(534, 56, C_TA, "RL", b);
+  fmt_lc(b, g, cfg.single_f); readout_pill_h(596, 56, C_LA, x >= 0 ? "L" : "C", b);
+  p = fmt_float(b, atan2f(g.im, g.re) * 57.29578f, 1); sc(p, S_DEG); readout_pill_h(658, 56, C_BL, "PHASE", b);
   fill(100, 734, 364, 30, BG());
   txt(464, 740, &f_20, 1, TX(C_PE), AL_RIGHT, cal_any() ? "CONTINUOUS " S_DOT " CAL ON" : "CONTINUOUS " S_DOT " NO CAL");
 }
@@ -1138,12 +1149,12 @@ static void free_draw_data(void) {
   gam_t g = sw_g[mark_i];
   uint32_t f = sweep_freq(mark_i);
   char b[40], *p;
-  fmt_freq_auto(b, f); readout_pill(460, C_OR, "FREQ", b);
+  fmt_freq_auto(b, f); readout_pill(458, C_OR, "FREQ", b);
   fmt_z(b, g); readout_pill(512, C_PE, "Z", b);
-  fmt_swr(b, g_swr(g)); readout_pill(564, C_TA, "SWR", b);
-  p = fmt_float(b, g_rl(g), 1); sc(p, " DB"); readout_pill(616, C_BL, "RL", b);
+  fmt_swr(b, g_swr(g)); readout_pill(566, C_TA, "SWR", b);
+  p = fmt_float(b, g_rl(g), 1); sc(p, " DB"); readout_pill(620, C_BL, "RL", b);
   float r, x; g_z(g, &r, &x);
-  fmt_lc(b, g, f); readout_pill(668, C_LA, x >= 0 ? "L" : "C", b);
+  fmt_lc(b, g, f); readout_pill(674, C_LA, x >= 0 ? "L" : "C", b);
   sweep_footer();
 }
 

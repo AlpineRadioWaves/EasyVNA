@@ -1,13 +1,13 @@
 # EasyVNA TNG – Manual
 
-**Version 0.2.1** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
+**Version 0.2.2** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG turns the NanoVNA-F V2 into an easy antenna analyzer with an LCARS-style interface:
 portrait 480 × 800, big values, tiles instead of nested menus, operated by touch or with the three
 keys. EasyVNA TNG is licensed under the GNU GPL v3.
 
-> **Version 0.2.1.** Version 0.1.4 was tested on a real NanoVNA-F V2 Rev.D; 0.2.1 adds the new
+> **Version 0.2.2.** Version 0.1.4 was tested on a real NanoVNA-F V2 Rev.D; 0.2.2 adds the new
 > MULTI, the SWR bar and calmer readings. The bootloader is never changed – the stock firmware
 > (`update.bin` from SYSJOINT) always gets you back.
 
@@ -63,7 +63,7 @@ The NanoVNA-F V2 has its own bootloader: it appears on the PC as a USB drive and
 
 ### By hand
 
-1. Download `EasyVNA-TNG-FV2-0.2.1.bin` and rename it to **`update.bin`**
+1. Download `EasyVNA-TNG-FV2-0.2.2.bin` and rename it to **`update.bin`**
    (on Windows, turn on file extensions first, otherwise you get `update.bin.bin`).
 2. Hold the middle key, connect USB, switch on.
 3. Copy `update.bin` to the drive, eject it, switch off and on.

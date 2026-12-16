@@ -8,7 +8,7 @@
 #include "board/hw.h"
 #include "board/rf.h"
 
-#define TNG_VERSION "0.2.1"
+#define TNG_VERSION "0.2.2"
 #define TNG_VERSION_SHORT "V 0.2"
 
 #define FREQ_MIN 50000u
