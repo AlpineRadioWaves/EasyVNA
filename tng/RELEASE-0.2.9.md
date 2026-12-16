@@ -5,21 +5,16 @@
 **Install:** in the Web Flasher (https://alpineradiowaves.github.io/EasyVNA/#flasher, choose "NanoVNA-F V2"), or rename the .bin to `update.bin`, hold the middle key while switching on, copy it to the drive that appears, eject, power-cycle.
 
 **New in 0.2.x**
-- S21 (EXTRA → S21, tested on a real unit): transmission from port 1 to port 2 in dB over 7 ranges, with THRU normalisation and optional ISOLATION, marker, phase, peak and −3 dB bandwidth; USB `data 1` and `scan … 4` now give real S21 values; `s21test` and `s21gain` for setting up
-- Menus: EXTRA now has S21 and USB; INFO moved to the SETUP side bar; THEME and BOOT SCREEN only in SETUP
-- CABLE (TOOLS → CABLE): cable length from the phase slope (velocity factor presets RG58 … Ecoflex, air), loss one way at 8 frequencies and per 100 m, impedance Z0 from open and short, and fault distance (echoes over 15 / 50 / 150 m)
-- ASSIST (TOOLS → ASSIST): SWR check for everyone – how to connect, tap the band, and a plain verdict with how much to trim (in % and cm per dipole side) and the SWR at the start, middle and end of the band; EXIT (bottom of the side bar, on every screen after the first) goes straight back to the main menu
-- Menus: TOOLS now has CALIB, ASSIST, CABLE and points per sweep; the CABLE page is gone and SETUP moved up one place in the side bar; TOUCH and ROTATE moved to SETUP → SCREEN (with the theme)
-- MULTI: all bands on one screen, HF (160–10 m with the 11 m CB band) or VHF/UHF (6 m–13 cm of the IARU region) – lowest SWR, a short bar and the frequency of the minimum per band; tap a band to open it in HAM, BACK returns to MULTI
-- HAM: 33 cm in IARU region 2
-- Screen mirror more robust: the Web App fetches the screen in bands of 100 rows, checks every row and asks again for a damaged band (new USB command `ecapb`); the device waits up to 2 s for the PC instead of 0.5 s
-- MULTI: a short note "TAP ON A BAND FOR DETAILS" when it opens
+- **S21** (EXTRA → S21): transmission from port 1 to port 2 in dB over 7 ranges, THRU normalisation (stored) and optional ISOLATION, marker with S21 and phase, peak and −3 dB bandwidth – for filters, attenuators, amplifiers and cables. Over USB, `data 1` and `scan … 4` now give real S21 values (e.g. for NanoVNA-Saver); `s21test` and `s21gain` for setting up
+- **CABLE** (TOOLS → CABLE): length from the phase slope (velocity factor presets RG58 … Ecoflex, air), loss one way at 8 frequencies and per 100 m, impedance Z0 from open and short, fault distance (echoes over 15 / 50 / 150 m)
+- **ASSIST** (TOOLS → ASSIST): SWR check for everyone – how to connect, tap the band, then a plain verdict (very good / good / partly good / too long / too short / not matched) with how much to trim (in % and cm per dipole side) and the SWR at the start, middle and end of the band; EXIT at the bottom of the side bar
+- **MULTI**: all bands on one screen, HF (160–10 m with the 11 m CB band) or VHF/UHF (6 m–13 cm of the IARU region) – lowest SWR, a short bar and the frequency of the minimum; a short note "TAP ON A BAND FOR DETAILS" when it opens; tap a band to open it in HAM, BACK returns to MULTI
+- **SWR display** in HAM and SINGLE: tap the value for digits → needle → wide bar; calmer readings (averaged, numbers change only on a real change); only the needle moves
+- **Larger readouts**: Z, |Z|, RL, L/C and phase in SINGLE, FREE and HAM in a bigger font
+- **HAM**: BANDS button opens a band picker; 33 cm in IARU region 2
+- **Menus**: SWR · TOOLS (CALIB, ASSIST, CABLE, points per sweep) · EXTRA (S21, USB) · SETUP (CALL, IARU, SCREEN with theme, rotate 180° and touch calibration, BOOT, INFO)
 - The full firmware version (e.g. V 0.2.9) in the bottom bar and on the boot screen
-- Web App: screen mirror and remote control work with EasyVNA TNG (choose "EasyVNA TNG" under Device, or Auto); new USB commands `easy`, `ecap`, `etap`, `ekey`, `lcdtest`; `capture` now big endian like other NanoVNAs
-- Larger readouts: Z, |Z|, RL, L/C and phase in SINGLE, FREE and HAM are shown in a bigger font
-- SWR display in HAM and SINGLE: tap the value to change digits → needle → wide bar
-- Calmer readings: HAM averages every point over several sweeps, SINGLE over many readings; the numbers only change on a real change
-- HAM: BANDS button opens a band picker (since 0.1.4); the needle meter moves only the needle
+- USB for the Web App: `easy`, `ecap`, `ecapb`, `etap`, `ekey`, `lcdtest`; `capture` now big endian like other NanoVNAs (the screen mirror itself is still being worked on)
 
 **Everything else**
 - LCARS-style interface, 480 × 800 portrait, touch and three keys
@@ -27,7 +22,8 @@
 - SINGLE, MULTI, HAM (15–17 bands per IARU region), FREE (SWR, Smith, R/X, marker)
 - Calibration wizard (open, short, load) for three ranges at once
 - Favourite tile (hold 2 s), three themes, 180° rotation
-- Setup: CALL, IARU, THEME, BOOT
 - USB serial port with NanoVNA commands
+
+**Not for:** NanoVNA-F V2 Rev.C, NanoVNA-F V3, the first NanoVNA-F.
 
 **Not yet:** brightness, clock.
