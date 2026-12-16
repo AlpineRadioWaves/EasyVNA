@@ -4,6 +4,7 @@ let manifest = null;
 
 function flasherApplyLang() {
   if (manifest) $("version").textContent = t("version", manifest.version);
+  if (manifest && manifest.files.TNG) $("tng-version").textContent = "EasyVNA TNG " + manifest.files.TNG.version + " – " + manifest.files.TNG.file;
 }
 
 function log(msg) { const l = $("log"); l.textContent += msg + "\n"; l.scrollTop = l.scrollHeight; }
@@ -143,7 +144,55 @@ async function flash() {
   }
 }
 
+// ---- EasyVNA TNG (NanoVNA-F V2): its bootloader shows a USB drive and takes a file update.bin.
+// The browser cannot reach the drive by WebUSB, so the file is saved onto it with the save dialog
+// (File System Access API, Chrome / Edge), or downloaded as update.bin to be copied by hand.
+function tngStatus(msg, cls) { const s = $("tng-status"); s.textContent = msg; s.className = cls || ""; }
+async function tngWrite() {
+  const btn = $("tng-write");
+  btn.disabled = true;
+  $("tng-bar").style.width = "0";
+  try {
+    if (!manifest || !manifest.files.TNG) throw new Error("firmware.json");
+    const file = manifest.files.TNG.file;
+    tngStatus(t("st_load", file));
+    const r = await fetch("firmware/" + file, {cache: "no-store"});
+    if (!r.ok) throw new Error(file + ": HTTP " + r.status);
+    const data = await r.arrayBuffer();
+    $("tng-bar").style.width = "30%";
+    if ("showSaveFilePicker" in window) {
+      let h;
+      try {
+        h = await window.showSaveFilePicker({suggestedName: "update.bin", types: [{description: "Firmware", accept: {"application/octet-stream": [".bin"]}}]});
+      } catch (e) { tngStatus(t("tst_cancel")); return; }
+      if (h.name !== "update.bin") throw new Error(t("tst_name", h.name));
+      const w = await h.createWritable();
+      await w.write(data);
+      await w.close();
+      $("tng-bar").style.width = "100%";
+      tngStatus(t("tst_saved"), "ok");
+    } else {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([data], {type: "application/octet-stream"}));
+      a.download = "update.bin";
+      document.body.appendChild(a); a.click(); a.remove();
+      $("tng-bar").style.width = "100%";
+      tngStatus(t("tst_dl"), "ok");
+    }
+  } catch (e) {
+    tngStatus(t("e_fail", e.message || e), "err");
+  } finally { btn.disabled = false; }
+}
+function flasherDevice() {
+  const tng = document.querySelector("input[name=dev]:checked").value === "tng";
+  $("fl-dfu").hidden = tng;
+  $("fl-tng").hidden = !tng;
+}
+
 function flasherInit() {
+  $("tng-write").onclick = tngWrite;
+  document.querySelectorAll("input[name=dev]").forEach(r => { r.onchange = flasherDevice; });
+  flasherDevice();
   $("flash").onclick = flash;
   $("file").onchange = () => { document.querySelector("input[value=file]").checked = true; };
   if (!("usb" in navigator)) { $("nousb").hidden = false; $("flash").disabled = true; }

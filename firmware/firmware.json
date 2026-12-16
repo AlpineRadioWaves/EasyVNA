@@ -1,7 +1,23 @@
 {
   "version": "0.6.3",
   "files": {
-    "H":  {"file": "EasyVNA_H_v0.6.3.bin",  "cpu": "STM32F072", "flash_kb": 128, "name": "NanoVNA-H"},
-    "H4": {"file": "EasyVNA_H4_v0.6.3.bin", "cpu": "STM32F303", "flash_kb": 256, "name": "NanoVNA-H4"}
+    "H": {
+      "file": "EasyVNA_H_v0.6.3.bin",
+      "cpu": "STM32F072",
+      "flash_kb": 128,
+      "name": "NanoVNA-H"
+    },
+    "H4": {
+      "file": "EasyVNA_H4_v0.6.3.bin",
+      "cpu": "STM32F303",
+      "flash_kb": 256,
+      "name": "NanoVNA-H4"
+    },
+    "TNG": {
+      "file": "EasyVNA-TNG-FV2-0.1.0.bin",
+      "cpu": "AT32F403A",
+      "name": "NanoVNA-F V2",
+      "version": "0.1.0"
+    }
   }
 }

@@ -39,5 +39,6 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) sche
 
 applyLang();
 flasherInit();
+$("tng-to-flasher").onclick = () => { document.querySelector("input[name=dev][value=tng]").checked = true; flasherDevice(); };
 appInit();
 showTab();

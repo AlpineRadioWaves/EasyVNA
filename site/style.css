@@ -44,8 +44,8 @@ ol, ul { margin: 4px 0; padding-left: 22px; }
 /* flasher */
 label { display: block; padding: 6px 0; cursor: pointer; }
 input[type=radio], input[type=checkbox] { accent-color: var(--or); }
-#flash.big { display: block; width: 100%; padding: 14px; font-size: 20px; font-weight: 600; color: #111; background: var(--or); border: 0; border-radius: 8px; cursor: pointer; }
-#flash:disabled { background: #555; color: #999; cursor: default; }
+#flash.big, .flashbtn.big { display: block; width: 100%; padding: 14px; font-size: 20px; font-weight: 600; color: #111; background: var(--or); border: 0; border-radius: 8px; cursor: pointer; }
+#flash:disabled, .flashbtn:disabled { background: #555; color: #999; cursor: default; }
 .bar { height: 22px; background: #333; border-radius: 4px; overflow: hidden; margin: 12px 0 6px; }
 .bar.thin { height: 6px; margin: 8px 0 0; }
 .bar div { height: 100%; width: 0; background: var(--or); transition: width .2s; }
@@ -102,3 +102,5 @@ footer { text-align: center; color: var(--mut); font-size: 13px; padding: 10px 2
 .shots.tall img { height: 200px; }
 @media (max-width: 700px) { .shots.tall img { height: 150px; } .card.fw img { width: 90px; height: 120px; } .card.fw.tng img { height: 150px; } }
 .tabs { flex-wrap: wrap; }
+#tng-status { min-height: 24px; font-weight: 600; }
+#tng-status.ok { color: var(--ok); } #tng-status.err { color: var(--err); }
