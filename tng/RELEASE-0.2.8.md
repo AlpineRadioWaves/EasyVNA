@@ -1,6 +1,6 @@
 **EasyVNA TNG 0.2.8 for the NanoVNA-F V2 (Rev.D, AT32F403A)**
 
-> Version 0.1.4 was tested on a real NanoVNA-F V2 Rev.D; 0.2.8 builds on it. The bootloader is never changed; SYSJOINT's stock `update.bin` always gets you back.
+> Version 0.2.8 was tested on a real NanoVNA-F V2 Rev.D (the Web App screen mirror is still being worked on). The bootloader is never changed; SYSJOINT's stock `update.bin` always gets you back.
 
 **Install:** in the Web Flasher (https://alpineradiowaves.github.io/EasyVNA/#flasher, choose "NanoVNA-F V2"), or rename the .bin to `update.bin`, hold the middle key while switching on, copy it to the drive that appears, eject, power-cycle.
 

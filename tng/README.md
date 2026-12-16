@@ -4,7 +4,7 @@ An LCARS-style firmware for the **SYSJOINT NanoVNA-F V2** (4.3" touch screen, 48
 
 **Manual:** [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md) · PDF: [English](docs/EasyVNA_TNG_MANUAL_v0.2.8.pdf) · [Deutsch](docs/EasyVNA_TNG_HANDBUCH_v0.2.8.pdf)
 
-> **Version 0.2.8.** Version 0.1.4 was tested on a real NanoVNA-F V2 Rev.D; 0.2.8 adds the new MULTI, the SWR bar and calmer readings. The bootloader is never changed; SYSJOINT's stock firmware (`update.bin`) always gets you back.
+> **Version 0.2.8**, tested on a real NanoVNA-F V2 Rev.D (only the Web App screen mirror is still being worked on). The bootloader is never changed; SYSJOINT's stock firmware (`update.bin`) always gets you back.
 
 ![Screens of EasyVNA-TNG, drawn by the PC simulator](docs/screens.png)
 

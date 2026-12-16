@@ -7,8 +7,8 @@ EasyVNA TNG turns the NanoVNA-F V2 into an easy antenna analyzer with an LCARS-s
 portrait 480 × 800, big values, tiles instead of nested menus, operated by touch or with the three
 keys. EasyVNA TNG is licensed under the GNU GPL v3.
 
-> **Version 0.2.8.** Version 0.1.4 was tested on a real NanoVNA-F V2 Rev.D; 0.2.8 adds the new
-> MULTI, the SWR bar and calmer readings. The bootloader is never changed – the stock firmware
+> **Version 0.2.8**, tested on a real NanoVNA-F V2 Rev.D (only the Web App screen mirror is still
+> being worked on). The bootloader is never changed – the stock firmware
 > (`update.bin` from SYSJOINT) always gets you back.
 
 > Deutsche Version: [HANDBUCH.md](HANDBUCH.md) · For NanoVNA-H and H4 there is
