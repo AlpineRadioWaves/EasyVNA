@@ -116,8 +116,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 class NanoVNA {
   constructor(port) {
     this.port = port; this.q = new ByteQueue(); this.waiter = null; this.closed = false;
-    this.info = {easy: false, ecap: false, version: "", board: "", width: 320, height: 240};
+    this.info = {easy: false, ecap: false, tng: false, version: "", board: "", width: 320, height: 240};
     this.frameNo = null; this.lock = Promise.resolve();
+    this.model = "auto";                    // the user's choice in the Device list
   }
   // all device access goes through here, one after the other
   run(fn) { const p = this.lock.then(fn, fn); this.lock = p.catch(() => {}); return p; }
@@ -229,14 +230,25 @@ class NanoVNA {
       text = lines.join(" ");
     } catch (e) {}
     const easy = await this.command("easy");
-    const m = easy[0] && easy[0].match(/EasyVNA (\S+) (\d+) (\d+)/);
-    if (m) {
+    const t = easy[0] && easy[0].match(/EasyVNA-TNG (\S+) (\d+) (\d+)/);
+    const m = !t && easy[0] && easy[0].match(/EasyVNA (\S+) (\d+) (\d+)/);
+    if (t || this.model === "tng") {         // EasyVNA TNG on the NanoVNA-F V2: 480 x 800 portrait
+      i.easy = i.ecap = i.tng = true;
+      if (t) i.version = t[1];
+      i.width = t ? +t[2] : 480; i.height = t ? +t[3] : 800;
+      i.title = `EasyVNA TNG ${i.version}` + (i.board ? ` – ${i.board}` : "");
+      if (!t) i.old = true;                  // chosen by hand but the firmware does not say so: 0.2.2 or older
+    } else if (this.model === "other320" || this.model === "other480") {
+      i.easy = i.ecap = false;
+      i.width = this.model === "other480" ? 480 : 320; i.height = this.model === "other480" ? 320 : 240;
+      i.title = i.version || i.board || "NanoVNA";
+    } else if (m) {
       i.easy = true; i.version = m[1]; i.width = +m[2]; i.height = +m[3];
       const v = i.version.split(".").map(Number);
       i.ecap = (v[0] * 10000 + v[1] * 100 + (v[2] || 0)) >= 601;
       i.title = `EasyVNA ${i.version}` + (i.board ? ` (${i.board})` : "");
     } else {
-      const big = /H4|H 4/.test(text);
+      const big = this.model === "h4" || (this.model !== "h" && /H4|H 4/.test(text));
       i.width = big ? 480 : 320; i.height = big ? 320 : 240;
       i.title = i.version || i.board || "NanoVNA";
     }
@@ -529,6 +541,8 @@ function appInit() {
   // ---------- connect bar
   $("a-connect").onclick = () => app.dev ? disconnect() : connectSerial();
   $("a-demo").onclick = () => app.dev ? null : connectDev(new DemoVNA());
+  const ms = $("a-model"); ms.value = st("model", "auto"); if (!ms.value) ms.value = "auto";
+  ms.onchange = () => { sv("model", ms.value); if (app.dev && !(app.dev instanceof DemoVNA)) appStatus("Device type changed: disconnect and connect again to use it."); };
   if (!("serial" in navigator)) { $("a-noserial").hidden = false; $("a-connect").disabled = true; }
   else navigator.serial.addEventListener("disconnect", () => { if (app.dev && !(app.dev instanceof DemoVNA)) lost("USB disconnected"); });
   // ---------- sub tabs
@@ -612,7 +626,9 @@ async function connectSerial() {
   let port;
   try { port = await navigator.serial.requestPort({filters: [{usbVendorId: 0x0483, usbProductId: 0x5740}]}); }
   catch (e) { return; }                                   // chooser closed
-  connectDev(new NanoVNA(port));
+  const dev = new NanoVNA(port);
+  dev.model = $("a-model").value;
+  connectDev(dev);
 }
 async function connectDev(dev) {
   $("a-connect").disabled = $("a-demo").disabled = true;
@@ -628,7 +644,9 @@ async function connectDev(dev) {
   app.dev = dev;
   dev.onlost = () => lost("connection lost");
   setConnected(true);
-  appStatus(dev.info.easy ? "Connected: " + dev.info.title
+  if (dev.info.tng && dev.info.old)
+    appStatus("Connected as EasyVNA TNG, but the firmware does not report itself: screen mirror and remote control need EasyVNA TNG 0.2.3 or later. Measuring works.", "err");
+  else appStatus(dev.info.easy ? "Connected: " + dev.info.title
                           : "Connected. This firmware is not EasyVNA 0.6.3+: screen only, no remote control.", dev.info.easy ? "ok" : "");
   scheduleFrame(200);
 }
@@ -652,6 +670,18 @@ function setConnected(on) {
   const remote = on && app.dev.info.easy;
   document.querySelectorAll("[data-key]").forEach(b => b.disabled = !remote);
   $("a-screen").classList.toggle("remote", remote);
+  // EasyVNA TNG has three keys: left, middle (short / long) and right
+  const tng = on && app.dev.info.tng;
+  const lab = tng ? {left: "◀", ok: "MIDDLE", right: "▶", back: "MIDDLE LONG"} : {left: "◀", ok: "OK", right: "▶", back: "BACK"};
+  document.querySelectorAll("[data-key]").forEach(b => {
+    const k = b.dataset.key;
+    if (lab[k]) b.textContent = lab[k];
+    b.hidden = tng && (k === "minus" || k === "plus");
+  });
+  $("a-keys-h").textContent = tng ? "Device keys" : "Stick keys";
+  $("a-keys-p").innerHTML = tng ? "Click = tap, hold = press and hold (2 s = favourite).<br>Keys: arrows, Enter = middle, Esc = middle long (main menu)"
+                                : "Click = tap, hold = press and hold, wheel = + / −.<br>Keys: arrows, Enter = OK, Esc = BACK";
+  if (tng && +$("a-zoom").value > 1) $("a-zoom").value = "1";   // 480 x 800 is big enough at 1×
   $("m-sweep").disabled = !on || app.running; $("m-cont").disabled = !on;
   if (!on) { app.running = false; $("m-bar").style.width = "0"; }
   if (on) sizeScreen();

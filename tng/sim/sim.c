@@ -23,11 +23,29 @@ static void put(int x, int y, uint16_t c) {
   if (flipped) { x = LCD_W - 1 - x; y = LCD_H - 1 - y; }
   fb[y][x] = c;
 }
-void fill(int x, int y, int w, int h, uint16_t c) { for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) put(x + i, y + j, c); }
-void lcd_blit(int x, int y, int w, int h, const uint16_t *px) { for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) put(x + i, y + j, *px++); }
+uint32_t lcd_gen;
+int lcd_read_fmt = -1;
+void fill(int x, int y, int w, int h, uint16_t c) { lcd_gen++; for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) put(x + i, y + j, c); }
+void lcd_blit(int x, int y, int w, int h, const uint16_t *px) { lcd_gen++; for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) put(x + i, y + j, *px++); }
 void lcd_blit_swapped(int x, int y, int w, int h, const uint16_t *px) { for (int j = 0; j < h; j++) for (int i = 0; i < w; i++, px++) put(x + i, y + j, (uint16_t)((*px >> 8) | (*px << 8))); }
 void lcd_set_flip(int on) { flipped = on; }
-int lcd_read(int x, int y, int w, int h, uint16_t *px) { for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) *px++ = fb[y + j][x + i]; return 1; }
+/* the panel's memory as it reads back: the turned picture comes back turned again */
+static uint16_t get(int x, int y) { if (flipped) { x = LCD_W - 1 - x; y = LCD_H - 1 - y; } return fb[y][x]; }
+int lcd_read(int x, int y, int w, int h, uint16_t *px) {
+  if (lcd_read_fmt < 0) return 0;
+  for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) *px++ = get(x + i, y + j);
+  return 1;
+}
+/* behaves like the OTM8009A: R G B bytes, three words for two pixels */
+int lcd_read_raw(int x, int y, int w, int h, uint16_t *wd, int n) {
+  uint8_t by[64]; int k = 0;
+  for (int j = 0; j < h; j++) for (int i = 0; i < w && k < 60; i++) {
+    uint16_t c = get(x + i, y + j);
+    by[k++] = (uint8_t)((c >> 11) << 3); by[k++] = (uint8_t)(((c >> 5) & 63) << 2); by[k++] = (uint8_t)((c & 31) << 3);
+  }
+  for (int i = 0; i < n; i++) wd[i] = (uint16_t)((2 * i + 1 < k) ? (by[2 * i] << 8 | by[2 * i + 1]) : 0);
+  return n;
+}
 void lcd_init(void) {}
 
 /* ---------------- time ---------------- */
@@ -96,13 +114,16 @@ int rf_measure_s11(cf_t *g, uint32_t n) {
   return 1;
 }
 
-/* ---------------- USB: not here ---------------- */
+/* ---------------- USB: stdin / stdout in --serve mode, else nothing ---------------- */
+#include <unistd.h>
+#include <fcntl.h>
+static int serve;
 void usb_init(void) {}
-void usb_poll(void) {}
+void usb_poll(void) { if (serve) fflush(stdout); }
 bool usb_configured(void) { return true; }
-int usb_read(uint8_t *b, int m) { return 0; }
-void usb_write(const void *b, int l) {}
-void usb_puts(const char *s) {}
+int usb_read(uint8_t *b, int m) { if (!serve) return 0; int n = (int)read(0, b, (size_t)m); return n > 0 ? n : 0; }
+int usb_write(const void *b, int l) { if (serve) fwrite(b, 1, (size_t)l, stdout); return 1; }
+void usb_puts(const char *s) { usb_write(s, (int)strlen(s)); }
 
 /* ---------------- script ---------------- */
 static const char *outdir = ".";
@@ -130,6 +151,18 @@ static void side(int i) { tap(38, 150 + 88 * i); }
 static void tile(int i) { tap(188 + (i & 1) * 188, 204 + (i >> 1) * 188); }
 
 int main(int argc, char **argv) {
+  if (argc > 1 && !strcmp(argv[1], "--serve")) {
+    /* the USB command line on stdin/stdout, the device running: for testing the Web App */
+    serve = 1;
+    fcntl(0, F_SETFL, fcntl(0, F_GETFL) | O_NONBLOCK);
+    memset(sim_flash, 0xFF, sizeof sim_flash);
+    cfg_load();
+    cfg.touch_ok = 1; cfg.touch[0] = 0; cfg.touch[1] = 60; cfg.touch[2] = 360; cfg.touch[3] = 150; cfg.touch[4] = 500;
+    cfg.region = 1; strcpy(cfg.call, "OE4JHW");
+    cfg_save();
+    input_init(); ui_init();
+    for (;;) { ui_task(); clk++; usleep(100); }
+  }
   if (argc > 1) outdir = argv[1];
   memset(sim_flash, 0xFF, sizeof sim_flash);
   cfg_load();

@@ -8,7 +8,7 @@
 #include "board/hw.h"
 #include "board/rf.h"
 
-#define TNG_VERSION "0.2.2"
+#define TNG_VERSION "0.2.3"
 #define TNG_VERSION_SHORT "V 0.2"
 
 #define FREQ_MIN 50000u
@@ -81,6 +81,7 @@ enum { EV_NONE = 0, EV_KEY_LEFT, EV_KEY_RIGHT, EV_KEY_MID, EV_KEY_MID_LONG,
 typedef struct { int type, x, y; uint32_t held_ms; } event_t;
 void input_init(void);
 event_t input_poll(void);                        /* one event, or EV_NONE */
+void input_inject(int type, int x, int y, uint32_t held_ms);   /* a key or touch from the USB remote control */
 bool touch_pressed(int *x, int *y);              /* current position, screen pixels (after flip) */
 void touch_calibrate(void);                      /* full-screen three-target routine */
 void input_set_flip(int on);

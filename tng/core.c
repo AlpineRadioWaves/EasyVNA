@@ -334,10 +334,28 @@ static int last_keys, t_down, t_x, t_y, t_hold_sent, mid_long_sent;
 static uint32_t key_ts, mid_t0, t_t0;
 void input_init(void) { last_keys = keys_now(); key_ts = now_ms(); }
 
+/* events from the USB remote control (etap / ekey), handed out before the real ones */
+static event_t inj[8];
+static int inj_h, inj_t;
+static uint32_t inj_due;                          /* the next one is not given out before this time */
+void input_inject(int type, int x, int y, uint32_t held_ms) {
+  int nh = (inj_h + 1) % 8;
+  if (nh == inj_t) return;
+  inj[inj_h].type = type; inj[inj_h].x = x; inj[inj_h].y = y; inj[inj_h].held_ms = held_ms;
+  inj_h = nh;
+}
 event_t input_poll(void) {
   event_t e = {EV_NONE, 0, 0, 0};
   uint32_t now = now_ms();
   idle_hook();
+  if (inj_t != inj_h && (int32_t)(now - inj_due) >= 0) {
+    e = inj[inj_t]; inj_t = (inj_t + 1) % 8;
+    /* a remote press is held as long as the mouse button was: DOWN carries that time; a hold
+       (2 s, for the favourite tile) comes as its own event after 2 s */
+    if (e.type == EV_TOUCH_DOWN) { inj_due = now + (e.held_ms > 2000 ? 2000 : e.held_ms); e.held_ms = 0; }
+    else if (e.type == EV_TOUCH_HOLD) inj_due = now + 200;
+    return e;
+  }
   /* keys: 20 ms debounce; middle key long (0.6 s) is its own event */
   if (now - key_ts >= 20) {
     int k = keys_now(), down = k & ~last_keys, up = last_keys & ~k;

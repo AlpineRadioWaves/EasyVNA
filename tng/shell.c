@@ -9,6 +9,7 @@
 #include "usb.h"
 #include "core.h"
 #include "ui.h"
+#include "gfx.h"
 
 static char line[96];
 static int line_n;
@@ -50,6 +51,96 @@ static uint32_t parse_freq(const char *s) {
   return (uint32_t)v;
 }
 
+/* ---- screen copy for the PC (Web App, EasyVNA Desktop) ---- */
+/* Find out how the panel hands pixels back: draw four known pixels in the top left corner, read
+   them back raw, and see which way of unpacking gives them again. The screen is drawn anew after. */
+static const uint16_t probe[4] = {0xF800, 0x07E0, 0x001F, 0xFFFF};
+static uint16_t probe_raw[12];
+static int decode_ok(int fmt) {
+  int pack = fmt & 3, sw = fmt & 4;
+  const uint16_t *w = probe_raw;
+  for (int i = 0; i < 4; i++) {
+    uint8_t r, g, b;
+    if (pack == 1) {
+      uint16_t v = w[i];
+      if (sw) v = (uint16_t)((v & 0x07E0) | (v >> 11) | (v << 11));
+      if (v != probe[i]) return 0;
+      continue;
+    }
+    if (pack == 2) { r = w[2 * i] >> 8; g = w[2 * i] & 0xFF; b = w[2 * i + 1] >> 8; }
+    else {
+      const uint16_t *q = w + (i / 2) * 3;
+      if (i & 1) { r = q[1] & 0xFF; g = q[2] >> 8; b = q[2] & 0xFF; }
+      else { r = q[0] >> 8; g = q[0] & 0xFF; b = q[1] >> 8; }
+    }
+    uint16_t v = sw ? RGB(b, g, r) : RGB(r, g, b);
+    if (v != probe[i]) return 0;
+  }
+  return 1;
+}
+static void read_probe(void) {
+  lcd_blit(0, 0, 4, 1, probe);
+  lcd_read_raw(0, 0, 4, 1, probe_raw, 12);
+  static const int order[6] = {0, 1, 2, 4, 5, 6};
+  lcd_read_fmt = -2;
+  for (int k = 0; k < 6; k++) if (decode_ok(order[k])) { lcd_read_fmt = order[k]; break; }
+  ui_request_redraw();
+}
+static bool screen_ready(void) {
+  if (lcd_read_fmt == -1) read_probe();
+  return lcd_read_fmt >= 0;
+}
+static void out_hex4(uint16_t v) { char b[6]; fmt_hex(b, v, 4); out(b); }
+static void cmd_lcdtest(void) {
+  read_probe();
+  out("lcd id "); out_hex4(lcd_id[0]); out(" "); out_hex4(lcd_id[1]); out(" "); out_hex4(lcd_id[2]); out("\r\n");
+  out("raw");
+  for (int i = 0; i < 12; i++) { out(" "); out_hex4(probe_raw[i]); }
+  out("\r\nformat "); out(lcd_read_fmt >= 0 ? "" : "none ");
+  char b[12]; fmt_int(b, lcd_read_fmt); out(b); out("\r\n");
+}
+static uint16_t cap_row[LCD_W];
+/* plain: 480 x 800, RGB565 big endian (as NanoVNA's "capture") */
+static void cmd_capture(void) {
+  bool ok = screen_ready();
+  for (int y = 0; y < LCD_H; y++) {
+    if (ok) lcd_read(0, y, LCD_W, 1, cap_row); else for (int x = 0; x < LCD_W; x++) cap_row[x] = 0;
+    for (int x = 0; x < LCD_W; x++) cap_row[x] = (uint16_t)((cap_row[x] >> 8) | (cap_row[x] << 8));
+    if (!usb_write(cap_row, sizeof cap_row)) return;     /* the PC stopped reading */
+  }
+}
+/* "ecap [last]" as EasyVNA H: "<frame> 0" when nothing was drawn since frame <last>, else
+   "<frame> 1" and the screen PackBits-packed (c & 0x80: (c & 0x7F) + 1 times the next pixel,
+   else c + 1 pixels follow), pixels big endian */
+static uint8_t cap_pack[LCD_W * 2 + LCD_W / 64 + 8];
+static int rle_pack(const uint16_t *p, int n, uint8_t *o) {
+  uint8_t *s = o;
+  int i = 0;
+  while (i < n) {
+    int r = 1;
+    while (i + r < n && r < 128 && p[i + r] == p[i]) r++;
+    if (r >= 2) { *o++ = (uint8_t)(0x80 | (r - 1)); *o++ = (uint8_t)(p[i] >> 8); *o++ = (uint8_t)p[i]; i += r; continue; }
+    int l = 1;
+    while (i + l < n && l < 128 && !(i + l + 1 < n && p[i + l] == p[i + l + 1])) l++;
+    *o++ = (uint8_t)(l - 1);
+    for (int k = 0; k < l; k++) { *o++ = (uint8_t)(p[i + k] >> 8); *o++ = (uint8_t)p[i + k]; }
+    i += l;
+  }
+  return (int)(o - s);
+}
+static void cmd_ecap(int argc, char *argv[]) {
+  bool ok = screen_ready();
+  uint16_t fr = (uint16_t)lcd_gen;
+  char b[12];
+  fmt_int(b, fr); out(b);
+  if (argc > 1 && (uint16_t)atoi(argv[1]) == fr) { out(" 0\r\n"); return; }
+  out(" 1\r\n");
+  for (int y = 0; y < LCD_H; y++) {
+    if (ok) lcd_read(0, y, LCD_W, 1, cap_row); else for (int x = 0; x < LCD_W; x++) cap_row[x] = 0;
+    if (!usb_write(cap_pack, rle_pack(cap_row, LCD_W, cap_pack))) return;
+  }
+}
+
 static void cmd_info(void) {
   out("EasyVNA-TNG " TNG_VERSION "\r\n");
   out("Board: NanoVNA-F V2 (AT32F403A)\r\n");
@@ -75,7 +166,7 @@ static void measure_shell(void) {
 static void run(char *argv[], int argc) {
   const char *c = argv[0];
   if (!strcmp(c, "help")) {
-    out("commands: info version sweep scan data frequencies pause resume callsign capture touchcal reset\r\n");
+    out("commands: info version sweep scan data frequencies pause resume callsign capture ecap easy etap ekey lcdtest touchcal reset\r\n");
   } else if (!strcmp(c, "version")) {
     out(TNG_VERSION "\r\n");
   } else if (!strcmp(c, "info")) {
@@ -133,12 +224,29 @@ static void run(char *argv[], int argc) {
     }
     out(cfg.call); out("\r\n");
   } else if (!strcmp(c, "capture")) {
-    /* 480 x 800 pixels, RGB565 little endian, row by row (experimental: reads the panel back) */
-    static uint16_t row[LCD_W];
-    for (int y = 0; y < LCD_H; y++) {
-      lcd_read(0, y, LCD_W, 1, row);
-      usb_write(row, sizeof row);
-    }
+    cmd_capture();
+  } else if (!strcmp(c, "ecap")) {
+    cmd_ecap(argc, argv);
+  } else if (!strcmp(c, "lcdtest")) {
+    cmd_lcdtest();
+  } else if (!strcmp(c, "easy")) {
+    /* for the Web App and EasyVNA Desktop: name, version, screen size */
+    out("EasyVNA-TNG " TNG_VERSION " 480 800\r\n");
+  } else if (!strcmp(c, "etap")) {
+    if (argc < 3) { out("usage: etap x y [ms]\r\n"); return; }
+    int x = atoi(argv[1]), y = atoi(argv[2]), ms = argc > 3 ? atoi(argv[3]) : 100;
+    if (ms < 40) ms = 40;
+    input_inject(EV_TOUCH_DOWN, x, y, (uint32_t)ms);
+    if (ms >= 2000) { input_inject(EV_TOUCH_HOLD, x, y, 2000); input_inject(EV_TOUCH_UP, x, y, 0xFFFFFFFFu); }
+    else input_inject(EV_TOUCH_UP, x, y, (uint32_t)ms);
+  } else if (!strcmp(c, "ekey")) {
+    /* the three keys; the names of EasyVNA H work too */
+    const char *k = argc > 1 ? argv[1] : "";
+    int t = !strcmp(k, "left") || !strcmp(k, "minus") ? EV_KEY_LEFT
+          : !strcmp(k, "right") || !strcmp(k, "plus") ? EV_KEY_RIGHT
+          : !strcmp(k, "mid") || !strcmp(k, "ok") ? EV_KEY_MID
+          : !strcmp(k, "long") || !strcmp(k, "back") ? EV_KEY_MID_LONG : 0;
+    if (t) input_inject(t, 0, 0, 0); else out("keys: left mid right long (or minus ok plus back)\r\n");
   } else if (!strcmp(c, "touchcal")) {
     touch_calibrate();
     ui_request_redraw();

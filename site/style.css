@@ -62,6 +62,8 @@ button.on { background: var(--or); color: #111; border-color: var(--or); }
 input, select { background: #0d0d0d; color: var(--tx); border: 1px solid #444; border-radius: 4px; padding: 4px 6px; font: inherit; font-size: 14px; }
 input:focus, select:focus { border-color: var(--or); outline: none; }
 .appbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.appbar .model { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; }
+.appbar .model select { max-width: 230px; }
 .appbar .device { color: var(--or); font-weight: 700; margin-left: 6px; }
 .appbar .spacer { flex: 1; }
 .subtabs { display: flex; gap: 4px; }

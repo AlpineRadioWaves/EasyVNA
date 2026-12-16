@@ -273,7 +273,9 @@ void lcd_init(void) {
   delay_ms(10);
 }
 
+uint32_t lcd_gen;
 static void lcd_window(int x, int y, int w, int h) {
+  lcd_gen++;
   int x1 = x + w - 1, y1 = y + h - 1;
   lcd_reg(0x2A00, x >> 8); lcd_reg(0x2A01, x & 0xFF); lcd_reg(0x2A02, x1 >> 8); lcd_reg(0x2A03, x1 & 0xFF);
   lcd_reg(0x2B00, y >> 8); lcd_reg(0x2B01, y & 0xFF); lcd_reg(0x2B02, y1 >> 8); lcd_reg(0x2B03, y1 & 0xFF);
@@ -380,18 +382,50 @@ void lcd_blit(int x, int y, int w, int h, const uint16_t *px) {
 }
 /* EasyVNA-TNG: picture turned by 180 degrees (both mirror bits of the memory access register) */
 void lcd_set_flip(int on) { lcd_reg(0x3600, on ? 0xC0 : 0x00); }
-/* EasyVNA-TNG: read back a band of pixels (OTM8009A / NT35510: memory read 2E00, one dummy word,
-   then pixels as R G B bytes packed two per word). Returns 0 if not supported. */
-int lcd_read(int x, int y, int w, int h, uint16_t *px) {
+/* EasyVNA-TNG: read back pixels for the USB screen copy. Panels hand them back in different ways
+   (OTM8009A / NT35510 at 16 bits per pixel: R G B bytes packed two pixels to three words; others one
+   word per pixel, or two words per pixel), so shell.c tries which one gives back what it drew and
+   sets lcd_read_fmt: bits 0-1 the packing (0 three words per two pixels, 1 RGB565, 2 two words per
+   pixel), bit 2 red and blue swapped. Reading needs a much slower bus than writing. */
+int lcd_read_fmt = -1;
+static void bus_slow(uint32_t *keep) { *keep = FSMC_BTR1; FSMC_BTR1 = 0x0FFFFFFF; }   /* about 1 us a read, long turn-around */
+static void bus_fast(uint32_t keep) { FSMC_BTR1 = keep; }
+int lcd_read_raw(int x, int y, int w, int h, uint16_t *words, int n) {
+  uint32_t g = lcd_gen, keep;
   lcd_window(x, y, w, h);
+  bus_slow(&keep);
   LCD_CMD = 0x2E00;
   (void)LCD_DAT;                                      /* dummy read */
+  for (int i = 0; i < n; i++) words[i] = LCD_DAT;
+  bus_fast(keep);
+  lcd_gen = g;                                        /* reading draws nothing */
+  return n;
+}
+int lcd_read(int x, int y, int w, int h, uint16_t *px) {
+  if (lcd_read_fmt < 0) return 0;
+  uint32_t g = lcd_gen, keep;
+  int pack = lcd_read_fmt & 3, sw = lcd_read_fmt & 4;
+  lcd_window(x, y, w, h);
+  bus_slow(&keep);
+  LCD_CMD = 0x2E00;
+  (void)LCD_DAT;
   int n = w * h;
-  for (int i = 0; i < n; i += 2) {
-    uint16_t a = LCD_DAT, b = LCD_DAT, c = LCD_DAT;   /* R0G0 B0R1 G1B1 */
-    px[i] = RGB(a >> 8, a & 0xFF, b >> 8);
-    if (i + 1 < n) px[i + 1] = RGB(b & 0xFF, c >> 8, c & 0xFF);
+  for (int i = 0; i < n; i++) {
+    uint8_t r, gg, b;
+    if (pack == 1) { uint16_t v = LCD_DAT; px[i] = v; if (sw) px[i] = (uint16_t)((v & 0x07E0) | (v >> 11) | (v << 11)); continue; }
+    if (pack == 2) { uint16_t a = LCD_DAT, c = LCD_DAT; r = a >> 8; gg = a & 0xFF; b = c >> 8; }
+    else {
+      uint16_t a = LCD_DAT, c = LCD_DAT;              /* R0G0 B0R1 */
+      r = a >> 8; gg = a & 0xFF; b = c >> 8;
+      px[i] = sw ? RGB(b, gg, r) : RGB(r, gg, b);
+      if (++i >= n) break;
+      uint16_t d = LCD_DAT;                           /* G1B1 */
+      r = c & 0xFF; gg = d >> 8; b = d & 0xFF;
+    }
+    px[i] = sw ? RGB(b, gg, r) : RGB(r, gg, b);
   }
+  bus_fast(keep);
+  lcd_gen = g;
   return 1;
 }
 

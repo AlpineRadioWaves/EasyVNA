@@ -286,20 +286,21 @@ int usb_read(uint8_t *buf, int max) {
   while (n < max && rx_t != rx_h) { buf[n++] = rxbuf[rx_t]; rx_t = (uint16_t)((rx_t + 1) % RXB); }
   return n;
 }
-void usb_write(const void *buf, int len) {
+int usb_write(const void *buf, int len) {
   const uint8_t *p = (const uint8_t *)buf;
-  if (!configured) return;
+  if (!configured) return 0;
   uint32_t t = now_ms();
   while (len > 0) {
     uint16_t nh = (uint16_t)((tx_h + 1) % TXB);
     if (nh == tx_t) {                         /* full: let the host take some */
       usb_poll();
-      if (!configured || now_ms() - t > 500) return;
+      if (!configured || now_ms() - t > 500) return 0;
       continue;
     }
     txbuf[tx_h] = *p++; tx_h = nh; len--;
     t = now_ms();
   }
   usb_poll();
+  return 1;
 }
 void usb_puts(const char *s) { usb_write(s, (int)strlen(s)); }

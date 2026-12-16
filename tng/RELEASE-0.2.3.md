@@ -1,12 +1,13 @@
-**EasyVNA TNG 0.2.2 for the NanoVNA-F V2 (Rev.D, AT32F403A)**
+**EasyVNA TNG 0.2.3 for the NanoVNA-F V2 (Rev.D, AT32F403A)**
 
-> Version 0.1.4 was tested on a real NanoVNA-F V2 Rev.D; 0.2.2 builds on it. The bootloader is never changed; SYSJOINT's stock `update.bin` always gets you back.
+> Version 0.1.4 was tested on a real NanoVNA-F V2 Rev.D; 0.2.3 builds on it. The bootloader is never changed; SYSJOINT's stock `update.bin` always gets you back.
 
 **Install:** in the Web Flasher (https://alpineradiowaves.github.io/EasyVNA/#flasher, choose "NanoVNA-F V2"), or rename the .bin to `update.bin`, hold the middle key while switching on, copy it to the drive that appears, eject, power-cycle.
 
 **New in 0.2.x**
 - MULTI: all bands on one screen, HF (160–10 m with the 11 m CB band) or VHF/UHF (6 m–13 cm of the IARU region) – lowest SWR, a short bar and the frequency of the minimum per band; tap a band to open it in HAM, BACK returns to MULTI
 - HAM: 33 cm in IARU region 2
+- Web App: screen mirror and remote control work with EasyVNA TNG (choose "EasyVNA TNG" under Device, or Auto); new USB commands `easy`, `ecap`, `etap`, `ekey`, `lcdtest`; `capture` now big endian like other NanoVNAs
 - Larger readouts: Z, |Z|, RL, L/C and phase in SINGLE, FREE and HAM are shown in a bigger font
 - SWR display in HAM and SINGLE: tap the value to change digits → needle → wide bar
 - Calmer readings: HAM averages every point over several sweeps, SINGLE over many readings; the numbers only change on a real change

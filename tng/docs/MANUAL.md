@@ -1,13 +1,13 @@
 # EasyVNA TNG – Manual
 
-**Version 0.2.2** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
+**Version 0.2.3** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG turns the NanoVNA-F V2 into an easy antenna analyzer with an LCARS-style interface:
 portrait 480 × 800, big values, tiles instead of nested menus, operated by touch or with the three
 keys. EasyVNA TNG is licensed under the GNU GPL v3.
 
-> **Version 0.2.2.** Version 0.1.4 was tested on a real NanoVNA-F V2 Rev.D; 0.2.2 adds the new
+> **Version 0.2.3.** Version 0.1.4 was tested on a real NanoVNA-F V2 Rev.D; 0.2.3 adds the new
 > MULTI, the SWR bar and calmer readings. The bootloader is never changed – the stock firmware
 > (`update.bin` from SYSJOINT) always gets you back.
 
@@ -63,7 +63,7 @@ The NanoVNA-F V2 has its own bootloader: it appears on the PC as a USB drive and
 
 ### By hand
 
-1. Download `EasyVNA-TNG-FV2-0.2.2.bin` and rename it to **`update.bin`**
+1. Download `EasyVNA-TNG-FV2-0.2.3.bin` and rename it to **`update.bin`**
    (on Windows, turn on file extensions first, otherwise you get `update.bin.bin`).
 2. Hold the middle key, connect USB, switch on.
 3. Copy `update.bin` to the drive, eject it, switch off and on.
@@ -313,8 +313,27 @@ NanoVNA-style command line (prompt `ch> `):
 | `scan start stop [points] [mask]` | measure and print (mask 1 = frequency, 2 = S11, 4 = S21) |
 | `pause`, `resume` | stop / continue measuring on the device |
 | `callsign [text]` | read / set the callsign |
-| `capture` | the screen as 480 × 800 RGB565 (experimental) |
+| `capture` | the screen as 480 × 800 RGB565, big endian |
+| `ecap [frame]` | the screen packed, only when something changed (for the Web App) |
+| `easy` | answers `EasyVNA-TNG <version> 480 800` (how the Web App knows the device) |
+| `etap x y [ms]` | tap the screen (remote control) |
+| `ekey left\|mid\|right\|long` | press a key (`long` = middle key held) |
+| `lcdtest` | checks how the screen hands pixels back (for screen copy trouble) |
 | `touchcal`, `reset` | touch calibration / restart |
+
+### Web App: the screen on the PC, and measuring
+
+At https://alpineradiowaves.github.io/EasyVNA/#app (Chrome or Edge) choose
+"EasyVNA TNG (NanoVNA-F V2)" (or "Auto") under **Device** and click **Connect**:
+
+- **Screen Mirror** shows the screen live (480 × 800). Click = tap, press and hold = hold
+  (2 s = favourite). The buttons ◀ / MIDDLE / ▶ / MIDDLE LONG are the three keys.
+- **Measure** measures over USB (up to 2001 points, in pieces of 101) and shows SWR, Smith, Z,
+  return loss; save as S1P, S2P, CSV or PNG.
+
+For the screen copy the firmware reads the screen back. The first time it checks with four
+pixels in the top left corner how the screen hands them back; the screen is drawn again after.
+If the picture in the Web App stays black, please send the answer to `lcdtest`.
 
 The USB part is the least tried part of this version.
 

@@ -1,6 +1,6 @@
 # EasyVNA TNG – Handbuch
 
-**Version 0.2.2** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
+**Version 0.2.3** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG macht aus dem NanoVNA-F V2 einen einfach bedienbaren Antennenanalysator mit
@@ -8,7 +8,7 @@ einer Oberfläche im LCARS-Stil: Hochformat 480 × 800, große Werte, Kacheln st
 verschachtelter Menüs, bedienbar per Touch oder mit den drei Tasten. EasyVNA TNG steht unter
 der GNU GPL v3.
 
-> **Version 0.2.2.** Die Version 0.1.4 wurde auf einem echten NanoVNA-F V2 Rev.D getestet; 0.2.2
+> **Version 0.2.3.** Die Version 0.1.4 wurde auf einem echten NanoVNA-F V2 Rev.D getestet; 0.2.3
 > bringt das neue MULTI, die Balkenanzeige und ruhigere Werte. Der Bootloader wird nie verändert –
 > mit der Original-Firmware (`update.bin` von SYSJOINT) kommst du jederzeit zurück.
 
@@ -64,7 +64,7 @@ Datei `update.bin` übernimmt. **Der Bootloader selbst wird nie verändert.**
 
 ### Von Hand
 
-1. `EasyVNA-TNG-FV2-0.2.2.bin` herunterladen und in **`update.bin`** umbenennen
+1. `EasyVNA-TNG-FV2-0.2.3.bin` herunterladen und in **`update.bin`** umbenennen
    (unter Windows zuerst die Dateiendungen einblenden, sonst entsteht `update.bin.bin`).
 2. Mittlere Taste halten, USB anstecken, einschalten.
 3. `update.bin` auf das Laufwerk kopieren, auswerfen, aus- und einschalten.
@@ -317,8 +317,27 @@ einer Befehlszeile im NanoVNA-Stil (Prompt `ch> `):
 | `scan start stop [punkte] [maske]` | messen und ausgeben (Maske 1 = Frequenz, 2 = S11, 4 = S21) |
 | `pause`, `resume` | Messung am Gerät anhalten / weiter |
 | `callsign [text]` | Rufzeichen lesen / setzen |
-| `capture` | Bildschirm als 480 × 800 RGB565 (experimentell) |
+| `capture` | Bildschirm als 480 × 800 RGB565, Big Endian |
+| `ecap [bild]` | Bildschirm gepackt, nur wenn sich etwas geändert hat (für die Web App) |
+| `easy` | meldet `EasyVNA-TNG <version> 480 800` (so erkennt die Web App das Gerät) |
+| `etap x y [ms]` | Tippen auf den Schirm (Fernbedienung) |
+| `ekey left\|mid\|right\|long` | Taste drücken (`long` = mittlere Taste lang) |
+| `lcdtest` | prüft, wie das Display Pixel zurückliefert (Fehlersuche Bildschirmkopie) |
 | `touchcal`, `reset` | Touch-Kalibrierung / Neustart |
+
+### Web App: Bildschirm am PC und Messen
+
+Auf https://alpineradiowaves.github.io/EasyVNA/#app (Chrome oder Edge) unter **Device**
+„EasyVNA TNG (NanoVNA-F V2)“ wählen (oder „Auto“) und **Connect** klicken:
+
+- **Screen Mirror** zeigt den Bildschirm live (480 × 800). Klick = Tippen, gedrückt halten =
+  halten (2 s = Favorit). Die Knöpfe ◀ / MIDDLE / ▶ / MIDDLE LONG sind die drei Tasten.
+- **Measure** misst über USB (bis 2001 Punkte, in Stücken zu 101) und zeigt SWR, Smith, Z,
+  Rückflussdämpfung; Speichern als S1P, S2P, CSV oder PNG.
+
+Für die Bildschirmkopie liest die Firmware das Display zurück. Beim ersten Mal prüft sie mit vier
+Pixeln links oben, wie das Display sie zurückgibt; der Schirm wird danach neu gezeichnet. Bleibt
+das Bild in der Web App schwarz, bitte die Antwort auf `lcdtest` schicken.
 
 Der USB-Teil ist der am wenigsten erprobte Teil dieser Version.
 

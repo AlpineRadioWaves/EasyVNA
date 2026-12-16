@@ -317,7 +317,7 @@ const SITE = {
     ov_browser: "Web Flasher und Web App laufen in Google Chrome, Microsoft Edge und anderen Chromium-Browsern am PC.",
     app_nosupport_h: "Browser wird nicht unterstützt",
     app_nosupport: "Die Web App braucht Web Serial. Bitte Chrome oder Edge am PC verwenden – oder das PC-Programm. Das Demo-Gerät funktioniert trotzdem.",
-    app_hint: "NanoVNA einschalten, per USB verbinden, „Connect“ klicken und das Gerät wählen. Fernbedienung ab Firmware 0.6.3. Die Bedienelemente sind englisch wie am Gerät.",
+    app_hint: "NanoVNA einschalten, per USB verbinden, „Connect“ klicken und das Gerät wählen. Fernbedienung ab Firmware 0.6.3, EasyVNA TNG ab 0.2.3. Die Bedienelemente sind englisch wie am Gerät.",
   },
   en: {
     tab_home: "Overview", tab_flash: "Web Flasher", tab_app: "Web App",
@@ -344,7 +344,7 @@ const SITE = {
     ov_browser: "Web Flasher and Web App run in Google Chrome, Microsoft Edge and other Chromium browsers on a PC.",
     app_nosupport_h: "Browser not supported",
     app_nosupport: "The Web App needs Web Serial. Please use Chrome or Edge on a PC – or the PC program. The demo device works anyway.",
-    app_hint: "Switch the NanoVNA on, connect it with USB, click \"Connect\" and choose the device. Remote control needs firmware 0.6.3 or later.",
+    app_hint: "Switch the NanoVNA on, connect it with USB, click \"Connect\" and choose the device. Remote control needs firmware 0.6.3 or later (EasyVNA TNG: 0.2.3 or later).",
   },
   fr: {
     tab_home: "Aperçu", tab_flash: "Web Flasher", tab_app: "Web App",
@@ -371,7 +371,7 @@ const SITE = {
     ov_browser: "Le Web Flasher et la Web App fonctionnent dans Google Chrome, Microsoft Edge et d'autres navigateurs Chromium sur PC.",
     app_nosupport_h: "Navigateur non pris en charge",
     app_nosupport: "La Web App a besoin de Web Serial. Utilisez Chrome ou Edge sur un PC – ou le programme PC. L'appareil de démonstration fonctionne quand même.",
-    app_hint: "Allumez le NanoVNA, reliez-le en USB, cliquez sur « Connect » et choisissez l'appareil. La commande à distance nécessite le firmware 0.6.3 ou plus récent. Les commandes sont en anglais, comme sur l'appareil.",
+    app_hint: "Allumez le NanoVNA, reliez-le en USB, cliquez sur « Connect » et choisissez l'appareil. La commande à distance nécessite le firmware 0.6.3 ou plus récent (EasyVNA TNG : 0.2.3 ou plus récent). Les commandes sont en anglais, comme sur l'appareil.",
   },
   es: {
     tab_home: "Resumen", tab_flash: "Web Flasher", tab_app: "Web App",
@@ -398,7 +398,7 @@ const SITE = {
     ov_browser: "El Web Flasher y la Web App funcionan en Google Chrome, Microsoft Edge y otros navegadores Chromium en un PC.",
     app_nosupport_h: "Navegador no compatible",
     app_nosupport: "La Web App necesita Web Serial. Use Chrome o Edge en un PC, o el programa para PC. El equipo de demostración funciona igualmente.",
-    app_hint: "Encienda el NanoVNA, conéctelo por USB, haga clic en «Connect» y elija el equipo. El control remoto requiere el firmware 0.6.3 o posterior. Los controles están en inglés, como en el equipo.",
+    app_hint: "Encienda el NanoVNA, conéctelo por USB, haga clic en «Connect» y elija el equipo. El control remoto requiere el firmware 0.6.3 o posterior (EasyVNA TNG: 0.2.3 o posterior). Los controles están en inglés, como en el equipo.",
   },
   pt: {
     tab_home: "Visão geral", tab_flash: "Web Flasher", tab_app: "Web App",
@@ -425,7 +425,7 @@ const SITE = {
     ov_browser: "O Web Flasher e a Web App funcionam no Google Chrome, no Microsoft Edge e noutros navegadores Chromium num PC.",
     app_nosupport_h: "Navegador não suportado",
     app_nosupport: "A Web App precisa de Web Serial. Use o Chrome ou o Edge num PC – ou o programa para PC. O aparelho de demonstração funciona na mesma.",
-    app_hint: "Ligue o NanoVNA, ligue-o por USB, clique em “Connect” e escolha o aparelho. O controlo remoto requer o firmware 0.6.3 ou mais recente. Os comandos estão em inglês, como no aparelho.",
+    app_hint: "Ligue o NanoVNA, ligue-o por USB, clique em “Connect” e escolha o aparelho. O controlo remoto requer o firmware 0.6.3 ou mais recente (EasyVNA TNG: 0.2.3 ou mais recente). Os comandos estão em inglês, como no aparelho.",
   },
   ru: {
     tab_home: "Обзор", tab_flash: "Web Flasher", tab_app: "Web App",
@@ -452,7 +452,7 @@ const SITE = {
     ov_browser: "Web Flasher и Web App работают в Google Chrome, Microsoft Edge и других браузерах на базе Chromium на ПК.",
     app_nosupport_h: "Браузер не поддерживается",
     app_nosupport: "Для Web App нужен Web Serial. Используйте Chrome или Edge на ПК – или программу для ПК. Демо-прибор работает и так.",
-    app_hint: "Включите NanoVNA, подключите его по USB, нажмите «Connect» и выберите прибор. Для дистанционного управления нужна прошивка 0.6.3 или новее. Элементы управления на английском, как на приборе.",
+    app_hint: "Включите NanoVNA, подключите его по USB, нажмите «Connect» и выберите прибор. Для дистанционного управления нужна прошивка 0.6.3 или новее (EasyVNA TNG: 0.2.3 или новее). Элементы управления на английском, как на приборе.",
   },
   zh: {
     tab_home: "概览", tab_flash: "Web Flasher", tab_app: "Web App",
@@ -479,7 +479,7 @@ const SITE = {
     ov_browser: "Web Flasher 和 Web App 可在电脑上的 Google Chrome、Microsoft Edge 等 Chromium 内核浏览器中运行。",
     app_nosupport_h: "不支持此浏览器",
     app_nosupport: "Web App 需要 Web Serial。请在电脑上使用 Chrome 或 Edge，或使用电脑程序。演示设备仍可使用。",
-    app_hint: "打开 NanoVNA，用 USB 连接，点击“Connect”并选择设备。远程操作需要 0.6.3 或更新的固件。界面控件与仪器一样使用英文。",
+    app_hint: "打开 NanoVNA，用 USB 连接，点击“Connect”并选择设备。远程操作需要 0.6.3 或更新的固件（EasyVNA TNG：0.2.3 或更新）。界面控件与仪器一样使用英文。",
   },
   ja: {
     tab_home: "概要", tab_flash: "Web Flasher", tab_app: "Web App",
@@ -506,7 +506,7 @@ const SITE = {
     ov_browser: "Web Flasher と Web App は PC の Google Chrome、Microsoft Edge などの Chromium 系ブラウザーで動作します。",
     app_nosupport_h: "このブラウザーには対応していません",
     app_nosupport: "Web App には Web Serial が必要です。PC で Chrome または Edge を使うか、PC プログラムを使ってください。デモ機はそのまま使えます。",
-    app_hint: "NanoVNA の電源を入れて USB で接続し、「Connect」をクリックして機器を選びます。遠隔操作にはファームウェア 0.6.3 以降が必要です。操作部は本体と同じく英語です。",
+    app_hint: "NanoVNA の電源を入れて USB で接続し、「Connect」をクリックして機器を選びます。遠隔操作にはファームウェア 0.6.3 以降が必要です（EasyVNA TNG は 0.2.3 以降）。操作部は本体と同じく英語です。",
   },
   ko: {
     tab_home: "개요", tab_flash: "Web Flasher", tab_app: "Web App",
@@ -533,7 +533,7 @@ const SITE = {
     ov_browser: "Web Flasher와 Web App은 PC의 Google Chrome, Microsoft Edge 및 기타 Chromium 기반 브라우저에서 동작합니다.",
     app_nosupport_h: "지원되지 않는 브라우저",
     app_nosupport: "Web App에는 Web Serial이 필요합니다. PC에서 Chrome 또는 Edge를 쓰거나 PC 프로그램을 사용하세요. 데모 장치는 그대로 쓸 수 있습니다.",
-    app_hint: "NanoVNA를 켜고 USB로 연결한 뒤 'Connect'를 눌러 장치를 선택하세요. 원격 조작에는 펌웨어 0.6.3 이상이 필요합니다. 조작 요소는 장치와 같이 영어입니다.",
+    app_hint: "NanoVNA를 켜고 USB로 연결한 뒤 'Connect'를 눌러 장치를 선택하세요. 원격 조작에는 펌웨어 0.6.3 이상이 필요합니다(EasyVNA TNG는 0.2.3 이상). 조작 요소는 장치와 같이 영어입니다.",
   },
 };
 for (const l in SITE) Object.assign(TXT[l], SITE[l]);

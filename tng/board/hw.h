@@ -76,7 +76,10 @@ void lcd_blit_swapped(int x, int y, int w, int h, const uint16_t *px);
 /* EasyVNA-TNG additions */
 void lcd_blit(int x, int y, int w, int h, const uint16_t *px);
 void lcd_set_flip(int on);
-int  lcd_read(int x, int y, int w, int h, uint16_t *px);
+int  lcd_read(int x, int y, int w, int h, uint16_t *px);   /* needs lcd_read_fmt >= 0 */
+int  lcd_read_raw(int x, int y, int w, int h, uint16_t *words, int n);   /* n bus words after the dummy */
+extern int lcd_read_fmt;          /* how the panel hands pixels back: see hw.c; -1 not known yet, -2 none works */
+extern uint32_t lcd_gen;          /* counts drawing: changes whenever something is drawn */
 /* Where settings and calibrations live, 2 KB sectors. Both return 1 when the flash reads back right. */
 #if defined(DT_FV2_REVC) || defined(DT_FV3)
 #define FLASH2_BASE   0x0803C000u       /* no second bank: the space after the program (see link_revc.ld) */
