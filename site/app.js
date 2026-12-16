@@ -256,11 +256,19 @@ class NanoVNA {
   // screen as RGBA ImageData, or null when unchanged
   async capture() {
     const {width: w, height: h} = this.info;
+    if (this.info.nomirror) return null;
     let raw;
     if (this.info.ecap) {
       await this.send(this.frameNo === null ? "ecap" : "ecap " + this.frameNo);
-      const head = dec.decode(await this.readUntil(CRLF, 10000)).trim().split(/\s+/);
-      if (head.length !== 2 || !/^\d+$/.test(head[0])) throw new DeviceError("unexpected answer to ecap");
+      const line = dec.decode(await this.readUntil(CRLF, 10000)).trim(), head = line.split(/\s+/);
+      if (head.length !== 2 || !/^\d+$/.test(head[0])) {
+        if (/^ecap\?/.test(line)) {               // firmware without the screen copy
+          this.info.ecap = false; this.info.nomirror = true;
+          throw new DeviceError(this.info.tng ? "this EasyVNA TNG firmware has no screen copy yet – please flash 0.2.3 or later (measuring works)"
+                                              : "this firmware has no ecap command");
+        }
+        throw new DeviceError("unexpected answer to ecap: " + JSON.stringify(line.slice(0, 60)));
+      }
       if (head[1] === "0") { await this.readUntil(PROMPT, 3000); return null; }
       raw = await this.readRLE(w * h, 3000);
       await this.readUntil(PROMPT, 3000);
@@ -743,7 +751,7 @@ async function mirrorTick() {
     } else next = 150;
   } catch (e) {
     if (e instanceof DeviceError && app.dev) {
-      appStatus("Screen: " + e.message, "err");
+      appStatus("Screen: " + e.message + " – " + app.dev.info.title, "err");
       try { await app.dev.run(() => app.dev.sync()); } catch (e2) { lost(e2.message); }
     } else lost(e.message || String(e));
   }
