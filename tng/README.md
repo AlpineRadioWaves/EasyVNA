@@ -2,7 +2,7 @@
 
 An LCARS-style firmware for the **SYSJOINT NanoVNA-F V2** (4.3" touch screen, 480 × 800, 50 kHz – 3 GHz), by OE4JHW.
 
-> **Experimental, version 0.1.1.** It has been built and its screens checked in a PC simulator, but it has **not yet run on a real unit**. Install it at your own risk. Before you start, keep the stock firmware (`update.bin` from SYSJOINT) at hand: it is the way back.
+> **Experimental, version 0.1.2.** It has been built and its screens checked in a PC simulator, but it has **not yet run on a real unit**. Install it at your own risk. Before you start, keep the stock firmware (`update.bin` from SYSJOINT) at hand: it is the way back.
 
 ![Screens of EasyVNA-TNG, drawn by the PC simulator](docs/screens.png)
 
@@ -13,7 +13,7 @@ Older units with a GigaDevice processor (Rev.C) have a different memory layout a
 
 ## Install
 
-1. Download `EasyVNA-TNG-FV2-0.1.1.bin` and rename it to **`update.bin`**. On Windows, turn on file extensions first so that you do not get `update.bin.bin`.
+1. Download `EasyVNA-TNG-FV2-0.1.2.bin` and rename it to **`update.bin`**. On Windows, turn on file extensions first so that you do not get `update.bin.bin`.
 2. Switch the unit off. Hold the **middle key**, connect USB and switch it on. A drive appears on the computer.
 3. Copy `update.bin` to the drive, wait until the copy has finished, eject the drive, then switch the unit off and on.
 4. The first time it starts, it asks you to tap three crosses to calibrate the touch screen.
@@ -21,12 +21,12 @@ Older units with a GigaDevice processor (Rev.C) have a different memory layout a
 The bootloader is never changed. To go back, do the same with SYSJOINT's stock `update.bin`.
 Settings and calibrations live in the second flash bank (0x08080000), away from the stock firmware's own data.
 
-## What it does (0.1.1)
+## What it does (0.1.2)
 
 | Screen | What you get |
 |---|---|
 | Boot screen | Seal with "United Federation of Radio Operators" and your callsign, 3 s, tap to skip |
-| First start | Asks for the IARU region (band edges in HAM: region 1, 2 or 3) and a ham callsign or CB skip (asked again at every start until one is entered, or LATER) |
+| First start | Asks for the IARU region (band edges in HAM: region 1, 2 or 3) and a ham callsign or CB skip; both have LATER and are asked again at the next start until chosen (HAM uses region 1 meanwhile) |
 | Main menu | Four pages (SWR, TOOLS, CABLE, EXTRA), tiles; **hold a tile 2 s = ★ favourite**, which starts directly after the boot screen |
 | SINGLE | One frequency, continuous: SWR, Z, \|Z\|, return loss, L or C, phase; step or type the frequency |
 | MULTI | Up to five frequencies measured in turn, each with its SWR |
@@ -35,7 +35,7 @@ Settings and calibrations live in the second flash bank (0x08080000), away from 
 | CALIB | Open / Short / Load wizard; one run calibrates three ranges at once (50 kHz–3 GHz, 50 kHz–60 MHz, 50–500 MHz), the best one is used automatically |
 | Themes | LCARS colour, black/white, white/black (THEME corner or Setup) |
 | Display | Turn screen and touch by 180° (DISPLAY corner, with a confirmation) |
-| Setup | Callsign / CB skip keyboard, theme, boot options (splash, favourite, IARU region, ask again, touch), info |
+| Setup | CALL (callsign / CB skip keyboard), IARU (region 1, 2, 3), THEME, BOOT (splash, favourite, ask again, touch); info under EXTRA |
 | USB | Serial port (CDC, VID/PID 0483:5740) with a NanoVNA-style command line: `info version sweep scan data frequencies pause resume callsign capture touchcal reset` |
 
 Keys: left / right = the arrow buttons (or the next page in the main menu), middle = the main action, middle held = back to the main menu.
@@ -49,7 +49,7 @@ Keys: left / right = the arrow buttons (or the next page in the main menu), midd
 ## Build
 
 ```
-make            # build/EasyVNA-TNG-FV2-0.1.1.bin (needs only arm-none-eabi-gcc)
+make            # build/EasyVNA-TNG-FV2-0.1.2.bin (needs only arm-none-eabi-gcc)
 make sim        # build/sim: draws every screen into PPM pictures on a PC
 make fonts      # regenerates fonts.c from fonts/*.woff (python3 + pillow)
 ```

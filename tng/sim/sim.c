@@ -179,8 +179,8 @@ int main(int argc, char **argv) {
   /* rotated: touch is mirrored by core; tap the DISPLAY corner again (now at the bottom right of the panel) */
   tap(LCD_W - 1 - 30, LCD_H - 1 - 40); tap(LCD_W - 1 - 332, LCD_H - 1 - 565); run_ms(200);
   side(4); run_ms(200); shot("setup_call_page");
-  side(3); run_ms(200); shot("setup_boot");
-  side(4); run_ms(200); shot("setup_info");
+  side(2); run_ms(200); shot("setup_iaru");
+  side(4); run_ms(200); shot("setup_boot");
   side(0);
   tile(0); run_ms(500); side(4); run_ms(200); shot("keypad");
   return 0;

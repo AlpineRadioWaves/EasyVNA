@@ -46,10 +46,10 @@ enum {
 
 /* ------------------------------------------------------------------ screens */
 enum { S_SPLASH, S_FIRST, S_MAIN, S_SETUP, S_SINGLE, S_MULTI, S_HAM, S_FREE, S_CAL, S_THEME, S_ROTATE, S_KEYPAD, S_INFO, S_REGION };
-static int region_back = S_MAIN;          /* where the region choice returns to */
 static int scr = S_SPLASH, scr_prev = S_MAIN;
 static int main_page;                            /* 0 SWR, 1 TOOLS, 2 CABLE, 3 EXTRA */
-static int setup_page = 1;                       /* 1 CALL, 2 THEME, 3 BOOT, 4 INFO */
+static int setup_page = 1;                       /* 1 CALL, 2 IARU, 3 THEME, 4 BOOT, 5 INFO (from EXTRA) */
+static bool region_asked_this_boot;
 static bool need_full = true, need_data;
 static uint32_t splash_t0;
 static bool asked_this_boot;
@@ -428,7 +428,7 @@ static void first_draw(void) {
 
 static void region_draw(void) {
   dimmed_main();
-  dialog_box(110, 530, C_TA, region_back == S_SETUP ? "SETUP" : "FIRST START");
+  dialog_box(110, 600, C_TA, "FIRST START");
   txt(54, 186, &f_44, 2, TX(C_TA), AL_LEFT, "IARU REGION?");
   txt(54, 242, &f_20, 1, TX(C_LA), AL_LEFT, "SETS THE BAND EDGES IN HAM.");
   static const char *const sub[3] = {"EUROPE " S_DOT " AFRICA " S_DOT " MIDDLE EAST " S_DOT " N ASIA", "NORTH AND SOUTH AMERICA", "ASIA " S_DOT " PACIFIC " S_DOT " AUSTRALIA"};
@@ -438,7 +438,10 @@ static void region_draw(void) {
     option_row(54, 296 + i * 96, 364, 84, roles[i], b, sub[i], H_OPT0 + i);
     if (cfg.region == i + 1) gfx_rframe(54, 296 + i * 96, 364, 84, 0, 42, 42, 0, 4, LINE());
   }
-  txt(54, 600, &f_14, 1, TX(C_PE), AL_LEFT, "CHANGE LATER: SETUP " S_ARROW " BOOT");
+  big_button(54, 590, 172, 60, C_RE, "LATER", H_LATER);
+  txt(240, 600, &f_14, 1, TX(C_PE), AL_LEFT, "ASKED AGAIN AT");
+  txt(240, 620, &f_14, 1, TX(C_PE), AL_LEFT, "NEXT POWER-ON");
+  txt(54, 668, &f_14, 1, TX(C_PE), AL_LEFT, "CHANGE ANY TIME: SETUP " S_ARROW " IARU");
 }
 
 /* ================================================================== keyboards */
@@ -552,28 +555,36 @@ static uint32_t kp_value(int unit_mhz) {
 
 /* ================================================================== SETUP */
 static void setup_draw(void) {
-  static const side_t side[5] = {{"BACK", C_RE, 0}, {"CALL", C_OR, 0}, {"THEME", C_LA, 0}, {"BOOT", C_BL, 0}, {"INFO", C_PE, 0}};
+  static const side_t side[5] = {{"BACK", C_RE, 0}, {"CALL", C_OR, 0}, {"IARU", C_PE, 0}, {"THEME", C_LA, 0}, {"BOOT", C_BL, 0}};
   char foot[32]; status_footer(foot);
   frame_role = C_OR;
-  frame("SETUP", "SETUP " S_DOT " 05-0001", side, setup_page, foot);
+  frame("SETUP", "SETUP " S_DOT " 05-0001", side, setup_page <= 4 ? setup_page : -1, foot);
   char b[48];
   if (setup_page == 1) setup_kb_draw();
   else if (setup_page == 2) {
+    txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "IARU REGION");
+    static const char *const sub[3] = {"EUROPE " S_DOT " AFRICA " S_DOT " MIDDLE EAST " S_DOT " N ASIA", "NORTH AND SOUTH AMERICA", "ASIA " S_DOT " PACIFIC " S_DOT " AUSTRALIA"};
+    static const uint8_t roles[3] = {C_OR, C_LA, C_BL};
+    for (int i = 0; i < 3; i++) {
+      char r[12]; char *q = sc(r, "REGION "); fmt_int(q, i + 1);
+      option_row(100, 124 + i * 96, 364, 84, roles[i], r, sub[i], H_OPT0 + i);
+      if (cfg.region == i + 1) gfx_rframe(100, 124 + i * 96, 364, 84, 0, 42, 42, 0, 4, LINE());
+    }
+    txt(100, 430, &f_20, 1, TX(C_LA), AL_LEFT, cfg.region ? "SETS THE BAND EDGES IN HAM." : "NOT CHOSEN YET " S_DASH " HAM USES REGION 1.");
+  } else if (setup_page == 3) {
     txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "THEME");
     static const char *const name[3] = {"LCARS COLOR", "BLACK / WHITE", "WHITE / BLACK"};
     for (int i = 0; i < 3; i++) {
       option_row(100, 124 + i * 96, 364, 84, i == 0 ? C_OR : i == 1 ? C_PE : C_LA, name[i], i == cfg.theme ? "ACTIVE" : 0, H_OPT0 + i);
       if (i == cfg.theme) gfx_rframe(100, 124 + i * 96, 364, 84, 0, 42, 42, 0, 4, LINE());
     }
-  } else if (setup_page == 3) {
+  } else if (setup_page == 4) {
     txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "BOOT");
     option_row(100, 124, 364, 84, C_OR, cfg.splash ? "SPLASH ON" : "SPLASH OFF", "TAP TO CHANGE", H_OPT0);
     char n[24]; char *p = sc(b, S_STAR " "); sc(p, cfg.fav ? fav_name(n) : "NONE");
     option_row(100, 220, 364, 84, C_TA, b, cfg.fav ? "TAP TO CLEAR" : "HOLD A TILE 2 S TO SET", H_OPT1);
-    p = sc(b, "IARU REGION "); fmt_int(p, cfg.region ? cfg.region : 1);
-    option_row(100, 316, 364, 84, C_PE, b, "BAND EDGES IN HAM " S_DOT " TAP TO CHANGE", H_OPT4);
-    option_row(100, 412, 364, 84, C_LA, "ASK AT START", "FORGET CALLSIGN / SKIP", H_OPT2);
-    option_row(100, 508, 364, 84, C_BL, "TOUCH", "CALIBRATE THE TOUCH PANEL", H_OPT3);
+    option_row(100, 316, 364, 84, C_LA, "ASK AT START", "FORGET CALLSIGN / SKIP", H_OPT2);
+    option_row(100, 412, 364, 84, C_BL, "TOUCH", "CALIBRATE THE TOUCH PANEL", H_OPT3);
   } else {
     txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "INFO");
     int y = 124;
@@ -999,7 +1010,7 @@ static void open_fav_or_main(void) {
   }
 }
 static void after_splash(void) {
-  if (!cfg.region) { region_back = S_FIRST; main_page = 0; go(S_REGION); return; }
+  if (!cfg.region && !region_asked_this_boot) { region_asked_this_boot = true; main_page = 0; go(S_REGION); return; }
   if (!cfg.call[0] && !asked_this_boot) { asked_this_boot = true; main_page = 0; go(S_FIRST); return; }
   open_fav_or_main();
 }
@@ -1031,7 +1042,7 @@ static void draw_full(void) {
   case S_THEME: theme_draw(); break;
   case S_ROTATE: rotate_draw(); break;
   case S_KEYPAD: keypad_draw(); break;
-  case S_INFO: setup_page = 4; scr = S_SETUP; setup_draw(); break;
+  case S_INFO: setup_page = 5; scr = S_SETUP; setup_draw(); break;
   case S_REGION: region_draw(); break;
   }
   need_full = false;
@@ -1049,8 +1060,8 @@ static void action(int id, bool hold) {
       cfg.region = (uint8_t)(id - H_OPT0 + 1);
       cfg.ham_band = 3;                            /* 40 m in every region */
       cfg_save();
-      if (region_back == S_SETUP) { setup_page = 3; go(S_SETUP); } else after_splash();
-    }
+      after_splash();
+    } else if (id == H_LATER) { region_asked_this_boot = true; after_splash(); }
     break;
   case S_ROTATE:
     if (id == H_OK) { cfg.flip ^= 1; lcd_set_flip(cfg.flip); input_set_flip(cfg.flip); cfg_save(); }
@@ -1077,13 +1088,14 @@ static void action(int id, bool hold) {
         scr = S_SPLASH; splash_t0 = now_ms(); need_full = true;
       } else kb_key(id);
     } else if (setup_page == 2 && id >= H_OPT0 && id < H_OPT0 + 3) {
+      cfg.region = (uint8_t)(id - H_OPT0 + 1); cfg.ham_band = 3; cfg_save(); need_full = true;
+    } else if (setup_page == 3 && id >= H_OPT0 && id < H_OPT0 + 3) {
       cfg.theme = (uint8_t)(id - H_OPT0); gfx_set_theme(cfg.theme); cfg_save(); need_full = true;
-    } else if (setup_page == 3) {
+    } else if (setup_page == 4) {
       if (id == H_OPT0) cfg.splash ^= 1;
       else if (id == H_OPT1) cfg.fav = FAV_NONE;
       else if (id == H_OPT2) { cfg.call[0] = 0; asked_this_boot = false; }
       else if (id == H_OPT3) touch_calibrate();
-      else if (id == H_OPT4) { region_back = S_SETUP; go(S_REGION); break; }
       cfg_save(); need_full = true;
     }
     break;
@@ -1183,6 +1195,9 @@ static void key(int k) {
     if (k == EV_KEY_MID) cal_ok();
     else if (k == EV_KEY_LEFT && cal_step > 0 && cal_step < 3) { cal_step--; need_full = true; }
     else if (k == EV_KEY_RIGHT && cal_step < 2) { cal_step++; need_full = true; }
+    break;
+  case S_REGION:
+    if (k == EV_KEY_MID) action(H_LATER, false);
     break;
   case S_FIRST:
     if (k == EV_KEY_MID) { setup_open(1); kb_mode = 0; }
