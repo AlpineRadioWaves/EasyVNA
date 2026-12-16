@@ -200,6 +200,8 @@ uint32_t sw_f0 = 1000000, sw_f1 = 30000000;
 int sw_n = 101;
 static int sw_i, sw_count, sw_slot = -1;
 static bool sw_paused;
+static float sw_alpha = 1;                       /* weight of a new reading: 1 = no smoothing */
+void sweep_smooth(float a) { sw_alpha = a > 0 && a <= 1 ? a : 1; }
 static uint32_t sw_t0, sw_dt = 1000;
 
 void sweep_set(uint32_t f0, uint32_t f1, int n) {
@@ -228,7 +230,10 @@ int sweep_step(void) {
     else cal_terms(p, f, c);
     g = apply_terms(g, c);
   }
-  sw_g[sw_i] = g;
+  if (sw_count > 0 && sw_alpha < 1) {             /* average over the sweeps: calmer numbers and curves */
+    sw_g[sw_i].re += (g.re - sw_g[sw_i].re) * sw_alpha;
+    sw_g[sw_i].im += (g.im - sw_g[sw_i].im) * sw_alpha;
+  } else sw_g[sw_i] = g;
   if (++sw_i >= sw_n) {
     sw_i = 0; sw_count++;
     uint32_t t = now_ms(); sw_dt = t - sw_t0; sw_t0 = t;

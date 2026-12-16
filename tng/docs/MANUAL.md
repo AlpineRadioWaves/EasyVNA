@@ -1,15 +1,15 @@
 # EasyVNA TNG – Manual
 
-**Version 0.1.4** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
+**Version 0.2.0** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG turns the NanoVNA-F V2 into an easy antenna analyzer with an LCARS-style interface:
 portrait 480 × 800, big values, tiles instead of nested menus, operated by touch or with the three
 keys. EasyVNA TNG is licensed under the GNU GPL v3.
 
-> **Tested version.** Version 0.1.4 has been tested on a real NanoVNA-F V2 Rev.D. The
-> bootloader is never changed – the stock firmware (`update.bin` from SYSJOINT) always gets you
-> back.
+> **Version 0.2.0.** Version 0.1.4 was tested on a real NanoVNA-F V2 Rev.D; 0.2.0 adds the new
+> MULTI, the SWR bar and calmer readings. The bootloader is never changed – the stock firmware
+> (`update.bin` from SYSJOINT) always gets you back.
 
 > Deutsche Version: [HANDBUCH.md](HANDBUCH.md) · For NanoVNA-H and H4 there is
 > [EasyVNA H & H4](../../docs/MANUAL.md).
@@ -26,9 +26,9 @@ keys. EasyVNA TNG is licensed under the GNU GPL v3.
 4. [Operation](#4-operation)
 5. [Main menu](#5-main-menu)
 6. [SINGLE – one frequency](#6-single--one-frequency)
-7. [MULTI – up to five points](#7-multi--up-to-five-points)
+7. [MULTI – all bands 160–6 m](#7-multi--all-bands-1606-m)
 8. [HAM – amateur bands](#8-ham--amateur-bands)
-9. [Analog SWR meter](#9-analog-swr-meter)
+9. [SWR display: digits, needle, bar](#9-swr-display-digits-needle-bar)
 10. [FREE – any range](#10-free--any-range)
 11. [Calibration](#11-calibration)
 12. [Entering a frequency](#12-entering-a-frequency)
@@ -63,7 +63,7 @@ The NanoVNA-F V2 has its own bootloader: it appears on the PC as a USB drive and
 
 ### By hand
 
-1. Download `EasyVNA-TNG-FV2-0.1.4.bin` and rename it to **`update.bin`**
+1. Download `EasyVNA-TNG-FV2-0.2.0.bin` and rename it to **`update.bin`**
    (on Windows, turn on file extensions first, otherwise you get `update.bin.bin`).
 2. Hold the middle key, connect USB, switch on.
 3. Copy `update.bin` to the drive, eject it, switch off and on.
@@ -144,17 +144,22 @@ to 2, red above), **Z** (R ± jX), **|Z|**, **RL** (return loss), **L or C** and
 | STEP | step: 100 Hz · 1 kHz · 10 kHz · 100 kHz · 1 MHz |
 | ENTER | type the frequency (or tap the frequency at the top) |
 
-Tap the SWR value for the [analog meter](#9-analog-swr-meter).
+Tapping the SWR value changes the [display](#9-swr-display-digits-needle-bar): digits → needle → bar. The value is averaged over several measurements and only changes on a real change – the digits do not dance.
 
-## 7. MULTI – up to five points
+## 7. MULTI – all bands 160–6 m
 
 <img src="images/multi.png" width="200">
 
-Five frequencies of your choice (P1–P5) are measured in turn, each with its SWR (colour: blue
-up to 1.5, yellow up to 2, red above). Preset: 3.65 · 7.1 · 14.2 · 21.2 · 28.5 MHz.
+All HF bands and 6 m on one screen: 160 · 80 · 60 · 40 · 30 · 20 · 17 · 15 · 12 · 10 · 6 m
+(band edges of the chosen IARU region). Each band is measured in turn with 21 points; its row shows
 
-Tap a point to select it, tap it again (or **EDIT**) to type its frequency. **◀ / ▶** select
-the point, **HOLD** stops the measurement.
+- the **lowest SWR in the band** (colour: blue up to 1.5, yellow up to 2, red above),
+- a short **bar** on the same scale as the needle and the bar display,
+- the **frequency** of that minimum in MHz.
+
+Ideal for multiband antennas: you see at a glance which bands the antenna matches.
+**Tap a band** to open it in HAM with the curve and details. **HOLD** (or the middle key) stops
+measuring.
 
 ## 8. HAM – amateur bands
 
@@ -193,20 +198,28 @@ most countries of the region; some countries differ.
 
 (Frequencies in MHz.) Regions 1 and 2 have 16 bands, region 3 has 15.
 
-## 9. Analog SWR meter
+## 9. SWR display: digits, needle, bar
 
-<img src="images/ham_analog.png" width="200"> <img src="images/single_analog.png" width="200">
+<img src="images/ham_40m.png" width="200"> <img src="images/ham_analog.png" width="200"> <img src="images/ham_bar.png" width="200">
 
-In **HAM** and **SINGLE**, tap the big SWR value: the number becomes a needle meter like the one
-of a classic SWR bridge. Tap again to switch back.
+In **HAM** and **SINGLE**, tap the SWR value – the display changes in turn:
 
-- Scale 1 · 1.2 · 1.5 · 2 · 3 · 5 · ∞, coloured: blue up to 1.5, yellow up to 2, red above
-- The needle moves evenly with the reflection coefficient – the important range from 1 to 2 is
-  wide, high values crowd together on the right.
-- The value is shown small below (in HAM with the frequency).
-- The scale stands still, only the needle moves – no flicker.
+1. **Digits** – big and digital
+2. **Needle** – like a classic SWR bridge; scale 1 · 1.2 · 1.5 · 2 · 3 · 5 · ∞, coloured (blue up
+   to 1.5, yellow up to 2, red above). The scale stands still, only the needle moves.
+3. **Bar** – a wide segment display across the whole screen, same scale and colours; only the
+   segments that change are redrawn.
+
+Needle and bar move evenly with the reflection coefficient – the important range from 1 to 2 is
+wide, high values crowd together on the right. The value is always shown small as well.
+
+<img src="images/single_bar.png" width="200">
 
 The choice applies to HAM and SINGLE together and is remembered.
+
+**Calm values:** HAM averages every point over several sweeps, SINGLE over many single readings.
+The numbers shown and the frequency of the minimum only change when the reading really changes
+(about 1 %), not with every bit of noise.
 
 ## 10. FREE – any range
 

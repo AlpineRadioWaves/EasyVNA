@@ -253,7 +253,7 @@ static void tiles_for(int page, tile_t t[4]) {
   sc(usb, usb_configured() ? "CONNECTED" : "NO HOST");
   static char nb[24];
   { char *q = fmt_int(nb, nbands()); q = sc(q, " BANDS " S_DOT " R"); fmt_int(q, cfg.region ? cfg.region : 1); }
-  const tile_t swr[4] = {{"01-01", "1 FREQUENCY", "SINGLE", C_OR, FAV_SINGLE}, {"01-02", "UP TO 5 POINTS", "MULTI", C_LA, FAV_MULTI},
+  const tile_t swr[4] = {{"01-01", "1 FREQUENCY", "SINGLE", C_OR, FAV_SINGLE}, {"01-02", "160 " S_DASH " 6 M", "MULTI", C_LA, FAV_MULTI},
                          {"01-03", nb, "HAM", C_TA, FAV_HAM}, {"01-04", "ANY RANGE", "FREE", C_BL, FAV_FREE}};
   if (page == 0) { memcpy(t, swr, sizeof swr); return; }
   if (page == 1) {
@@ -603,8 +603,7 @@ static void setup_draw(void) {
     txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, usb_configured() ? "USB CONNECTED" : "USB " S_DASH " NO HOST"); y += 44;
     txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "CAL MATHS: NANOVNA-D BY DISLORD, EDY555"); y += 28;
     txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "FONT: ANTONIO (SIL OFL 1.1)"); y += 28;
-    txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "LICENSE: GPL V3 OR LATER"); y += 28;
-    txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "EXPERIMENTAL " S_DASH " USE AT YOUR OWN RISK");
+    txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "LICENSE: GPL V3 OR LATER");
   }
 }
 static void setup_open(int page) {
@@ -760,14 +759,59 @@ static void swr_meter_needle(int cx, int cy, int r, float s) {
   met_last = a;
 }
 
+/* a number that only follows real changes, so the digits do not dance */
+static float steady(float *shown, float v) {
+  if (isnan(*shown) || isinf(v) != isinf(*shown) || fabsf(v - *shown) > fmaxf(0.02f, 0.012f * v)) *shown = v;
+  return *shown;
+}
+
+/* ================================================================== the SWR bar */
+/* 36 segments on the same scale as the needle (|G| linear); only segments that change are drawn */
+#define BAR_SEG 36
+static int bar_last = -9;                         /* lit segments on screen; -9 = scale not drawn */
+static int bar_x, bar_y, bar_h;
+static uint16_t bar_col(int i, bool on) {
+  float rho = (i + 0.5f) / BAR_SEG;
+  int role = rho <= 0.2f ? C_LA : rho <= 1.0f / 3 ? C_TA : C_RE;   /* SWR 1.5 and 2 */
+  uint16_t c = A(role);
+  return on ? c : (T->outline ? gfx_blend(T->line, T->bg, 3) : gfx_blend(c, T->bg, 3));
+}
+static void swr_bar_scale(int x, int y, int h) {
+  bar_x = x; bar_y = y; bar_h = h;
+  for (int i = 0; i < BAR_SEG; i++) fill(x + i * 10 + 2, y, 8, h, bar_col(i, false));
+  static const float tick[7] = {1, 1.2f, 1.5f, 2, 3, 5, INFINITY};
+  static const char *const lab[7] = {"1", "1.2", "1.5", "2", "3", "5", S_INF};
+  for (int k = 0; k < 7; k++) {
+    float rho = isinf(tick[k]) ? 1 : (tick[k] - 1) / (tick[k] + 1);
+    int tx = x + 2 + (int)(rho * (BAR_SEG * 10 - 2));
+    fill(tx - 1, y + h + 2, 3, 8, TX(C_PE));
+    gfx_text(tx, y + h + 14, &f_20, 0, TX(C_PE), BG(), k == 0 ? AL_LEFT : k == 6 ? AL_RIGHT : AL_CENTER, lab[k]);
+  }
+  bar_last = 0;
+}
+static void swr_bar(float s) {
+  float rho = (isinf(s) || s > 1e6f) ? 1 : (s - 1) / (s + 1);
+  int n = (int)(rho * BAR_SEG + 0.5f);
+  if (s > 1.005f && n < 1) n = 1;
+  if (n > BAR_SEG) n = BAR_SEG;
+  if (n == bar_last) return;
+  int a = n < bar_last ? n : bar_last, b = n < bar_last ? bar_last : n;
+  for (int i = a; i < b; i++) fill(bar_x + i * 10 + 2, bar_y, 8, bar_h, bar_col(i, i < n));
+  bar_last = n;
+}
+
 /* ================================================================== HAM */
 static uint32_t ham_lo, ham_hi;
+static int ham_m = -1;                            /* point shown as the minimum (kept unless clearly beaten) */
+static float ham_shown = NAN;
 static void ham_range(void) {
   const band_t *b = band(cfg.ham_band);
   uint32_t span = b->hi - b->lo, m = ham_zoom ? span : span / 8;
   ham_lo = b->lo; ham_hi = b->hi;
   uint32_t f0 = b->lo > m + FREQ_MIN ? b->lo - m : FREQ_MIN, f1 = b->hi + m;
   sweep_set(f0, f1, points_list[cfg.points % 3]);
+  sweep_smooth(0.35f);
+  ham_m = -1; ham_shown = NAN;
 }
 static void start_ham(void) { ham_range(); sweep_pause(false); go(S_HAM); }
 static void ham_draw_full(void) {
@@ -782,17 +826,27 @@ static void ham_draw_full(void) {
   hit(100, 66, 364, 44, H_BANDS);
   p = b; fmt_mhz(p, ham_lo, 3); p += strlen(p); p = sc(p, " " S_DASH " "); fmt_mhz(p, ham_hi, 3); p += strlen(p); sc(p, " MHZ " S_DOT " LIVE");
   txt(100, 112, &f_20, 1, TX(C_LA), AL_LEFT, b);
-  if (!cfg.analog) txt(100, 152, &f_23, 1, TX(C_TA), AL_LEFT, "SWR");
+  if (cfg.swr_view == 0) txt(100, 152, &f_23, 1, TX(C_TA), AL_LEFT, "SWR");
+  if (cfg.swr_view == 2) { txt(100, 146, &f_23, 1, TX(C_TA), AL_LEFT, "SWR"); swr_bar_scale(100, 232, 52); }
   hit(100, 140, 364, 190, H_SWRVAL);
   need_data = true;
 }
 static float swr_of(int i) { return sw_swr(i); }
 static void ham_draw_data(void) {
   int m = sweep_min();
-  float s = sw_swr(m);
+  if (ham_m >= 0 && ham_m < sw_n && sw_swr(ham_m) <= sw_swr(m) * 1.01f + 0.005f) m = ham_m;
+  ham_m = m;
+  float s = steady(&ham_shown, sw_swr(m));
   uint32_t fm = sweep_freq(m);
   char b[40], *p;
-  if (cfg.analog) {
+  if (cfg.swr_view == 2) {
+    swr_bar(s);
+    fill(100, 172, 230, 52, BG()); fill(300, 150, 164, 36, BG());
+    fmt_swr(b, s);
+    txt(100, 174, &f_44, 2, TX(C_OR), AL_LEFT, b);
+    p = sc(b, "AT "); fmt_freq_auto(p, fm);
+    txt(464, 156, &f_23, 1, TX(C_PE), AL_RIGHT, b);
+  } else if ((cfg.swr_view == 1)) {
     swr_meter_needle(282, 314, 140, s);
     fill(100, 288, 140, 36, BG()); fill(330, 288, 134, 36, BG());
     fmt_swr(b, s);
@@ -857,7 +911,9 @@ static void bands_draw(void) {
 /* ================================================================== SINGLE */
 static const uint32_t steps[5] = {100, 1000, 10000, 100000, 1000000};
 static gam_t single_g;
-static void start_single(void) { sweep_pause(false); single_g.re = single_g.im = 0; go(S_SINGLE); }
+static bool single_new = true;
+static float single_shown = NAN;
+static void start_single(void) { sweep_pause(false); single_new = true; single_shown = NAN; go(S_SINGLE); }
 static void single_draw_full(void) {
   static const side_t side[5] = {{"BACK", C_RE, 0}, {"<", C_PE, 0}, {">", C_PE, 0}, {"STEP", C_LA, 0}, {"ENTER", C_BL, 0}};
   frame_role = C_OR;
@@ -865,6 +921,7 @@ static void single_draw_full(void) {
   txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, "1 FREQUENCY");
   hit(100, 110, 364, 90, H_TITLE);
   hit(100, 226, 364, 172, H_SWRVAL);
+  if (cfg.swr_view == 2) { txt(464, 252, &f_23, 1, TX(C_TA), AL_RIGHT, "SWR"); swr_bar_scale(100, 310, 50); }
   need_data = true;
 }
 static void single_draw_data(bool values) {
@@ -879,19 +936,25 @@ static void single_draw_data(bool values) {
     return;
   }
   gam_t g = single_g;
-  if (cfg.analog) {
-    swr_meter_needle(282, 380, 140, g_swr(g));
+  float sv = steady(&single_shown, g_swr(g));
+  if (cfg.swr_view == 2) {
+    swr_bar(sv);
+    fill(100, 236, 250, 60, BG());
+    fmt_swr(b, sv);
+    txt(100, 240, &f_56, 2, TX(C_OR), AL_LEFT, b);
+  } else if ((cfg.swr_view == 1)) {
+    swr_meter_needle(282, 380, 140, sv);
     fill(100, 352, 140, 36, BG());
-    fmt_swr(b, g_swr(g));
+    fmt_swr(b, sv);
     txt(100, 356, &f_34, 1, TX(C_OR), AL_LEFT, b);
     txt(464, 362, &f_23, 1, TX(C_TA), AL_RIGHT, "SWR");
   } else {
     txt(100, 236, &f_23, 1, TX(C_TA), AL_LEFT, "SWR");
     fill(150, 236, 314, 116, BG());
-    fmt_swr(b, g_swr(g));
+    fmt_swr(b, sv);
     txt(464, 244, &f_huge, 0, TX(C_OR), AL_RIGHT, b);
     /* SWR bar 1..3 */
-    float s = g_swr(g); if (isinf(s) || s > 3) s = 3;
+    float s = sv; if (isinf(s) || s > 3) s = 3;
     int w = (int)((s - 1) / 2 * 364);
     int role = s <= 1.5f ? C_LA : s <= 2 ? C_TA : C_RE;
     fill(100, 372, w, 14, A(role)); fill(100 + w, 372, 364 - w, 14, T->outline ? BG() : A(C_DIM));
@@ -906,41 +969,72 @@ static void single_draw_data(bool values) {
   txt(464, 740, &f_20, 1, TX(C_PE), AL_RIGHT, cal_any() ? "CONTINUOUS " S_DOT " CAL ON" : "CONTINUOUS " S_DOT " NO CAL");
 }
 
-/* ================================================================== MULTI */
-static gam_t multi_g[5];
-static int multi_i;
-static void start_multi(void) { sweep_pause(false); go(S_MULTI); }
-static void multi_row(int i) {
-  static const uint8_t roles[5] = {C_OR, C_PE, C_LA, C_BL, C_TA};
-  int y = 116 + i * 104;
-  char b[24], *p;
-  uint16_t c = A(roles[i]);
-  gfx_rbox(100, y, 132, 96, 0, 0, 0, 0, c);
-  if (i == cfg.multi_sel) gfx_rframe(100, y, 132, 96, 0, 0, 0, 0, 3, T->outline ? LINE() : RGB(255, 255, 255));
-  p = sc(b, "P"); fmt_int(p, i + 1);
-  txt_on(112, y + 10, &f_20, 1, ON(), c, AL_LEFT, b);
-  fmt_mhz(b, cfg.multi_f[i], cfg.multi_f[i] >= 1000000000u ? 1 : 3);
-  txt_on(222, y + 54, &f_27, 1, ON(), c, AL_RIGHT, b);
-  hit(100, y, 364, 96, H_ROW0 + i);
-  fill(240, y, 224, 96, BG());
-  float s = g_swr(multi_g[i]);
-  txt(248, y + 8, &f_20, 1, TX(C_LA), AL_LEFT, "SWR");
-  fmt_swr(b, s);
+/* ================================================================== MULTI: every band from 160 m to 6 m */
+#define MB 11                                     /* 160 80 60 40 30 20 17 15 12 10 6 m: the first 11 in every region */
+#define MB_PTS 21
+static float mb_swr[MB];
+static uint32_t mb_f[MB];
+static int mb_i;
+static void start_multi(void) {
+  for (int i = 0; i < MB; i++) { mb_swr[i] = NAN; mb_f[i] = 0; }
+  mb_i = 0;
+  sweep_pause(false);
+  go(S_MULTI);
+}
+static void multi_measure(int i) {
+  static gam_t g[MB_PTS];
+  const band_t *bd = band(i);
+  measure_block(bd->lo, bd->hi, MB_PTS, g);
+  int m = 0;
+  for (int k = 1; k < MB_PTS; k++) if (g_swr(g[k]) < g_swr(g[m])) m = k;
+  float s = g_swr(g[m]);
+  uint32_t f = bd->lo + (uint32_t)((uint64_t)(bd->hi - bd->lo) * (uint32_t)m / (MB_PTS - 1));
+  if (isnan(mb_swr[i]) || isinf(s) || isinf(mb_swr[i])) mb_swr[i] = s;
+  else mb_swr[i] += (s - mb_swr[i]) * 0.4f;
+  if (!mb_f[i] || s < mb_swr[i] * 0.99f || f == mb_f[i]) mb_f[i] = f;
+  else if (fabsf((float)f - (float)mb_f[i]) > (float)(bd->hi - bd->lo) * 0.15f) mb_f[i] = f;
+}
+static float mb_shown[MB];
+static void multi_row(int i, bool full) {
+  static const uint8_t roles[4] = {C_OR, C_PE, C_LA, C_BL};
+  int y = 112 + i * 56;
+  char b[24];
+  if (full) {
+    uint16_t c = A(roles[i % 4]);
+    gfx_rbox(100, y, 96, 52, 26, 0, 0, 26, c);
+    txt_on(186, y + 14, &f_23, 2, ON(), c, AL_RIGHT, band(i)->name);
+    hit(100, y, 364, 52, H_KEY0 + i);
+    mb_shown[i] = NAN;
+  }
+  float s = mb_swr[i];
+  if (!isnan(s)) s = steady(&mb_shown[i], s);
+  fill(204, y, 260, 52, BG());
+  if (isnan(s)) { txt(212, y + 14, &f_23, 1, TX(C_DIM) == BG() ? TX(C_PE) : TX(C_PE), AL_LEFT, "--"); return; }
   int role = s <= 1.5f ? C_LA : s <= 2 ? C_TA : C_RE;
-  txt(464, y + 30, &f_56, 1, TX(role), AL_RIGHT, b);
+  fmt_swr(b, s);
+  txt(212, y + 11, &f_34, 1, TX(role), AL_LEFT, b);
+  /* a short bar on the needle's scale */
+  float rho = isinf(s) ? 1 : (s - 1) / (s + 1);
+  int w = (int)(rho * 96);
+  fill(296, y + 20, w, 12, A(role));
+  fill(296 + w, y + 20, 96 - w, 12, T->outline ? gfx_blend(T->line, T->bg, 3) : gfx_blend(A(role), T->bg, 3));
+  fmt_mhz(b, mb_f[i], mb_f[i] >= 100000000u ? 1 : 3);
+  txt(464, y + 18, &f_20, 1, TX(C_PE), AL_RIGHT, b);
 }
 static void multi_draw_full(void) {
-  static const side_t side[5] = {{"BACK", C_RE, 0}, {"<", C_PE, 0}, {">", C_PE, 0}, {"EDIT", C_LA, 0}, {"HOLD", C_BL, 0}};
+  static const side_t side[5] = {{"BACK", C_RE, 0}, {"HOLD", C_BL, 0}, {0, C_PE, 0}, {0, C_PE, 0}, {0, C_PE, 0}};
   frame_role = C_LA;
-  frame("MULTI", "POINTS " S_DOT " 01-0005", side, sweep_paused() ? 4 : -1, "TAP A POINT " S_DOT " EDIT = TYPE ITS FREQUENCY");
-  txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, "UP TO 5 POINTS");
-  for (int i = 0; i < 5; i++) multi_row(i);
+  char foot[32], *p = sc(foot, "TAP A BAND = HAM " S_DOT " R"); fmt_int(p, cfg.region ? cfg.region : 1);
+  frame("MULTI", "ALL BANDS " S_DOT " 01-0011", side, sweep_paused() ? 1 : -1, foot);
+  txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, "160 " S_DASH " 6 M " S_DOT " LOWEST SWR");
+  for (int i = 0; i < MB; i++) multi_row(i, true);
 }
 
 /* ================================================================== FREE */
 static int mark_i;
 static void start_free(void) {
   sweep_set(cfg.free_f0, cfg.free_f1, points_list[cfg.points % 3]);
+  sweep_smooth(1);
   sweep_pause(false);
   mark_i = sw_n / 2;
   go(S_FREE);
@@ -1135,7 +1229,7 @@ void ui_init(void) {
 /* ================================================================== drawing and input */
 static void draw_full(void) {
   nhits = 0;
-  met_last = -9;
+  met_last = -9; bar_last = -9;
   switch (scr) {
   case S_SPLASH: splash_draw(); splash_progress(); break;
   case S_FIRST: first_draw(); break;
@@ -1232,26 +1326,21 @@ static void action(int id, bool hold) {
     }
     break;
   case S_SINGLE:
-    if (id == H_SWRVAL) { cfg.analog ^= 1; cfg_save(); need_full = true; break; }
+    if (id == H_SWRVAL) { cfg.swr_view = (uint8_t)((cfg.swr_view + 1) % 3); cfg_save(); need_full = true; break; }
     if (id == H_SIDE0) go(S_MAIN);
     else if (id == H_SIDE0 + 1 || id == H_SIDE0 + 2) {
       uint32_t st = steps[cfg.step_idx % 5];
       if (id == H_SIDE0 + 1) cfg.single_f = cfg.single_f > FREQ_MIN + st ? cfg.single_f - st : FREQ_MIN;
       else cfg.single_f = cfg.single_f + st < FREQ_MAX ? cfg.single_f + st : FREQ_MAX;
+      single_new = true; single_shown = NAN;
       single_draw_data(false);
     } else if (id == H_SIDE0 + 3) { cfg.step_idx = (uint8_t)((cfg.step_idx + 1) % 5); single_draw_data(false); }
     else if (id == H_SIDE0 + 4 || id == H_TITLE) keypad_open(&cfg.single_f, "FREQUENCY", S_SINGLE);
     break;
   case S_MULTI:
     if (id == H_SIDE0) go(S_MAIN);
-    else if (id == H_SIDE0 + 1) { cfg.multi_sel = (uint8_t)((cfg.multi_sel + 4) % 5); need_full = true; }
-    else if (id == H_SIDE0 + 2) { cfg.multi_sel = (uint8_t)((cfg.multi_sel + 1) % 5); need_full = true; }
-    else if (id == H_SIDE0 + 3) keypad_open(&cfg.multi_f[cfg.multi_sel % 5], "POINT FREQUENCY", S_MULTI);
-    else if (id == H_SIDE0 + 4) { sweep_pause(!sweep_paused()); need_full = true; }
-    else if (id >= H_ROW0 && id <= H_ROW4) {
-      if (cfg.multi_sel == id - H_ROW0) keypad_open(&cfg.multi_f[cfg.multi_sel % 5], "POINT FREQUENCY", S_MULTI);
-      else { cfg.multi_sel = (uint8_t)(id - H_ROW0); need_full = true; }
-    }
+    else if (id == H_SIDE0 + 1) { sweep_pause(!sweep_paused()); need_full = true; }
+    else if (id >= H_KEY0 && id < H_KEY0 + MB) { cfg.ham_band = (uint8_t)(id - H_KEY0); cfg_save(); start_ham(); }
     break;
   case S_BANDS:
     if (id == H_SIDE0) { scr = S_HAM; need_full = true; }
@@ -1259,7 +1348,7 @@ static void action(int id, bool hold) {
     break;
   case S_HAM:
     if (id == H_BANDS) { scr = S_BANDS; need_full = true; break; }
-    if (id == H_SWRVAL) { cfg.analog ^= 1; cfg_save(); need_full = true; break; }
+    if (id == H_SWRVAL) { cfg.swr_view = (uint8_t)((cfg.swr_view + 1) % 3); cfg_save(); need_full = true; break; }
     if (id == H_SIDE0) go(S_MAIN);
     else if (id == H_SIDE0 + 1) { cfg.ham_band = (uint8_t)((cfg.ham_band + nbands() - 1) % nbands()); ham_range(); need_full = true; }
     else if (id == H_SIDE0 + 2) { cfg.ham_band = (uint8_t)((cfg.ham_band + 1) % nbands()); ham_range(); need_full = true; }
@@ -1296,7 +1385,10 @@ static void key(int k) {
     else if (k == EV_KEY_RIGHT) { main_page = (main_page + 1) % 4; need_full = true; }
     else if (k == EV_KEY_MID) { if (cfg.fav) open_fav_or_main(); else main_tile(0, false); }
     break;
-  case S_HAM: case S_SINGLE: case S_MULTI:
+  case S_MULTI:
+    if (k == EV_KEY_MID) action(H_SIDE0 + 1, false);
+    break;
+  case S_HAM: case S_SINGLE:
     if (k == EV_KEY_LEFT) action(H_SIDE0 + 1, false);
     else if (k == EV_KEY_RIGHT) action(H_SIDE0 + 2, false);
     else action(scr == S_SINGLE ? H_SIDE0 + 3 : H_SIDE0 + 4, false);
@@ -1385,16 +1477,17 @@ void ui_task(void) {
     break;
   case S_SINGLE:
     if (!sweep_paused()) {
-      gam_t g = measure_point(cfg.single_f, 4);
-      single_g.re = single_g.re * 0.5f + g.re * 0.5f; single_g.im = single_g.im * 0.5f + g.im * 0.5f;
+      gam_t g = measure_point(cfg.single_f, 6);
+      if (single_new) { single_g = g; single_new = false; }
+      else { single_g.re += (g.re - single_g.re) * 0.2f; single_g.im += (g.im - single_g.im) * 0.2f; }
       if (now_ms() - t_ui > 300) { t_ui = now_ms(); single_draw_data(true); }
     }
     break;
   case S_MULTI:
     if (!sweep_paused()) {
-      multi_g[multi_i] = measure_point(cfg.multi_f[multi_i], 4);
-      multi_i = (multi_i + 1) % 5;
-      if (multi_i == 0 && now_ms() - t_ui > 400) { t_ui = now_ms(); for (int i = 0; i < 5; i++) multi_row(i); }
+      multi_measure(mb_i);
+      multi_row(mb_i, false);
+      mb_i = (mb_i + 1) % MB;
     }
     break;
   }

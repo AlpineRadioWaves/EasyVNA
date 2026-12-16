@@ -1,6 +1,6 @@
 # EasyVNA TNG – Handbuch
 
-**Version 0.1.4** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
+**Version 0.2.0** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG macht aus dem NanoVNA-F V2 einen einfach bedienbaren Antennenanalysator mit
@@ -8,9 +8,9 @@ einer Oberfläche im LCARS-Stil: Hochformat 480 × 800, große Werte, Kacheln st
 verschachtelter Menüs, bedienbar per Touch oder mit den drei Tasten. EasyVNA TNG steht unter
 der GNU GPL v3.
 
-> **Getestete Version.** Version 0.1.4 wurde auf einem echten NanoVNA-F V2 Rev.D getestet.
-> Der Bootloader wird nie verändert – mit der Original-Firmware (`update.bin` von SYSJOINT)
-> kommst du jederzeit zurück.
+> **Version 0.2.0.** Die Version 0.1.4 wurde auf einem echten NanoVNA-F V2 Rev.D getestet; 0.2.0
+> bringt das neue MULTI, die Balkenanzeige und ruhigere Werte. Der Bootloader wird nie verändert –
+> mit der Original-Firmware (`update.bin` von SYSJOINT) kommst du jederzeit zurück.
 
 > English version: [MANUAL.md](MANUAL.md) · Für NanoVNA-H und H4 gibt es
 > [EasyVNA H & H4](../../docs/HANDBUCH.md).
@@ -27,9 +27,9 @@ der GNU GPL v3.
 4. [Bedienung](#4-bedienung)
 5. [Hauptmenü](#5-hauptmenü)
 6. [SINGLE – eine Frequenz](#6-single--eine-frequenz)
-7. [MULTI – bis zu fünf Punkte](#7-multi--bis-zu-fünf-punkte)
+7. [MULTI – alle Bänder 160–6 m](#7-multi--alle-bänder-1606-m)
 8. [HAM – Amateurfunkbänder](#8-ham--amateurfunkbänder)
-9. [Analoge SWR-Anzeige](#9-analoge-swr-anzeige)
+9. [SWR-Anzeige: Zahl, Zeiger, Balken](#9-swr-anzeige-zahl-zeiger-balken)
 10. [FREE – beliebiger Bereich](#10-free--beliebiger-bereich)
 11. [Kalibrieren](#11-kalibrieren)
 12. [Frequenz eingeben](#12-frequenz-eingeben)
@@ -64,7 +64,7 @@ Datei `update.bin` übernimmt. **Der Bootloader selbst wird nie verändert.**
 
 ### Von Hand
 
-1. `EasyVNA-TNG-FV2-0.1.4.bin` herunterladen und in **`update.bin`** umbenennen
+1. `EasyVNA-TNG-FV2-0.2.0.bin` herunterladen und in **`update.bin`** umbenennen
    (unter Windows zuerst die Dateiendungen einblenden, sonst entsteht `update.bin.bin`).
 2. Mittlere Taste halten, USB anstecken, einschalten.
 3. `update.bin` auf das Laufwerk kopieren, auswerfen, aus- und einschalten.
@@ -146,17 +146,23 @@ rot darüber), **Z** (R ± jX), **|Z|**, **RL** (Rückflussdämpfung), **L oder 
 | STEP | Schrittweite: 100 Hz · 1 kHz · 10 kHz · 100 kHz · 1 MHz |
 | ENTER | Frequenz eintippen (auch: oben auf die Frequenz tippen) |
 
-Auf den SWR-Wert tippen: [analoge Anzeige](#9-analoge-swr-anzeige).
+Auf den SWR-Wert tippen wechselt die [Anzeige](#9-swr-anzeige-zahl-zeiger-balken): Zahl → Zeiger → Balken. Der Wert wird über mehrere Messungen gemittelt und ändert sich erst bei einer echten Änderung – die Ziffern zappeln nicht.
 
-## 7. MULTI – bis zu fünf Punkte
+## 7. MULTI – alle Bänder 160–6 m
 
 <img src="images/multi.png" width="200">
 
-Fünf frei wählbare Frequenzen (P1–P5) werden reihum gemessen, jede mit ihrem SWR
-(Farbe: blau bis 1,5, gelb bis 2, rot darüber). Voreingestellt: 3,65 · 7,1 · 14,2 · 21,2 · 28,5 MHz.
+Alle KW-Bänder und 6 m auf einem Schirm: 160 · 80 · 60 · 40 · 30 · 20 · 17 · 15 · 12 · 10 · 6 m
+(Bandgrenzen nach der eingestellten IARU-Region). Jedes Band wird reihum mit 21 Punkten gemessen;
+die Zeile zeigt
 
-Einen Punkt antippen wählt ihn aus, ein zweites Mal antippen (oder **EDIT**) öffnet die
-Frequenzeingabe. **◀ / ▶** wählen den Punkt, **HOLD** hält die Messung an.
+- das **tiefste SWR im Band** (Farbe: blau bis 1,5, gelb bis 2, rot darüber),
+- einen kurzen **Balken** auf derselben Skala wie Zeiger und Balkenanzeige,
+- die **Frequenz** dieses Minimums in MHz.
+
+Ideal für Mehrbandantennen: Man sieht auf einen Blick, auf welchen Bändern die Antenne passt.
+**Ein Band antippen** öffnet es im HAM-Modus mit Kurve und Details. **HOLD** (oder mittlere
+Taste) hält die Messung an.
 
 ## 8. HAM – Amateurfunkbänder
 
@@ -195,20 +201,28 @@ Zuweisungen, die in den meisten Ländern der Region gelten; einzelne Länder wei
 
 (Frequenzen in MHz.) Region 1 und 2 haben 16 Bänder, Region 3 hat 15.
 
-## 9. Analoge SWR-Anzeige
+## 9. SWR-Anzeige: Zahl, Zeiger, Balken
 
-<img src="images/ham_analog.png" width="200"> <img src="images/single_analog.png" width="200">
+<img src="images/ham_40m.png" width="200"> <img src="images/ham_analog.png" width="200"> <img src="images/ham_bar.png" width="200">
 
-In **HAM** und **SINGLE** auf den großen SWR-Wert tippen: Die Zahl wird zu einem Zeigerinstrument
-wie bei einer klassischen SWR-Messbrücke. Nochmals tippen schaltet zurück.
+In **HAM** und **SINGLE** auf den SWR-Wert tippen – die Anzeige wechselt reihum:
 
-- Skala 1 · 1,2 · 1,5 · 2 · 3 · 5 · ∞, farbig: blau bis 1,5, gelb bis 2, rot darüber
-- Der Zeiger läuft gleichmäßig mit dem Reflexionsfaktor – der wichtige Bereich 1 bis 2 ist
-  breit, hohe Werte rücken rechts zusammen.
-- Der Zahlenwert steht klein darunter (bei HAM mit der Frequenz).
-- Die Skala bleibt stehen, nur die Nadel bewegt sich – kein Flackern.
+1. **Zahl** – groß und digital
+2. **Zeiger** – wie bei einer klassischen SWR-Messbrücke; Skala 1 · 1,2 · 1,5 · 2 · 3 · 5 · ∞,
+   farbig (blau bis 1,5, gelb bis 2, rot darüber). Die Skala bleibt stehen, nur die Nadel bewegt sich.
+3. **Balken** – breite Segmentanzeige über die ganze Bildschirmbreite, gleiche Skala und Farben;
+   es werden nur die Segmente neu gezeichnet, die sich ändern.
+
+Zeiger und Balken laufen gleichmäßig mit dem Reflexionsfaktor – der wichtige Bereich 1 bis 2 ist
+breit, hohe Werte rücken rechts zusammen. Der Zahlenwert steht jeweils klein dabei.
+
+<img src="images/single_bar.png" width="200">
 
 Die Wahl gilt für HAM und SINGLE gemeinsam und bleibt gespeichert.
+
+**Ruhige Werte:** HAM mittelt jeden Messpunkt über mehrere Sweeps, SINGLE über viele Einzelmessungen.
+Angezeigte Zahlen und die Frequenz des Minimums ändern sich erst, wenn sich der Messwert wirklich
+ändert (etwa 1 %), nicht bei jedem kleinen Rauschen.
 
 ## 10. FREE – beliebiger Bereich
 

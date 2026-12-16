@@ -155,6 +155,9 @@ int main(int argc, char **argv) {
   run_ms(3000);
   tile(2); run_ms(2500); shot("ham_40m");
   tap(282, 220); run_ms(2500); shot("ham_analog");
+  tap(282, 220); run_ms(2500); shot("ham_bar");
+  tap(282, 220); run_ms(300);
+  tap(282, 220); run_ms(2500);
   tap(404, 86); run_ms(300); shot("ham_bands");
   tap(100 + 1 * 93 + 40, 120 + 1 * 112 + 50); run_ms(2500); shot("ham_20m");
   side(2); run_ms(2500); shot("ham_30m");
@@ -164,9 +167,10 @@ int main(int argc, char **argv) {
   side(3); run_ms(3000); shot("free_rx");
   side(0);
   tile(0); run_ms(1500); shot("single_analog");
+  tap(282, 300); run_ms(1500); shot("single_bar");
   tap(282, 300); run_ms(1500); shot("single");
   side(0);
-  tile(1); run_ms(1500); shot("multi");
+  tile(1); run_ms(6000); shot("multi");
   side(0);
   side(1); run_ms(200); shot("main_tools");
   tile(0); run_ms(200); shot("cal_start");
