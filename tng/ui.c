@@ -550,7 +550,6 @@ static void setup_draw(void) {
     p = sc(p, "  VHF/UHF "); sc(p, ca & 4 ? "OK" : "--");
     txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, b); y += 30;
     txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, usb_configured() ? "USB CONNECTED" : "USB " S_DASH " NO HOST"); y += 44;
-    txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "HARDWARE LAYER: DIPSTICK BY HAMRADIODUDE"); y += 28;
     txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "CAL MATHS: NANOVNA-D BY DISLORD, EDY555"); y += 28;
     txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "FONT: ANTONIO (SIL OFL 1.1)"); y += 28;
     txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "LICENSE: GPL V3 OR LATER"); y += 28;

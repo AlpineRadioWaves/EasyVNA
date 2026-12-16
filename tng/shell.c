@@ -53,7 +53,7 @@ static uint32_t parse_freq(const char *s) {
 static void cmd_info(void) {
   out("EasyVNA-TNG " TNG_VERSION "\r\n");
   out("Board: NanoVNA-F V2 (AT32F403A)\r\n");
-  out("Firmware by OE4JHW, hardware layer from DipStick by HamRadioDude, GPL v3\r\n");
+  out("Firmware by OE4JHW, GPL v3\r\n");
   out("Calibration slots: ");
   for (int i = 0; i < CAL_SLOTS; i++) out(cal_valid(i) ? "1" : "0");
   out("\r\n");

@@ -8,7 +8,7 @@ An LCARS-style firmware for the **SYSJOINT NanoVNA-F V2** (4.3" touch screen, 48
 
 ## Which units
 
-Only **Rev.D with the Artery AT32F403A** processor, the hardware that the DipStick port was written on.
+Only **Rev.D with the Artery AT32F403A** processor.
 Older units with a GigaDevice processor (Rev.C) have a different memory layout and clock: this build is not for them.
 
 ## Install
