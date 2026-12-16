@@ -2,6 +2,7 @@
 // Same protocol as EasyVNA Desktop (desktop/easyvna_desktop/device.py).
 // EasyVNA by OE4JHW, GPL v3
 "use strict";
+const WEBAPP_VERSION = "2026-12-16c";            // shown in the status line, to tell a cached copy
 
 // ============================================================================ RF
 const Z0 = 50;
@@ -708,7 +709,7 @@ async function connectDev(dev) {
   setConnected(true);
   if (dev.info.tng && dev.info.old)
     appStatus("Connected as EasyVNA TNG, but the firmware does not report itself: screen mirror and remote control need EasyVNA TNG 0.2.3 or later. Measuring works.", "err");
-  else appStatus(dev.info.easy ? "Connected: " + dev.info.title
+  else appStatus(dev.info.easy ? "Connected: " + dev.info.title + (dev.info.tng ? (dev.info.bands ? " · screen in checked bands" : " · firmware without checked screen bands: please flash 0.2.4") : "") + " · Web App " + WEBAPP_VERSION
                           : "Connected. This firmware is not EasyVNA 0.6.3+: screen only, no remote control.", dev.info.easy ? "ok" : "");
   scheduleFrame(200);
 }
