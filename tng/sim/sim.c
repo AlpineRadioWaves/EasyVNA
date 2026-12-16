@@ -139,7 +139,9 @@ int main(int argc, char **argv) {
   input_init();
   ui_init();
   run_ms(1500); shot("splash");
-  run_ms(2000); shot("first_start");
+  run_ms(2000); shot("region");
+  tap(236, 296 + 42);                   /* REGION 1 */
+  run_ms(300); shot("first_start");
   tap(236, 382);                        /* HAM CALLSIGN */
   const char *call = "OE4JHW";
   static const char keys36[] = "1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ";

@@ -45,7 +45,8 @@ enum {
 };
 
 /* ------------------------------------------------------------------ screens */
-enum { S_SPLASH, S_FIRST, S_MAIN, S_SETUP, S_SINGLE, S_MULTI, S_HAM, S_FREE, S_CAL, S_THEME, S_ROTATE, S_KEYPAD, S_INFO };
+enum { S_SPLASH, S_FIRST, S_MAIN, S_SETUP, S_SINGLE, S_MULTI, S_HAM, S_FREE, S_CAL, S_THEME, S_ROTATE, S_KEYPAD, S_INFO, S_REGION };
+static int region_back = S_MAIN;          /* where the region choice returns to */
 static int scr = S_SPLASH, scr_prev = S_MAIN;
 static int main_page;                            /* 0 SWR, 1 TOOLS, 2 CABLE, 3 EXTRA */
 static int setup_page = 1;                       /* 1 CALL, 2 THEME, 3 BOOT, 4 INFO */
@@ -130,19 +131,39 @@ static void status_footer(char *b) {
 
 /* ------------------------------------------------------------------ bands */
 typedef struct { uint32_t lo, hi; const char *name; } band_t;
-static const band_t bands[16] = {
+/* band edges per IARU region (the allocations shared by most countries of the region) */
+static const band_t bands_r1[] = {
   {1810000, 2000000, "160 M"}, {3500000, 3800000, "80 M"}, {5351500, 5366500, "60 M"}, {7000000, 7200000, "40 M"},
   {10100000, 10150000, "30 M"}, {14000000, 14350000, "20 M"}, {18068000, 18168000, "17 M"}, {21000000, 21450000, "15 M"},
   {24890000, 24990000, "12 M"}, {28000000, 29700000, "10 M"}, {50000000, 52000000, "6 M"}, {70000000, 70500000, "4 M"},
   {144000000, 146000000, "2 M"}, {430000000, 440000000, "70 CM"}, {1240000000, 1300000000, "23 CM"}, {2300000000u, 2450000000u, "13 CM"},
 };
+static const band_t bands_r2[] = {
+  {1800000, 2000000, "160 M"}, {3500000, 4000000, "80 M"}, {5351500, 5366500, "60 M"}, {7000000, 7300000, "40 M"},
+  {10100000, 10150000, "30 M"}, {14000000, 14350000, "20 M"}, {18068000, 18168000, "17 M"}, {21000000, 21450000, "15 M"},
+  {24890000, 24990000, "12 M"}, {28000000, 29700000, "10 M"}, {50000000, 54000000, "6 M"}, {144000000, 148000000, "2 M"},
+  {222000000, 225000000, "1.25 M"}, {420000000, 450000000, "70 CM"}, {1240000000, 1300000000, "23 CM"}, {2300000000u, 2450000000u, "13 CM"},
+};
+static const band_t bands_r3[] = {
+  {1800000, 2000000, "160 M"}, {3500000, 3900000, "80 M"}, {5351500, 5366500, "60 M"}, {7000000, 7200000, "40 M"},
+  {10100000, 10150000, "30 M"}, {14000000, 14350000, "20 M"}, {18068000, 18168000, "17 M"}, {21000000, 21450000, "15 M"},
+  {24890000, 24990000, "12 M"}, {28000000, 29700000, "10 M"}, {50000000, 54000000, "6 M"}, {144000000, 148000000, "2 M"},
+  {430000000, 440000000, "70 CM"}, {1240000000, 1300000000, "23 CM"}, {2300000000u, 2450000000u, "13 CM"},
+};
+#define NB(a) ((int)(sizeof a / sizeof a[0]))
+static int nbands(void) { return cfg.region == 2 ? NB(bands_r2) : cfg.region == 3 ? NB(bands_r3) : NB(bands_r1); }
+static const band_t *band(int i) {
+  const band_t *t = cfg.region == 2 ? bands_r2 : cfg.region == 3 ? bands_r3 : bands_r1;
+  int n = nbands();
+  return &t[((i % n) + n) % n];
+}
 static int ham_zoom;
 
 static const char *fav_name(char *b) {
   switch (cfg.fav) {
   case FAV_SINGLE: return "SINGLE";
   case FAV_MULTI: return "MULTI";
-  case FAV_HAM: { char *p = sc(b, "HAM "); sc(p, bands[cfg.fav_param < 16 ? cfg.fav_param : 3].name); return b; }
+  case FAV_HAM: { char *p = sc(b, "HAM "); sc(p, band(cfg.fav_param)->name); return b; }
   case FAV_FREE: return "FREE";
   case FAV_CAL: return "CALIBRATE";
   }
@@ -230,8 +251,10 @@ static void tiles_for(int page, tile_t t[4]) {
   sc(thm, cfg.theme == 0 ? "LCARS COLOR" : cfg.theme == 1 ? "BLACK/WHITE" : "WHITE/BLACK");
   sc(spl, cfg.splash ? "ON" : "OFF");
   sc(usb, usb_configured() ? "CONNECTED" : "NO HOST");
-  static const tile_t swr[4] = {{"01-01", "1 FREQUENCY", "SINGLE", C_OR, FAV_SINGLE}, {"01-02", "UP TO 5 POINTS", "MULTI", C_LA, FAV_MULTI},
-                                {"01-03", "16 BANDS", "HAM", C_TA, FAV_HAM}, {"01-04", "ANY RANGE", "FREE", C_BL, FAV_FREE}};
+  static char nb[24];
+  { char *q = fmt_int(nb, nbands()); q = sc(q, " BANDS " S_DOT " R"); fmt_int(q, cfg.region ? cfg.region : 1); }
+  const tile_t swr[4] = {{"01-01", "1 FREQUENCY", "SINGLE", C_OR, FAV_SINGLE}, {"01-02", "UP TO 5 POINTS", "MULTI", C_LA, FAV_MULTI},
+                         {"01-03", nb, "HAM", C_TA, FAV_HAM}, {"01-04", "ANY RANGE", "FREE", C_BL, FAV_FREE}};
   if (page == 0) { memcpy(t, swr, sizeof swr); return; }
   if (page == 1) {
     tile_t a[4] = {{"02-01", "OPEN SHORT LOAD", "CALIB", C_RE, FAV_CAL}, {"02-02", "3 TARGETS", "TOUCH", C_PE, 0},
@@ -403,6 +426,21 @@ static void first_draw(void) {
   txt(240, 576, &f_14, 1, TX(C_PE), AL_LEFT, "NEXT POWER-ON");
 }
 
+static void region_draw(void) {
+  dimmed_main();
+  dialog_box(110, 530, C_TA, region_back == S_SETUP ? "SETUP" : "FIRST START");
+  txt(54, 186, &f_44, 2, TX(C_TA), AL_LEFT, "IARU REGION?");
+  txt(54, 242, &f_20, 1, TX(C_LA), AL_LEFT, "SETS THE BAND EDGES IN HAM.");
+  static const char *const sub[3] = {"EUROPE " S_DOT " AFRICA " S_DOT " MIDDLE EAST " S_DOT " N ASIA", "NORTH AND SOUTH AMERICA", "ASIA " S_DOT " PACIFIC " S_DOT " AUSTRALIA"};
+  static const uint8_t roles[3] = {C_OR, C_LA, C_BL};
+  for (int i = 0; i < 3; i++) {
+    char b[12]; char *p = sc(b, "REGION "); fmt_int(p, i + 1);
+    option_row(54, 296 + i * 96, 364, 84, roles[i], b, sub[i], H_OPT0 + i);
+    if (cfg.region == i + 1) gfx_rframe(54, 296 + i * 96, 364, 84, 0, 42, 42, 0, 4, LINE());
+  }
+  txt(54, 600, &f_14, 1, TX(C_PE), AL_LEFT, "CHANGE LATER: SETUP " S_ARROW " BOOT");
+}
+
 /* ================================================================== keyboards */
 /* callsign / skip: 36 keys in 6 columns, then SPECIAL, DEL, SAVE */
 static char kb_buf[CALL_MAX + 2];
@@ -532,8 +570,10 @@ static void setup_draw(void) {
     option_row(100, 124, 364, 84, C_OR, cfg.splash ? "SPLASH ON" : "SPLASH OFF", "TAP TO CHANGE", H_OPT0);
     char n[24]; char *p = sc(b, S_STAR " "); sc(p, cfg.fav ? fav_name(n) : "NONE");
     option_row(100, 220, 364, 84, C_TA, b, cfg.fav ? "TAP TO CLEAR" : "HOLD A TILE 2 S TO SET", H_OPT1);
-    option_row(100, 316, 364, 84, C_LA, "ASK AT START", "FORGET CALLSIGN / SKIP", H_OPT2);
-    option_row(100, 412, 364, 84, C_BL, "TOUCH", "CALIBRATE THE TOUCH PANEL", H_OPT3);
+    p = sc(b, "IARU REGION "); fmt_int(p, cfg.region ? cfg.region : 1);
+    option_row(100, 316, 364, 84, C_PE, b, "BAND EDGES IN HAM " S_DOT " TAP TO CHANGE", H_OPT4);
+    option_row(100, 412, 364, 84, C_LA, "ASK AT START", "FORGET CALLSIGN / SKIP", H_OPT2);
+    option_row(100, 508, 364, 84, C_BL, "TOUCH", "CALIBRATE THE TOUCH PANEL", H_OPT3);
   } else {
     txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "INFO");
     int y = 124;
@@ -650,7 +690,7 @@ static void plot_curve(const plot_t *pl, float (*val)(int), uint16_t c) {
 /* ================================================================== HAM */
 static uint32_t ham_lo, ham_hi;
 static void ham_range(void) {
-  const band_t *b = &bands[cfg.ham_band % 16];
+  const band_t *b = band(cfg.ham_band);
   uint32_t span = b->hi - b->lo, m = ham_zoom ? span : span / 8;
   ham_lo = b->lo; ham_hi = b->hi;
   uint32_t f0 = b->lo > m + FREQ_MIN ? b->lo - m : FREQ_MIN, f1 = b->hi + m;
@@ -662,7 +702,7 @@ static void ham_draw_full(void) {
   frame_role = C_TA;
   frame("HAM", "ANALYSIS " S_DOT " 02-0740", side, sweep_paused() ? 4 : (ham_zoom ? 3 : -1), 0);
   char b[40], *p;
-  p = sc(b, "BAND "); sc(p, bands[cfg.ham_band % 16].name);
+  p = sc(b, "BAND "); sc(p, band(cfg.ham_band)->name);
   txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, b);
   p = b; fmt_mhz(p, ham_lo, 3); p += strlen(p); p = sc(p, " " S_DASH " "); fmt_mhz(p, ham_hi, 3); p += strlen(p); sc(p, " MHZ " S_DOT " LIVE");
   txt(100, 112, &f_20, 1, TX(C_LA), AL_LEFT, b);
@@ -952,13 +992,14 @@ static void open_fav_or_main(void) {
   switch (cfg.fav) {
   case FAV_SINGLE: start_single(); break;
   case FAV_MULTI: start_multi(); break;
-  case FAV_HAM: cfg.ham_band = cfg.fav_param % 16; start_ham(); break;
+  case FAV_HAM: cfg.ham_band = (uint8_t)(cfg.fav_param % nbands()); start_ham(); break;
   case FAV_FREE: start_free(); break;
   case FAV_CAL: start_cal(); break;
   default: go(S_MAIN);
   }
 }
 static void after_splash(void) {
+  if (!cfg.region) { region_back = S_FIRST; main_page = 0; go(S_REGION); return; }
   if (!cfg.call[0] && !asked_this_boot) { asked_this_boot = true; main_page = 0; go(S_FIRST); return; }
   open_fav_or_main();
 }
@@ -991,6 +1032,7 @@ static void draw_full(void) {
   case S_ROTATE: rotate_draw(); break;
   case S_KEYPAD: keypad_draw(); break;
   case S_INFO: setup_page = 4; scr = S_SETUP; setup_draw(); break;
+  case S_REGION: region_draw(); break;
   }
   need_full = false;
 }
@@ -1001,6 +1043,14 @@ static void action(int id, bool hold) {
   case S_FIRST:
     if (id == H_HAMCALL || id == H_CBSKIP) { setup_open(1); kb_mode = id == H_CBSKIP; }
     else if (id == H_LATER) open_fav_or_main();
+    break;
+  case S_REGION:
+    if (id >= H_OPT0 && id < H_OPT0 + 3) {
+      cfg.region = (uint8_t)(id - H_OPT0 + 1);
+      cfg.ham_band = 3;                            /* 40 m in every region */
+      cfg_save();
+      if (region_back == S_SETUP) { setup_page = 3; go(S_SETUP); } else after_splash();
+    }
     break;
   case S_ROTATE:
     if (id == H_OK) { cfg.flip ^= 1; lcd_set_flip(cfg.flip); input_set_flip(cfg.flip); cfg_save(); }
@@ -1033,6 +1083,7 @@ static void action(int id, bool hold) {
       else if (id == H_OPT1) cfg.fav = FAV_NONE;
       else if (id == H_OPT2) { cfg.call[0] = 0; asked_this_boot = false; }
       else if (id == H_OPT3) touch_calibrate();
+      else if (id == H_OPT4) { region_back = S_SETUP; go(S_REGION); break; }
       cfg_save(); need_full = true;
     }
     break;
@@ -1083,8 +1134,8 @@ static void action(int id, bool hold) {
     break;
   case S_HAM:
     if (id == H_SIDE0) go(S_MAIN);
-    else if (id == H_SIDE0 + 1) { cfg.ham_band = (uint8_t)((cfg.ham_band + 15) % 16); ham_range(); need_full = true; }
-    else if (id == H_SIDE0 + 2) { cfg.ham_band = (uint8_t)((cfg.ham_band + 1) % 16); ham_range(); need_full = true; }
+    else if (id == H_SIDE0 + 1) { cfg.ham_band = (uint8_t)((cfg.ham_band + nbands() - 1) % nbands()); ham_range(); need_full = true; }
+    else if (id == H_SIDE0 + 2) { cfg.ham_band = (uint8_t)((cfg.ham_band + 1) % nbands()); ham_range(); need_full = true; }
     else if (id == H_SIDE0 + 3) { ham_zoom ^= 1; ham_range(); need_full = true; }
     else if (id == H_SIDE0 + 4) { sweep_pause(!sweep_paused()); need_full = true; }
     break;

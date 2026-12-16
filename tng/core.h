@@ -8,7 +8,7 @@
 #include "board/hw.h"
 #include "board/rf.h"
 
-#define TNG_VERSION "0.1.0"
+#define TNG_VERSION "0.1.1"
 #define TNG_VERSION_SHORT "V 0.1"
 
 #define FREQ_MIN 50000u
@@ -23,7 +23,7 @@ typedef struct {
   uint8_t  theme, flip, splash, call_mode;      /* call_mode: 0 ham callsign, 1 CB skip */
   char     call[CALL_MAX + 2];                   /* empty: nothing entered yet */
   uint8_t  fav, fav_param, ham_band, points;     /* points: index into points_list */
-  uint8_t  free_view, multi_sel, step_idx, _r;
+  uint8_t  free_view, multi_sel, step_idx, region;   /* region: IARU 1..3, 0 = not asked yet */
   uint32_t single_f;
   uint32_t multi_f[5];
   uint32_t free_f0, free_f1;
