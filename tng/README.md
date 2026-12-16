@@ -2,9 +2,9 @@
 
 An LCARS-style firmware for the **SYSJOINT NanoVNA-F V2** (4.3" touch screen, 480 × 800, 50 kHz – 3 GHz), by OE4JHW.
 
-**Manual:** [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md) · PDF: [English](docs/EasyVNA_TNG_MANUAL_v0.1.3.pdf) · [Deutsch](docs/EasyVNA_TNG_HANDBUCH_v0.1.3.pdf)
+**Manual:** [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md) · PDF: [English](docs/EasyVNA_TNG_MANUAL_v0.1.4.pdf) · [Deutsch](docs/EasyVNA_TNG_HANDBUCH_v0.1.4.pdf)
 
-> **Experimental, version 0.1.3.** It has been built and its screens checked in a PC simulator, but it has **not yet run on a real unit**. Install it at your own risk. Before you start, keep the stock firmware (`update.bin` from SYSJOINT) at hand: it is the way back.
+> **Early version 0.1.4.** The first tests on a real NanoVNA-F V2 Rev.D went well; the USB serial port and `capture` are the least tried parts. Install it at your own risk and keep the stock firmware (`update.bin` from SYSJOINT) at hand: it is the way back.
 
 ![Screens of EasyVNA-TNG, drawn by the PC simulator](docs/screens.png)
 
@@ -15,7 +15,7 @@ Older units with a GigaDevice processor (Rev.C) have a different memory layout a
 
 ## Install
 
-1. Download `EasyVNA-TNG-FV2-0.1.3.bin` and rename it to **`update.bin`**. On Windows, turn on file extensions first so that you do not get `update.bin.bin`.
+1. Download `EasyVNA-TNG-FV2-0.1.4.bin` and rename it to **`update.bin`**. On Windows, turn on file extensions first so that you do not get `update.bin.bin`.
 2. Switch the unit off. Hold the **middle key**, connect USB and switch it on. A drive appears on the computer.
 3. Copy `update.bin` to the drive, wait until the copy has finished, eject the drive, then switch the unit off and on.
 4. The first time it starts, it asks you to tap three crosses to calibrate the touch screen.
@@ -23,7 +23,7 @@ Older units with a GigaDevice processor (Rev.C) have a different memory layout a
 The bootloader is never changed. To go back, do the same with SYSJOINT's stock `update.bin`.
 Settings and calibrations live in the second flash bank (0x08080000), away from the stock firmware's own data.
 
-## What it does (0.1.3)
+## What it does (0.1.4)
 
 | Screen | What you get |
 |---|---|
@@ -32,7 +32,7 @@ Settings and calibrations live in the second flash bank (0x08080000), away from 
 | Main menu | Four pages (SWR, TOOLS, CABLE, EXTRA), tiles; **hold a tile 2 s = ★ favourite**, which starts directly after the boot screen |
 | SINGLE | One frequency, continuous: SWR, Z, \|Z\|, return loss, L or C, phase; step or type the frequency; tap the SWR for an analog needle meter (and back) |
 | MULTI | Up to five frequencies measured in turn, each with its SWR |
-| HAM | 15–16 bands from 160 m to 13 cm, edges of the chosen IARU region: lowest SWR (tap it for an analog needle meter), its frequency, verdict (in band / below / above), SWR curve, Z, RL, SWR < 2 range; ZOOM, HOLD |
+| HAM | 15–16 bands from 160 m to 13 cm, edges of the chosen IARU region, ◀ ▶ or the BANDS picker: lowest SWR (tap it for an analog needle meter), its frequency, verdict (in band / below / above), SWR curve, Z, RL, SWR < 2 range; ZOOM, HOLD |
 | FREE | Any range (typed in): SWR curve, Smith chart, R/X; marker by touch or keys, MARK jumps to the lowest SWR |
 | CALIB | Open / Short / Load wizard; one run calibrates three ranges at once (50 kHz–3 GHz, 50 kHz–60 MHz, 50–500 MHz), the best one is used automatically |
 | Themes | LCARS colour, black/white, white/black (THEME corner or Setup) |
@@ -51,7 +51,7 @@ Keys: left / right = the arrow buttons (or the next page in the main menu), midd
 ## Build
 
 ```
-make            # build/EasyVNA-TNG-FV2-0.1.3.bin (needs only arm-none-eabi-gcc)
+make            # build/EasyVNA-TNG-FV2-0.1.4.bin (needs only arm-none-eabi-gcc)
 make sim        # build/sim: draws every screen into PPM pictures on a PC
 make fonts      # regenerates fonts.c from fonts/*.woff (python3 + pillow)
 tools/mkmanual.sh   # docs/*.md -> PDF (pandoc + wkhtmltopdf)

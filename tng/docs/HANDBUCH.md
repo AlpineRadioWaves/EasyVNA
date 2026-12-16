@@ -1,6 +1,6 @@
 # EasyVNA TNG – Handbuch
 
-**Version 0.1.3** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
+**Version 0.1.4** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG macht aus dem NanoVNA-F V2 einen einfach bedienbaren Antennenanalysator mit
@@ -8,9 +8,9 @@ einer Oberfläche im LCARS-Stil: Hochformat 480 × 800, große Werte, Kacheln st
 verschachtelter Menüs, bedienbar per Touch oder mit den drei Tasten. EasyVNA TNG steht unter
 der GNU GPL v3.
 
-> **Experimentell.** Diese Version wurde gebaut und im PC-Simulator geprüft, lief aber noch auf
-> keinem echten Gerät. Installation auf eigenes Risiko. Halte die Original-Firmware
-> (`update.bin` von SYSJOINT) bereit – damit kommst du jederzeit zurück.
+> **Frühe Version.** Die ersten Tests auf einem echten NanoVNA-F V2 Rev.D verliefen erfolgreich.
+> Installation trotzdem auf eigenes Risiko. Halte die Original-Firmware (`update.bin` von SYSJOINT)
+> bereit – damit kommst du jederzeit zurück.
 
 > English version: [MANUAL.md](MANUAL.md) · Für NanoVNA-H und H4 gibt es
 > [EasyVNA H & H4](../../docs/HANDBUCH.md).
@@ -64,7 +64,7 @@ Datei `update.bin` übernimmt. **Der Bootloader selbst wird nie verändert.**
 
 ### Von Hand
 
-1. `EasyVNA-TNG-FV2-0.1.3.bin` herunterladen und in **`update.bin`** umbenennen
+1. `EasyVNA-TNG-FV2-0.1.4.bin` herunterladen und in **`update.bin`** umbenennen
    (unter Windows zuerst die Dateiendungen einblenden, sonst entsteht `update.bin.bin`).
 2. Mittlere Taste halten, USB anstecken, einschalten.
 3. `update.bin` auf das Laufwerk kopieren, auswerfen, aus- und einschalten.
@@ -160,7 +160,7 @@ Frequenzeingabe. **◀ / ▶** wählen den Punkt, **HOLD** hält die Messung an.
 
 ## 8. HAM – Amateurfunkbänder
 
-<img src="images/ham_40m.png" width="200"> <img src="images/ham_30m.png" width="200">
+<img src="images/ham_40m.png" width="200"> <img src="images/ham_bands.png" width="200"> <img src="images/ham_20m.png" width="200">
 
 Misst ein ganzes Amateurfunkband (mit etwas Rand) und zeigt:
 
@@ -173,6 +173,7 @@ Misst ein ganzes Amateurfunkband (mit etwas Rand) und zeigt:
 | Knopf | Wirkung |
 |---|---|
 | ◀ / ▶ | voriges / nächstes Band |
+| **BANDS** (oben rechts) | Bandauswahl: alle Bänder der Region als Kacheln, antippen wählt (auch: auf „BAND …“ tippen) |
 | ZOOM | weiter Ausschnitt (Band ± eine Bandbreite) ein / aus |
 | HOLD | Messung anhalten / weiter |
 
@@ -205,6 +206,7 @@ wie bei einer klassischen SWR-Messbrücke. Nochmals tippen schaltet zurück.
 - Der Zeiger läuft gleichmäßig mit dem Reflexionsfaktor – der wichtige Bereich 1 bis 2 ist
   breit, hohe Werte rücken rechts zusammen.
 - Der Zahlenwert steht klein darunter (bei HAM mit der Frequenz).
+- Die Skala bleibt stehen, nur die Nadel bewegt sich – kein Flackern.
 
 Die Wahl gilt für HAM und SINGLE gemeinsam und bleibt gespeichert.
 
@@ -297,7 +299,7 @@ einer Befehlszeile im NanoVNA-Stil (Prompt `ch> `):
 | `capture` | Bildschirm als 480 × 800 RGB565 (experimentell) |
 | `touchcal`, `reset` | Touch-Kalibrierung / Neustart |
 
-Der USB-Teil ist in dieser Version noch ungetestet.
+Der USB-Teil ist der am wenigsten erprobte Teil dieser Version.
 
 ## 16. Fehlersuche
 

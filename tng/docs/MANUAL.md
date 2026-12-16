@@ -1,15 +1,15 @@
 # EasyVNA TNG – Manual
 
-**Version 0.1.3** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
+**Version 0.1.4** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG turns the NanoVNA-F V2 into an easy antenna analyzer with an LCARS-style interface:
 portrait 480 × 800, big values, tiles instead of nested menus, operated by touch or with the three
 keys. EasyVNA TNG is licensed under the GNU GPL v3.
 
-> **Experimental.** This version has been built and checked in a PC simulator, but it has not yet
-> run on a real unit. Install it at your own risk. Keep the stock firmware (`update.bin` from
-> SYSJOINT) at hand – it always gets you back.
+> **Early version.** The first tests on a real NanoVNA-F V2 Rev.D went well. Still, install it
+> at your own risk. Keep the stock firmware (`update.bin` from SYSJOINT) at hand – it always gets
+> you back.
 
 > Deutsche Version: [HANDBUCH.md](HANDBUCH.md) · For NanoVNA-H and H4 there is
 > [EasyVNA H & H4](../../docs/MANUAL.md).
@@ -63,7 +63,7 @@ The NanoVNA-F V2 has its own bootloader: it appears on the PC as a USB drive and
 
 ### By hand
 
-1. Download `EasyVNA-TNG-FV2-0.1.3.bin` and rename it to **`update.bin`**
+1. Download `EasyVNA-TNG-FV2-0.1.4.bin` and rename it to **`update.bin`**
    (on Windows, turn on file extensions first, otherwise you get `update.bin.bin`).
 2. Hold the middle key, connect USB, switch on.
 3. Copy `update.bin` to the drive, eject it, switch off and on.
@@ -158,7 +158,7 @@ the point, **HOLD** stops the measurement.
 
 ## 8. HAM – amateur bands
 
-<img src="images/ham_40m.png" width="200"> <img src="images/ham_30m.png" width="200">
+<img src="images/ham_40m.png" width="200"> <img src="images/ham_bands.png" width="200"> <img src="images/ham_20m.png" width="200">
 
 Sweeps a whole amateur band (with a little margin) and shows:
 
@@ -171,6 +171,7 @@ Sweeps a whole amateur band (with a little margin) and shows:
 | Button | Action |
 |---|---|
 | ◀ / ▶ | previous / next band |
+| **BANDS** (top right) | band picker: every band of the region as a tile, tap to choose (or tap "BAND …") |
 | ZOOM | wide view (band ± one band width) on / off |
 | HOLD | stop / continue measuring |
 
@@ -203,6 +204,7 @@ of a classic SWR bridge. Tap again to switch back.
 - The needle moves evenly with the reflection coefficient – the important range from 1 to 2 is
   wide, high values crowd together on the right.
 - The value is shown small below (in HAM with the frequency).
+- The scale stands still, only the needle moves – no flicker.
 
 The choice applies to HAM and SINGLE together and is remembered.
 
@@ -293,7 +295,7 @@ NanoVNA-style command line (prompt `ch> `):
 | `capture` | the screen as 480 × 800 RGB565 (experimental) |
 | `touchcal`, `reset` | touch calibration / restart |
 
-The USB part has not been tested yet in this version.
+The USB part is the least tried part of this version.
 
 ## 16. Troubleshooting
 

@@ -40,12 +40,12 @@ static int hit_at(int x, int y) {
 enum {
   H_NONE = 0, H_SIDE0 = 1, H_SIDE4 = 5, H_DISPLAY = 10, H_THEME, H_TILE0 = 20, H_TILE3 = 23,
   H_SKIP = 30, H_OK, H_CANCEL, H_LATER, H_HAMCALL, H_CBSKIP, H_OPT0 = 40, H_OPT1, H_OPT2, H_OPT3, H_OPT4,
-  H_KEY0 = 50, /* .. 50 + 39 keyboard keys */ H_KEYEND = 95, H_TITLE = 100, H_CHART, H_SWRVAL, H_ROW0 = 110, H_ROW4 = 114,
+  H_KEY0 = 50, /* .. 50 + 39 keyboard keys */ H_KEYEND = 95, H_TITLE = 100, H_CHART, H_SWRVAL, H_BANDS, H_ROW0 = 110, H_ROW4 = 114,
   H_TOGGLE_HAM = 120, H_TOGGLE_CB, H_SAVE, H_DEL, H_SPECIAL
 };
 
 /* ------------------------------------------------------------------ screens */
-enum { S_SPLASH, S_FIRST, S_MAIN, S_SETUP, S_SINGLE, S_MULTI, S_HAM, S_FREE, S_CAL, S_THEME, S_ROTATE, S_KEYPAD, S_INFO, S_REGION };
+enum { S_SPLASH, S_FIRST, S_MAIN, S_SETUP, S_SINGLE, S_MULTI, S_HAM, S_FREE, S_CAL, S_THEME, S_ROTATE, S_KEYPAD, S_INFO, S_REGION, S_BANDS };
 static int scr = S_SPLASH, scr_prev = S_MAIN;
 static int main_page;                            /* 0 SWR, 1 TOOLS, 2 CABLE, 3 EXTRA */
 static int setup_page = 1;                       /* 1 CALL, 2 IARU, 3 THEME, 4 BOOT, 5 INFO (from EXTRA) */
@@ -708,7 +708,8 @@ static float met_angle(float s) {
   if (rho > 1) rho = 1;
   return (-MET_HALF + 2 * MET_HALF * rho) * 3.14159265f / 180;
 }
-static void swr_meter(int cx, int cy, int r, float s) {
+static float met_last = -9;                      /* angle of the needle on screen, -9 = none (scale needs drawing) */
+static void swr_meter_scale(int cx, int cy, int r) {
   int top = cy - r - 28, left = cx - r - 34, w = 2 * r + 68;
   if (left < 100) { w -= 100 - left; left = 100; }
   if (left + w > 464) w = 464 - left;
@@ -741,10 +742,22 @@ static void swr_meter(int cx, int cy, int r, float s) {
     gfx_thick_line(cx + (int)(sn * (r - 14)), cy - (int)(cs * (r - 14)), cx + (int)(sn * (r - 28)), cy - (int)(cs * (r - 28)), 3, TX(C_PE));
     gfx_text(cx + (int)(sn * (r + 16)), cy - (int)(cs * (r + 16)) - 9, &f_20, 0, TX(C_PE), BG(), AL_CENTER, lab[k]);
   }
-  /* needle */
-  float a = met_angle(s), sn = sinf(a), cs = cosf(a);
-  gfx_thick_line(cx, cy, cx + (int)(sn * (r - 4)), cy - (int)(cs * (r - 4)), 5, A(C_OR));
+  met_last = -8;                                  /* scale on screen, no needle yet */
+}
+/* Only the needle moves: it stays inside the ticks, so wiping the old one never touches the scale. */
+#define NEEDLE(r) ((r) - 34)
+static void swr_meter_needle(int cx, int cy, int r, float s) {
+  if (met_last <= -9) swr_meter_scale(cx, cy, r);
+  float a = met_angle(s);
+  if (fabsf(a - met_last) < 0.004f) return;
+  if (met_last > -8) {
+    float sn = sinf(met_last), cs = cosf(met_last);
+    gfx_thick_line(cx, cy, cx + (int)(sn * NEEDLE(r)), cy - (int)(cs * NEEDLE(r)), 5, BG());
+  }
+  float sn = sinf(a), cs = cosf(a);
+  gfx_thick_line(cx, cy, cx + (int)(sn * NEEDLE(r)), cy - (int)(cs * NEEDLE(r)), 5, A(C_OR));
   gfx_disc(cx, cy, 11, A(C_OR));
+  met_last = a;
 }
 
 /* ================================================================== HAM */
@@ -764,6 +777,9 @@ static void ham_draw_full(void) {
   char b[40], *p;
   p = sc(b, "BAND "); sc(p, band(cfg.ham_band)->name);
   txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, b);
+  gfx_rbox(344, 66, 120, 42, 21, 21, 21, 21, A(C_TA));
+  txt_on(404, 76, &f_23, 3, ON(), A(C_TA), AL_CENTER, "BANDS");
+  hit(100, 66, 364, 44, H_BANDS);
   p = b; fmt_mhz(p, ham_lo, 3); p += strlen(p); p = sc(p, " " S_DASH " "); fmt_mhz(p, ham_hi, 3); p += strlen(p); sc(p, " MHZ " S_DOT " LIVE");
   txt(100, 112, &f_20, 1, TX(C_LA), AL_LEFT, b);
   if (!cfg.analog) txt(100, 152, &f_23, 1, TX(C_TA), AL_LEFT, "SWR");
@@ -777,7 +793,8 @@ static void ham_draw_data(void) {
   uint32_t fm = sweep_freq(m);
   char b[40], *p;
   if (cfg.analog) {
-    swr_meter(282, 314, 140, s);
+    swr_meter_needle(282, 314, 140, s);
+    fill(100, 288, 140, 36, BG()); fill(330, 288, 134, 36, BG());
     fmt_swr(b, s);
     txt(100, 292, &f_34, 1, TX(C_OR), AL_LEFT, b);
     fmt_freq_auto(b, fm);
@@ -815,6 +832,28 @@ static void ham_draw_data(void) {
   sweep_footer();
 }
 
+/* band picker: every band of the region as a tile */
+static void bands_draw(void) {
+  static const side_t side[5] = {{"BACK", C_RE, 0}, {0, C_PE, 0}, {0, C_PE, 0}, {0, C_PE, 0}, {0, C_PE, 0}};
+  frame_role = C_TA;
+  char b[32], *p;
+  p = sc(b, "IARU REGION "); fmt_int(p, cfg.region ? cfg.region : 1);
+  frame("HAM", "BAND SELECT " S_DOT " 02-0741", side, -1, b);
+  txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, "CHOOSE A BAND");
+  static const uint8_t roles[4] = {C_OR, C_PE, C_LA, C_BL};
+  for (int i = 0; i < nbands(); i++) {
+    int col = i % 4, row = i / 4, x = 100 + col * 93, y = 120 + row * 112;
+    const band_t *bd = band(i);
+    uint16_t c = A(roles[row]);
+    gfx_rbox(x, y, 85, 104, 0, 0, 20, 0, c);
+    if (i == cfg.ham_band % nbands()) gfx_rframe(x, y, 85, 104, 0, 0, 20, 0, 4, T->outline ? LINE() : RGB(255, 255, 255));
+    txt_on(x + 77, y + 50, &f_27, 1, ON(), c, AL_RIGHT, bd->name);
+    fmt_mhz(b, bd->lo, bd->lo >= 1000000000u ? 0 : 3);
+    txt_on(x + 8, y + 10, &f_14, 0, ON(), c, AL_LEFT, b);
+    hit(x, y, 85, 104, H_KEY0 + i);
+  }
+}
+
 /* ================================================================== SINGLE */
 static const uint32_t steps[5] = {100, 1000, 10000, 100000, 1000000};
 static gam_t single_g;
@@ -841,7 +880,8 @@ static void single_draw_data(bool values) {
   }
   gam_t g = single_g;
   if (cfg.analog) {
-    swr_meter(282, 380, 140, g_swr(g));
+    swr_meter_needle(282, 380, 140, g_swr(g));
+    fill(100, 352, 140, 36, BG());
     fmt_swr(b, g_swr(g));
     txt(100, 356, &f_34, 1, TX(C_OR), AL_LEFT, b);
     txt(464, 362, &f_23, 1, TX(C_TA), AL_RIGHT, "SWR");
@@ -1095,6 +1135,7 @@ void ui_init(void) {
 /* ================================================================== drawing and input */
 static void draw_full(void) {
   nhits = 0;
+  met_last = -9;
   switch (scr) {
   case S_SPLASH: splash_draw(); splash_progress(); break;
   case S_FIRST: first_draw(); break;
@@ -1110,6 +1151,7 @@ static void draw_full(void) {
   case S_KEYPAD: keypad_draw(); break;
   case S_INFO: setup_page = 5; scr = S_SETUP; setup_draw(); break;
   case S_REGION: region_draw(); break;
+  case S_BANDS: bands_draw(); break;
   }
   need_full = false;
 }
@@ -1211,7 +1253,12 @@ static void action(int id, bool hold) {
       else { cfg.multi_sel = (uint8_t)(id - H_ROW0); need_full = true; }
     }
     break;
+  case S_BANDS:
+    if (id == H_SIDE0) { scr = S_HAM; need_full = true; }
+    else if (id >= H_KEY0 && id < H_KEY0 + nbands()) { cfg.ham_band = (uint8_t)(id - H_KEY0); cfg_save(); ham_range(); scr = S_HAM; need_full = true; }
+    break;
   case S_HAM:
+    if (id == H_BANDS) { scr = S_BANDS; need_full = true; break; }
     if (id == H_SWRVAL) { cfg.analog ^= 1; cfg_save(); need_full = true; break; }
     if (id == H_SIDE0) go(S_MAIN);
     else if (id == H_SIDE0 + 1) { cfg.ham_band = (uint8_t)((cfg.ham_band + nbands() - 1) % nbands()); ham_range(); need_full = true; }

@@ -155,6 +155,8 @@ int main(int argc, char **argv) {
   run_ms(3000);
   tile(2); run_ms(2500); shot("ham_40m");
   tap(282, 220); run_ms(2500); shot("ham_analog");
+  tap(404, 86); run_ms(300); shot("ham_bands");
+  tap(100 + 1 * 93 + 40, 120 + 1 * 112 + 50); run_ms(2500); shot("ham_20m");
   side(2); run_ms(2500); shot("ham_30m");
   side(0);
   tile(3); run_ms(3000); shot("free_swr");
