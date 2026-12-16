@@ -1,6 +1,6 @@
 # EasyVNA TNG – Handbuch
 
-**Version 0.2.4** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
+**Version 0.2.5** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG macht aus dem NanoVNA-F V2 einen einfach bedienbaren Antennenanalysator mit
@@ -8,7 +8,7 @@ einer Oberfläche im LCARS-Stil: Hochformat 480 × 800, große Werte, Kacheln st
 verschachtelter Menüs, bedienbar per Touch oder mit den drei Tasten. EasyVNA TNG steht unter
 der GNU GPL v3.
 
-> **Version 0.2.4.** Die Version 0.1.4 wurde auf einem echten NanoVNA-F V2 Rev.D getestet; 0.2.4
+> **Version 0.2.5.** Die Version 0.1.4 wurde auf einem echten NanoVNA-F V2 Rev.D getestet; 0.2.5
 > bringt das neue MULTI, die Balkenanzeige und ruhigere Werte. Der Bootloader wird nie verändert –
 > mit der Original-Firmware (`update.bin` von SYSJOINT) kommst du jederzeit zurück.
 
@@ -27,16 +27,17 @@ der GNU GPL v3.
 4. [Bedienung](#4-bedienung)
 5. [Hauptmenü](#5-hauptmenü)
 6. [SINGLE – eine Frequenz](#6-single--eine-frequenz)
-7. [MULTI – alle Bänder 160–6 m](#7-multi--alle-bänder-1606-m)
+7. [MULTI – alle Bänder auf einem Schirm](#7-multi--alle-bänder-auf-einem-schirm)
 8. [HAM – Amateurfunkbänder](#8-ham--amateurfunkbänder)
 9. [SWR-Anzeige: Zahl, Zeiger, Balken](#9-swr-anzeige-zahl-zeiger-balken)
 10. [FREE – beliebiger Bereich](#10-free--beliebiger-bereich)
-11. [Kalibrieren](#11-kalibrieren)
-12. [Frequenz eingeben](#12-frequenz-eingeben)
-13. [SETUP](#13-setup)
-14. [Themes und Drehen](#14-themes-und-drehen)
-15. [USB](#15-usb)
-16. [Fehlersuche](#16-fehlersuche)
+11. [ASSIST – SWR-Prüfung für alle](#11-assist--swr-prüfung-für-alle)
+12. [Kalibrieren](#12-kalibrieren)
+13. [Frequenz eingeben](#13-frequenz-eingeben)
+14. [SETUP](#14-setup)
+15. [Themes und Drehen](#15-themes-und-drehen)
+16. [USB](#16-usb)
+17. [Fehlersuche](#17-fehlersuche)
 
 ---
 
@@ -64,7 +65,7 @@ Datei `update.bin` übernimmt. **Der Bootloader selbst wird nie verändert.**
 
 ### Von Hand
 
-1. `EasyVNA-TNG-FV2-0.2.4.bin` herunterladen und in **`update.bin`** umbenennen
+1. `EasyVNA-TNG-FV2-0.2.5.bin` herunterladen und in **`update.bin`** umbenennen
    (unter Windows zuerst die Dateiendungen einblenden, sonst entsteht `update.bin.bin`).
 2. Mittlere Taste halten, USB anstecken, einschalten.
 3. `update.bin` auf das Laufwerk kopieren, auswerfen, aus- und einschalten.
@@ -87,9 +88,9 @@ liegen in einem eigenen Speicherbereich und stören die Original-Firmware nicht.
 
 Bei Region und Rufzeichen gibt es jeweils **LATER**. Dann kommt genau diese Frage beim nächsten
 Einschalten wieder; bis dahin rechnet HAM mit Region 1. Beides lässt sich jederzeit im
-[SETUP](#13-setup) ändern.
+[SETUP](#14-setup) ändern.
 
-Danach: **Kalibrieren** (TOOLS → CALIB, siehe [Kapitel 11](#11-kalibrieren)).
+Danach: **Kalibrieren** (TOOLS → CALIB, siehe [Kapitel 12](#12-kalibrieren)).
 
 ## 4. Bedienung
 
@@ -117,10 +118,9 @@ Die Seitenleiste wählt die Seite:
 | Seite | Kacheln |
 |---|---|
 | **SWR** | SINGLE · MULTI · HAM · FREE |
-| **TOOLS** | CALIB (Kalibrier-Assistent) · TOUCH (Touch-Kalibrierung) · Punkte pro Sweep (51/101/201, antippen wechselt) · ROTATE |
-| **CABLE** | Kabelmessungen – kommen in einer späteren Version |
+| **TOOLS** | CALIB (Kalibrier-Assistent) · [ASSIST](#11-assist--swr-prüfung-für-alle) (SWR-Prüfung Schritt für Schritt) · CABLE (Kabelmessungen, kommen später) · Punkte pro Sweep (51/101/201, antippen wechselt) |
 | **EXTRA** | THEME · INFO · BOOT SCREEN ein/aus · USB-Status |
-| **SETUP** | öffnet das [SETUP](#13-setup) |
+| **SETUP** | öffnet das [SETUP](#14-setup) |
 
 Unter den Kacheln: Sweep-Bereich des Geräts und Kalibrierstatus (welche Bereiche kalibriert
 sind), ganz unten USB und Akkuspannung.
@@ -131,7 +131,7 @@ sind), ganz unten USB und Akkuspannung.
 
 Eine Kachel **2 Sekunden halten** – ein weißer Balken läuft mit. Danach trägt die Kachel einen
 **★** und öffnet sich bei jedem Einschalten direkt nach dem Boot-Screen. Nochmals 2 s halten
-entfernt den Favoriten. Möglich bei SINGLE, MULTI, HAM, FREE und CALIB.
+entfernt den Favoriten. Möglich bei SINGLE, MULTI, HAM, FREE, CALIB und ASSIST.
 
 ## 6. SINGLE – eine Frequenz
 
@@ -248,7 +248,37 @@ Stoppfrequenz eingeben.
 Den **Marker** (gelb) setzt man durch Antippen des Diagramms oder mit den Tasten ◀ / ▶; die
 mittlere Taste wechselt die Ansicht. Darunter für den Marker: Frequenz, Z, SWR, RL, L oder C.
 
-## 11. Kalibrieren
+## 11. ASSIST – SWR-Prüfung für alle
+
+<img src="images/assist_intro.png" width="200"> <img src="images/assist_bands.png" width="200"> <img src="images/assist_40m.png" width="200"> <img src="images/assist_17m.png" width="200">
+
+Für alle, die nur wissen wollen: **Passt meine Antenne?** TOOLS → **ASSIST**.
+
+1. Der erste Schirm sagt, was zu tun ist: **Sender aus** (nie in das Gerät senden!),
+   Antennenkabel an **Port 1** (linke Buchse oben), Hände weg von der Antenne. **NEXT**.
+2. Das **Band** antippen – alle Bänder der IARU-Region und das 11-m-CB-Band (gelb).
+3. Das Gerät misst ein paar Sekunden: das Band selbst und ±22 % darum herum (dort findet es die
+   Resonanz einer zu langen oder zu kurzen Antenne). Jede Messung zweimal, gemittelt.
+4. Das **Ergebnis** in einfachen Worten:
+
+| Anzeige | Bedeutung |
+|---|---|
+| **VERY GOOD** (blau) | SWR im ganzen Band unter 1,5 |
+| **GOOD** (blau) | SWR im ganzen Band unter 2 – man kann überall senden |
+| **PARTLY GOOD** (gelb) | nur ein Teil des Bands unter 2; zeigt von wo bis wo und ob länger oder kürzer hilft |
+| **ANTENNA TOO LONG / TOO SHORT** (rot) | die beste Stelle liegt neben dem Band: um wie viel % kürzen oder verlängern, bei einem Halbwellen-Dipol ungefähr wie viele cm je Seite, und wo die beste Stelle jetzt ist. Bei mehr als 10 % Abweichung kommt die Frage, ob es eine Antenne für ein anderes Band ist |
+| **NOT MATCHED** (rot) | keine gute Stelle in der Nähe: Tuner verwenden, Kabel, Stecker, Radials oder Erde prüfen |
+| **NO MATCH** / **SHORT CIRCUIT?** (rot) | SWR überall sehr hoch: falsche Antenne, Kabel nicht angeschlossen oder Kurzschluss |
+
+Darunter das SWR am **Anfang, in der Mitte und am Ende** des Bands, farbig wie eine Ampel, und
+eine kurze Erklärung, was die Zahlen bedeuten. **AGAIN** misst nochmal (z. B. nach dem Kürzen),
+**OTHER BAND** wählt ein anderes Band, **BACK** geht einen Schritt zurück.
+
+Ohne Kalibrierung erinnert der erste Schirm daran; für genaue Werte vorher
+[kalibrieren](#12-kalibrieren). Die cm-Angabe ist ein Richtwert – lieber in kleinen Schritten
+kürzen und nachmessen.
+
+## 12. Kalibrieren
 
 <img src="images/cal_start.png" width="200"> <img src="images/cal_after_open.png" width="200">
 
@@ -266,7 +296,7 @@ verwendet automatisch den passendsten. THRU (Port 2) wird in dieser Version noch
 
 Am besten direkt am Ende des Kabels kalibrieren, an dem später die Antenne hängt.
 
-## 12. Frequenz eingeben
+## 13. Frequenz eingeben
 
 <img src="images/keypad.png" width="200">
 
@@ -274,36 +304,36 @@ Zahl eintippen (mit Punkt für Nachkommastellen), dann die Einheit **KHZ** oder 
 ist die Eingabe fertig. **DEL** löscht die letzte Ziffer, **BACK** bricht ab.
 Erlaubt sind 50 kHz bis 3000 MHz.
 
-## 13. SETUP
+## 14. SETUP
 
-<img src="images/setup_call_page.png" width="200"> <img src="images/setup_iaru.png" width="200"> <img src="images/setup_boot.png" width="200">
+<img src="images/setup_call_page.png" width="200"> <img src="images/setup_iaru.png" width="200"> <img src="images/setup_screen.png" width="200"> <img src="images/setup_boot.png" width="200">
 
 | Knopf | Inhalt |
 |---|---|
 | **CALL** | Tastatur für das Rufzeichen; oben umschalten zwischen **HAM CALLSIGN** und **CB SKIP** (bei CB gibt es eine Leertaste statt „/“). Bis zu 10 Zeichen. **SAVE** speichert und zeigt den Boot-Screen zur Kontrolle. |
 | **IARU** | IARU-Region 1, 2 oder 3 (Bandgrenzen in HAM) |
-| **THEME** | Farbschema |
-| **BOOT** | Splash ein/aus · Favorit (antippen löscht) · ASK AT START (Rufzeichen vergessen, beim nächsten Start neu fragen) · TOUCH (Touch neu kalibrieren) |
+| **SCREEN** | Farbschema · **ROTATE 180°** (Bild und Touch drehen) · **TOUCH** (Touch neu kalibrieren, 3 Ziele) |
+| **BOOT** | Splash ein/aus · Favorit (antippen löscht) · ASK AT START (Rufzeichen vergessen, beim nächsten Start neu fragen) |
 
 **INFO** (Hauptmenü → EXTRA → INFO): Version, Gerät, Display-ID, Akku, Kalibrierstatus, USB.
 
 <img src="images/info.png" width="200">
 
-## 14. Themes und Drehen
+## 15. Themes und Drehen
 
 <img src="images/theme_dialog.png" width="200"> <img src="images/main_bw.png" width="200"> <img src="images/main_wb.png" width="200">
 
 Drei Farbschemata: **LCARS COLOR**, **BLACK / WHITE** (weiß auf schwarz) und
 **WHITE / BLACK** (schwarz auf weiß, gut im Sonnenlicht). Wählen über die Ecke THEME links unten,
-EXTRA → THEME oder SETUP → THEME.
+EXTRA → THEME oder SETUP → SCREEN.
 
 <img src="images/rotate_dialog.png" width="200">
 
-**Drehen:** Ecke DISPLAY links oben → ROTATE. Bild und Touch stehen dann auf dem Kopf, links
+**Drehen:** SETUP → SCREEN → ROTATE 180°, oder die Ecke DISPLAY links oben → ROTATE. Bild und Touch stehen dann auf dem Kopf, links
 und rechts der Tasten werden mitgetauscht – praktisch, wenn die Buchsen nach oben zeigen sollen.
-Nochmals über dieselbe Ecke zurück.
+Nochmals antippen dreht zurück.
 
-## 15. USB
+## 16. USB
 
 Am PC meldet sich EasyVNA TNG als serieller Port (VID/PID 0483:5740, wie jeder NanoVNA) mit
 einer Befehlszeile im NanoVNA-Stil (Prompt `ch> `):
@@ -342,7 +372,7 @@ das Bild in der Web App schwarz, bitte die Antwort auf `lcdtest` schicken.
 
 Der USB-Teil ist der am wenigsten erprobte Teil dieser Version.
 
-## 16. Fehlersuche
+## 17. Fehlersuche
 
 | Problem | Lösung |
 |---|---|

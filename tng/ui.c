@@ -45,9 +45,9 @@ enum {
 };
 
 /* ------------------------------------------------------------------ screens */
-enum { S_SPLASH, S_FIRST, S_MAIN, S_SETUP, S_SINGLE, S_MULTI, S_HAM, S_FREE, S_CAL, S_THEME, S_ROTATE, S_KEYPAD, S_INFO, S_REGION, S_BANDS };
+enum { S_SPLASH, S_FIRST, S_MAIN, S_SETUP, S_SINGLE, S_MULTI, S_HAM, S_FREE, S_CAL, S_THEME, S_ROTATE, S_KEYPAD, S_INFO, S_REGION, S_BANDS, S_ASSIST };
 static int scr = S_SPLASH, scr_prev = S_MAIN;
-static int main_page;                            /* 0 SWR, 1 TOOLS, 2 CABLE, 3 EXTRA */
+static int main_page;                            /* 0 SWR, 1 TOOLS, 2 EXTRA */
 static int setup_page = 1;                       /* 1 CALL, 2 IARU, 3 THEME, 4 BOOT, 5 INFO (from EXTRA) */
 static bool region_asked_this_boot;
 static bool need_full = true, need_data;
@@ -167,6 +167,7 @@ static const char *fav_name(char *b) {
   case FAV_HAM: { char *p = sc(b, "HAM "); sc(p, band(cfg.fav_param)->name); return b; }
   case FAV_FREE: return "FREE";
   case FAV_CAL: return "CALIBRATE";
+  case FAV_ASSIST: return "ASSISTANT";
   }
   return "MAIN MENU";
 }
@@ -240,6 +241,7 @@ static void splash_progress(void) {
 /* ================================================================== screens below: forward */
 static void open_fav_or_main(void);
 static void start_ham(void); static void start_free(void); static void start_single(void); static void start_multi(void); static void start_cal(void);
+static void start_assist(void);
 
 /* ================================================================== MAIN */
 typedef struct { const char *code, *sub, *name; uint8_t role; uint8_t fav; } tile_t;
@@ -258,11 +260,11 @@ static void tiles_for(int page, tile_t t[4]) {
                          {"01-03", nb, "HAM", C_TA, FAV_HAM}, {"01-04", "ANY RANGE", "FREE", C_BL, FAV_FREE}};
   if (page == 0) { memcpy(t, swr, sizeof swr); return; }
   if (page == 1) {
-    tile_t a[4] = {{"02-01", "OPEN SHORT LOAD", "CALIB", C_RE, FAV_CAL}, {"02-02", "3 TARGETS", "TOUCH", C_PE, 0},
-                   {"02-03", "PER SWEEP", pts, C_LA, 0}, {"02-04", "180" S_DEG, "ROTATE", C_BL, 0}};
+    tile_t a[4] = {{"02-01", "OPEN SHORT LOAD", "CALIB", C_RE, FAV_CAL}, {"02-02", "SWR MADE EASY", "ASSIST", C_TA, FAV_ASSIST},
+                   {"02-03", "LATER VERSION", "CABLE", C_LA, 0}, {"02-04", "PER SWEEP", pts, C_BL, 0}};
     memcpy(t, a, sizeof a); return;
   }
-  if (page == 3) {
+  if (page == 2) {
     tile_t a[4] = {{"04-01", "COLOURS", "THEME", C_PE, 0}, {"04-02", "ABOUT", "INFO", C_LA, 0},
                    {"04-03", "BOOT SCREEN", spl, C_OR, 0}, {"04-04", usb, "USB", C_BL, 0}};
     memcpy(t, a, sizeof a); return;
@@ -289,19 +291,14 @@ static void tile_hold_bar(int i, int pct) {
   fill(x + 12 + w, y + 76, 152 - w, 8, T->on_acc);
 }
 static void main_draw(void) {
-  static const side_t side[5] = {{"SWR", C_OR, 0}, {"TOOLS", C_PE, 0}, {"CABLE", C_LA, 0}, {"EXTRA", C_BL, 0}, {"SETUP", C_RE, 0}};
+  static const side_t side[5] = {{"SWR", C_OR, 0}, {"TOOLS", C_PE, 0}, {"EXTRA", C_BL, 0}, {0, C_LA, 0}, {"SETUP", C_RE, 0}};
   char foot[32]; status_footer(foot);
-  static const char *const subs[4] = {"MAIN " S_DOT " 01-4471", "TOOLS " S_DOT " 02-0815", "CABLE " S_DOT " 03-1701", "EXTRA " S_DOT " 04-1966"};
+  static const char *const subs[3] = {"MAIN " S_DOT " 01-4471", "TOOLS " S_DOT " 02-0815", "EXTRA " S_DOT " 04-1966"};
   frame_role = C_OR;
   frame("EASYVNA", subs[main_page], side, main_page, foot);
   frame_corners();
-  txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, main_page == 0 ? "MODE SELECT" : main_page == 1 ? "TOOLS" : main_page == 2 ? "CABLE" : "EXTRA");
-  if (main_page == 2) {
-    pill_dim(100, 116, 364, 176, 0, 34, 34, 0);
-    txt_on(120, 150, &f_34, 3, TX(C_PE), T->outline ? BG() : A(C_DIM), AL_LEFT, "CABLE TOOLS");
-    txt_on(120, 200, &f_20, 1, T->outline ? TX(C_LA) : TX(C_LA), T->outline ? BG() : A(C_DIM), AL_LEFT, "LENGTH, LOSS AND FAULT DISTANCE");
-    txt_on(120, 230, &f_20, 1, TX(C_LA), T->outline ? BG() : A(C_DIM), AL_LEFT, "COME IN A LATER VERSION");
-  } else {
+  txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, main_page == 0 ? "MODE SELECT" : main_page == 1 ? "TOOLS" : "EXTRA");
+  {
     tile_t t[4]; tiles_for(main_page, t);
     for (int i = 0; i < 4; i++) tile_draw(i, &t[i]);
   }
@@ -341,15 +338,16 @@ static void main_tile(int i, bool hold) {
     }
     if (i == 0) start_single(); else if (i == 1) start_multi(); else if (i == 2) start_ham(); else start_free();
   } else if (main_page == 1) {
-    if (hold && i == 0) {
-      if (cfg.fav == FAV_CAL) { cfg.fav = FAV_NONE; toast("FAVORITE CLEARED"); } else { cfg.fav = FAV_CAL; toast("FAVORITE SET"); }
+    if (hold && i <= 1) {
+      uint8_t f = i == 0 ? FAV_CAL : FAV_ASSIST;
+      if (cfg.fav == f) { cfg.fav = FAV_NONE; toast("FAVORITE CLEARED"); } else { cfg.fav = f; toast("FAVORITE SET"); }
       cfg_save(); return;
     }
     if (i == 0) start_cal();
-    else if (i == 1) { touch_calibrate(); need_full = true; }
-    else if (i == 2) { cfg.points = (uint8_t)((cfg.points + 1) % 3); cfg_save(); need_full = true; }
-    else go(S_ROTATE);
-  } else if (main_page == 3) {
+    else if (i == 1) start_assist();
+    else if (i == 2) toast("CABLE: LATER VERSION");
+    else { cfg.points = (uint8_t)((cfg.points + 1) % 3); cfg_save(); need_full = true; }
+  } else if (main_page == 2) {
     if (i == 0) go(S_THEME);
     else if (i == 1) go(S_INFO);
     else if (i == 2) { cfg.splash ^= 1; cfg_save(); need_full = true; }
@@ -556,7 +554,7 @@ static uint32_t kp_value(int unit_mhz) {
 
 /* ================================================================== SETUP */
 static void setup_draw(void) {
-  static const side_t side[5] = {{"BACK", C_RE, 0}, {"CALL", C_OR, 0}, {"IARU", C_PE, 0}, {"THEME", C_LA, 0}, {"BOOT", C_BL, 0}};
+  static const side_t side[5] = {{"BACK", C_RE, 0}, {"CALL", C_OR, 0}, {"IARU", C_PE, 0}, {"SCREEN", C_LA, 0}, {"BOOT", C_BL, 0}};
   char foot[32]; status_footer(foot);
   frame_role = C_OR;
   frame("SETUP", "SETUP " S_DOT " 05-0001", side, setup_page <= 4 ? setup_page : -1, foot);
@@ -573,19 +571,20 @@ static void setup_draw(void) {
     }
     txt(100, 430, &f_20, 1, TX(C_LA), AL_LEFT, cfg.region ? "SETS THE BAND EDGES IN HAM." : "NOT CHOSEN YET " S_DASH " HAM USES REGION 1.");
   } else if (setup_page == 3) {
-    txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "THEME");
+    txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "SCREEN");
     static const char *const name[3] = {"LCARS COLOR", "BLACK / WHITE", "WHITE / BLACK"};
     for (int i = 0; i < 3; i++) {
-      option_row(100, 124 + i * 96, 364, 84, i == 0 ? C_OR : i == 1 ? C_PE : C_LA, name[i], i == cfg.theme ? "ACTIVE" : 0, H_OPT0 + i);
-      if (i == cfg.theme) gfx_rframe(100, 124 + i * 96, 364, 84, 0, 42, 42, 0, 4, LINE());
+      option_row(100, 120 + i * 80, 364, 70, i == 0 ? C_OR : i == 1 ? C_PE : C_LA, name[i], i == cfg.theme ? "THEME " S_DOT " ACTIVE" : "THEME", H_OPT0 + i);
+      if (i == cfg.theme) gfx_rframe(100, 120 + i * 80, 364, 70, 0, 35, 35, 0, 4, LINE());
     }
+    option_row(100, 368, 364, 70, C_BL, "ROTATE 180" S_DEG, cfg.flip ? "TURNED " S_DOT " TAP TO TURN BACK" : "NORMAL " S_DOT " TAP TO TURN", H_OPT3);
+    option_row(100, 448, 364, 70, C_TA, "TOUCH", "CALIBRATE THE TOUCH PANEL (3 TARGETS)", H_OPT4);
   } else if (setup_page == 4) {
     txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "BOOT");
     option_row(100, 124, 364, 84, C_OR, cfg.splash ? "SPLASH ON" : "SPLASH OFF", "TAP TO CHANGE", H_OPT0);
     char n[24]; char *p = sc(b, S_STAR " "); sc(p, cfg.fav ? fav_name(n) : "NONE");
     option_row(100, 220, 364, 84, C_TA, b, cfg.fav ? "TAP TO CLEAR" : "HOLD A TILE 2 S TO SET", H_OPT1);
     option_row(100, 316, 364, 84, C_LA, "ASK AT START", "FORGET CALLSIGN / SKIP", H_OPT2);
-    option_row(100, 412, 364, 84, C_BL, "TOUCH", "CALIBRATE THE TOUCH PANEL", H_OPT3);
   } else {
     txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "INFO");
     int y = 124;
@@ -1077,6 +1076,183 @@ static void multi_draw_full(void) {
   }
 }
 
+/* ================================================================== ASSISTANT: SWR check for everyone */
+/* Step 0 tells how to connect, step 1 picks the band, step 2 measures, step 3 says in plain words
+   whether the antenna is fine and what to do if not. */
+#define AS_WIDE 101                                /* resonance search around the band */
+#define AS_BAND 51                                 /* the band itself */
+static int as_step, as_pass, as_n;
+static const band_t *as_list[20], *as_b;
+static gam_t as_wg[AS_WIDE], as_bg[AS_BAND], as_tmp[AS_WIDE];
+static uint32_t as_w0, as_w1;
+static void assist_list(void) {
+  as_n = 0;
+  for (int k = 0; k < nbands() && as_n < 19; k++) {
+    if (band(k)->lo == 28000000u) as_list[as_n++] = &cb11;
+    as_list[as_n++] = band(k);
+  }
+}
+static void start_assist(void) { assist_list(); as_step = 0; sweep_pause(true); go(S_ASSIST); }
+static void assist_begin(const band_t *b) {
+  as_b = b; as_step = 2; as_pass = 0;
+  uint32_t fc = b->lo / 2 + b->hi / 2, w = b->hi - b->lo;
+  uint32_t d = fc / 100 * 22;                      /* +-22 % finds the resonance of a wrong length */
+  if (d < w) d = w;
+  as_w0 = fc > d ? fc - d : FREQ_MIN; as_w1 = fc + d;
+  if (as_w0 < FREQ_MIN) as_w0 = FREQ_MIN;
+  if (as_w1 > FREQ_MAX) as_w1 = FREQ_MAX;
+  need_full = true;
+}
+static void as_add(gam_t *dst, const gam_t *src, int n, int first) {
+  for (int i = 0; i < n; i++) {
+    if (first) dst[i] = src[i];
+    else { dst[i].re = (dst[i].re + src[i].re) / 2; dst[i].im = (dst[i].im + src[i].im) / 2; }
+  }
+}
+/* four passes: wide, band, wide, band; the two of each are averaged */
+static void assist_work(void) {
+  if (as_pass & 1) { measure_block(as_b->lo, as_b->hi, AS_BAND, as_tmp); as_add(as_bg, as_tmp, AS_BAND, as_pass < 2); }
+  else { measure_block(as_w0, as_w1, AS_WIDE, as_tmp); as_add(as_wg, as_tmp, AS_WIDE, as_pass < 2); }
+  as_pass++;
+  fill(100, 300, (364 * as_pass) / 4, 30, A(C_TA));
+  if (as_pass >= 4) { as_step = 3; need_full = true; }
+}
+static uint32_t as_wf(int i) { return as_w0 + (uint32_t)((uint64_t)(as_w1 - as_w0) * (uint32_t)i / (AS_WIDE - 1)); }
+static uint32_t as_bf(int i) { return as_b->lo + (uint32_t)((uint64_t)(as_b->hi - as_b->lo) * (uint32_t)i / (AS_BAND - 1)); }
+static void as_line(int *y, int role, const char *s) { txt(100, *y, &f_23, 1, TX(role), AL_LEFT, s); *y += 33; }
+static int swr_role(float s) { return s <= 1.5f ? C_LA : s <= 2 ? C_TA : C_RE; }
+static void assist_result(void) {
+  char b[48], *p;
+  /* the band */
+  float bmin = 1e9f, bmax = 0; int bi = 0;
+  for (int i = 0; i < AS_BAND; i++) { float s = g_swr(as_bg[i]); if (s < bmin) { bmin = s; bi = i; } if (s > bmax) bmax = s; }
+  /* the best point near it */
+  int wi = 0;
+  for (int i = 1; i < AS_WIDE; i++) if (g_swr(as_wg[i]) < g_swr(as_wg[wi])) wi = i;
+  float wmin = g_swr(as_wg[wi]);
+  uint32_t fm = as_wf(wi), fc = as_b->lo / 2 + as_b->hi / 2;
+  if (bmin <= wmin) fm = as_bf(bi);
+  float best = bmin < wmin ? bmin : wmin;
+  int role; const char *head;
+  const char *l1 = 0, *l2 = 0, *l3 = 0, *l4 = 0;
+  static char s1[48], s2[48], s3[48];
+  bool lengthen = fm > fc;
+  float pct = fabsf((float)fm - (float)fc) / (float)fc * 100;
+  /* half-wave dipole: each leg about 71.3 m / f[MHz]; resonance goes with 1 / length */
+  float leg = 71.3f / ((float)fm / 1e6f), dl = leg * fabsf(1 - (float)fm / (float)fc) * 100;
+  if (best > 10) {
+    float r, x; g_z(as_bg[AS_BAND / 2], &r, &x);
+    float z = sqrtf(r * r + x * x);
+    role = C_RE;
+    if (z < 8) { head = "SHORT CIRCUIT?"; l1 = "CABLE OR ANTENNA LOOKS SHORTED."; l2 = "CHECK PLUGS AND THE FEED POINT."; }
+    else {
+      head = "NO MATCH";
+      l1 = "SWR VERY HIGH EVERYWHERE.";
+      l2 = "IS IT AN ANTENNA FOR THIS BAND?";
+      l3 = "IF YES: CHECK CABLE, PLUGS";
+      l4 = "AND THAT IT IS CONNECTED.";
+    }
+  } else if (bmax <= 2) {
+    role = bmax <= 1.5f ? C_LA : C_BL; head = bmax <= 1.5f ? "VERY GOOD" : "GOOD";
+    l1 = "SWR BELOW 2 IN THE WHOLE BAND.";
+    l2 = "YOU CAN TRANSMIT ON ALL OF IT.";
+    if (pct > 1.5f && wmin < bmin) l3 = lengthen ? "BEST POINT ABOVE THE BAND MIDDLE." : "BEST POINT BELOW THE BAND MIDDLE.";
+  } else if (bmin <= 2) {
+    role = C_TA; head = "PARTLY GOOD";
+    int a = bi, z = bi;
+    while (a > 0 && g_swr(as_bg[a - 1]) <= 2) a--;
+    while (z < AS_BAND - 1 && g_swr(as_bg[z + 1]) <= 2) z++;
+    p = sc(s1, "GOOD FROM "); fmt_mhz(p, as_bf(a), 3); p += strlen(p); p = sc(p, " TO "); fmt_mhz(p, as_bf(z), 3); p += strlen(p); sc(p, " MHZ.");
+    l1 = s1;
+    l2 = lengthen ? "TO COVER MORE: LENGTHEN A LITTLE." : "TO COVER MORE: SHORTEN A LITTLE.";
+    if (as_bf(a) > as_b->lo && as_bf(z) < as_b->hi) l2 = "THE BAND IS WIDER THAN THE ANTENNA.";
+  } else if (wmin <= 2) {
+    role = C_RE; head = lengthen ? "ANTENNA TOO SHORT" : "ANTENNA TOO LONG";
+    p = sc(s1, lengthen ? "LENGTHEN BY ABOUT " : "SHORTEN BY ABOUT "); p = fmt_float(p, pct, 1); sc(p, " %.");
+    l1 = s1;
+    p = sc(s2, "DIPOLE: ABOUT "); p = fmt_float(p, dl, dl < 10 ? 1 : 0); sc(p, " CM EACH SIDE.");
+    l2 = s2;
+    p = sc(s3, "BEST NOW AT "); fmt_mhz(p, fm, 3); p += strlen(p); sc(p, " MHZ.");
+    l3 = s3;
+    if (pct > 10) l4 = "SO FAR OFF: ANOTHER BAND'S ANTENNA?";
+  } else {
+    role = C_RE; head = "NOT MATCHED";
+    l1 = "NO GOOD POINT NEAR THE BAND.";
+    l2 = "USE A TUNER, OR CHECK CABLE,";
+    l3 = "PLUGS, RADIALS OR GROUND.";
+  }
+  /* verdict */
+  gfx_rbox(100, 112, 364, 86, 43, 43, 43, 43, A(role));
+  txt_on(282, 112 + (86 - f_34.height) / 2, &f_34, 3, ON(), A(role), AL_CENTER, head);
+  int y = 216;
+  if (l1) as_line(&y, C_PE, l1);
+  if (l2) as_line(&y, C_PE, l2);
+  if (l3) as_line(&y, C_PE, l3);
+  if (l4) as_line(&y, C_TA, l4);
+  /* SWR at the start, the middle and the end of the band */
+  y = 360;
+  txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, "SWR IN THE BAND"); y += 30;
+  static const char *const where[3] = {"START", "MIDDLE", "END"};
+  for (int k = 0; k < 3; k++) {
+    int i = k == 0 ? 0 : k == 1 ? AS_BAND / 2 : AS_BAND - 1, x = 100 + k * 124;
+    float s = g_swr(as_bg[i]);
+    gfx_rbox(x, y, 116, 92, 0, 20, 0, 20, A(swr_role(s)));
+    txt_on(x + 12, y + 8, &f_14, 1, ON(), A(swr_role(s)), AL_LEFT, where[k]);
+    fmt_swr(b, s);
+    txt_on(x + 104, y + 40, &f_34, 1, ON(), A(swr_role(s)), AL_RIGHT, b);
+  }
+  y += 108;
+  txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, "1.0 PERFECT " S_DOT " UP TO 1.5 VERY GOOD"); y += 26;
+  txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, "UP TO 2 GOOD " S_DOT " ABOVE 3 DO NOT TRANSMIT");
+  big_button(100, 640, 176, 60, C_OR, "AGAIN", H_OPT0);
+  big_button(288, 640, 176, 60, C_PE, "OTHER BAND", H_OPT1);
+}
+static void assist_draw_full(void) {
+  static const side_t side[5] = {{"BACK", C_RE, 0}, {0, C_PE, 0}, {0, C_TA, 0}, {0, C_PE, 0}, {0, C_PE, 0}};
+  frame_role = C_TA;
+  char foot[40], *p;
+  p = sc(foot, cal_any() ? "CAL ON" : "NO CAL"); p = sc(p, " " S_DOT " R"); fmt_int(p, cfg.region ? cfg.region : 1);
+  frame("ASSISTANT", "SWR CHECK " S_DOT " 02-0042", side, -1, foot);
+  if (as_step == 0) {
+    txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, "SWR CHECK " S_DASH " STEP BY STEP");
+    static const char *const t[] = {
+      "1", "TRANSMITTER OFF!", "NEVER TRANSMIT INTO THIS DEVICE.",
+      "2", "ANTENNA CABLE TO PORT 1", "THE LEFT SOCKET ON TOP.",
+      "3", "HANDS OFF THE ANTENNA", "STAND BACK WHILE IT MEASURES.",
+      "4", "CHOOSE THE BAND", "ONE TAP " S_DASH " THE REST IS AUTOMATIC."};
+    static const uint8_t roles[4] = {C_RE, C_OR, C_LA, C_BL};
+    for (int i = 0; i < 4; i++) {
+      int y = 124 + i * 100;
+      gfx_rbox(100, y, 64, 84, 32, 0, 0, 32, A(roles[i]));
+      txt_on(132, y + 24, &f_34, 1, ON(), A(roles[i]), AL_CENTER, t[3 * i]);
+      txt(180, y + 12, &f_27, 2, TX(roles[i]), AL_LEFT, t[3 * i + 1]);
+      txt(180, y + 50, &f_20, 1, TX(C_PE), AL_LEFT, t[3 * i + 2]);
+    }
+    if (!cal_any()) txt(100, 548, &f_20, 1, TX(C_TA), AL_LEFT, "TIP: CALIBRATE FIRST (TOOLS " S_ARROW " CALIB).");
+    big_button(100, 620, 364, 80, C_TA, "NEXT " S_DASH " CHOOSE BAND", H_OK);
+  } else if (as_step == 1) {
+    txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, "WHICH BAND IS IT FOR?");
+    static const uint8_t roles[4] = {C_OR, C_PE, C_LA, C_BL};
+    for (int i = 0; i < as_n; i++) {
+      int col = i % 4, row = i / 4, x = 100 + col * 93, y = 120 + row * 112;
+      uint16_t c = A(as_list[i] == &cb11 ? C_TA : roles[row % 4]);
+      gfx_rbox(x, y, 85, 104, 0, 0, 20, 0, c);
+      txt_on(x + 77, y + 50, &f_27, 1, ON(), c, AL_RIGHT, as_list[i]->name);
+      hit(x, y, 85, 104, H_KEY0 + i);
+    }
+  } else if (as_step == 2) {
+    p = sc(foot, "MEASURING "); sc(p, as_b->name);
+    txt(100, 160, &f_44, 3, TX(C_TA), AL_LEFT, foot);
+    txt(100, 230, &f_23, 1, TX(C_PE), AL_LEFT, "A FEW SECONDS " S_DOT " HANDS OFF");
+    fill(100, 300, 364, 30, T->outline ? BG() : A(C_DIM));
+    if (T->outline) gfx_rframe(100, 300, 364, 30, 0, 0, 0, 0, 2, LINE());
+  } else {
+    p = sc(foot, "RESULT " S_DOT " "); sc(p, as_b->name);
+    txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, foot);
+    assist_result();
+  }
+}
+
 /* ================================================================== FREE */
 static int mark_i;
 static void start_free(void) {
@@ -1253,6 +1429,7 @@ static void open_fav_or_main(void) {
   case FAV_HAM: cfg.ham_band = (uint8_t)(cfg.fav_param % nbands()); start_ham(); break;
   case FAV_FREE: start_free(); break;
   case FAV_CAL: start_cal(); break;
+  case FAV_ASSIST: start_assist(); break;
   default: go(S_MAIN);
   }
 }
@@ -1293,6 +1470,7 @@ static void draw_full(void) {
   case S_INFO: setup_page = 5; scr = S_SETUP; setup_draw(); break;
   case S_REGION: region_draw(); break;
   case S_BANDS: bands_draw(); break;
+  case S_ASSIST: assist_draw_full(); break;
   }
   need_full = false;
 }
@@ -1321,7 +1499,7 @@ static void action(int id, bool hold) {
     else if (id == H_CANCEL) go(S_MAIN);
     break;
   case S_MAIN:
-    if (id >= H_SIDE0 && id <= H_SIDE0 + 3) { main_page = id - H_SIDE0; need_full = true; }
+    if (id >= H_SIDE0 && id <= H_SIDE0 + 2) { main_page = id - H_SIDE0; need_full = true; }
     else if (id == H_SIDE0 + 4) setup_open(1);
     else if (id >= H_TILE0 && id <= H_TILE3) main_tile(id - H_TILE0, hold);
     else if (id == H_DISPLAY) go(S_ROTATE);
@@ -1340,11 +1518,14 @@ static void action(int id, bool hold) {
       cfg.region = (uint8_t)(id - H_OPT0 + 1); cfg.ham_band = 3; cfg_save(); need_full = true;
     } else if (setup_page == 3 && id >= H_OPT0 && id < H_OPT0 + 3) {
       cfg.theme = (uint8_t)(id - H_OPT0); gfx_set_theme(cfg.theme); cfg_save(); need_full = true;
+    } else if (setup_page == 3 && id == H_OPT3) {
+      cfg.flip ^= 1; lcd_set_flip(cfg.flip); input_set_flip(cfg.flip); cfg_save(); need_full = true;
+    } else if (setup_page == 3 && id == H_OPT4) {
+      touch_calibrate(); need_full = true;
     } else if (setup_page == 4) {
       if (id == H_OPT0) cfg.splash ^= 1;
       else if (id == H_OPT1) cfg.fav = FAV_NONE;
       else if (id == H_OPT2) { cfg.call[0] = 0; asked_this_boot = false; }
-      else if (id == H_OPT3) touch_calibrate();
       cfg_save(); need_full = true;
     }
     break;
@@ -1398,6 +1579,13 @@ static void action(int id, bool hold) {
       ham_from_multi = true; ham_range(); sweep_pause(false); go(S_HAM);
     }
     break;
+  case S_ASSIST:
+    if (id == H_SIDE0) { if (as_step == 3 || as_step == 1) { as_step = as_step == 3 ? 1 : 0; need_full = true; } else go(S_MAIN); }
+    else if (as_step == 0 && id == H_OK) { as_step = 1; need_full = true; }
+    else if (as_step == 1 && id >= H_KEY0 && id < H_KEY0 + as_n) assist_begin(as_list[id - H_KEY0]);
+    else if (as_step == 3 && id == H_OPT0) assist_begin(as_b);
+    else if (as_step == 3 && id == H_OPT1) { as_step = 1; need_full = true; }
+    break;
   case S_BANDS:
     if (id == H_SIDE0) { scr = S_HAM; need_full = true; }
     else if (id >= H_KEY0 && id < H_KEY0 + nbands()) { cfg.ham_band = (uint8_t)(id - H_KEY0); ham_custom = 0; cfg_save(); ham_range(); scr = S_HAM; need_full = true; }
@@ -1446,8 +1634,8 @@ static void key(int k) {
   switch (scr) {
   case S_SPLASH: after_splash(); break;
   case S_MAIN:
-    if (k == EV_KEY_LEFT) { main_page = (main_page + 3) % 4; need_full = true; }
-    else if (k == EV_KEY_RIGHT) { main_page = (main_page + 1) % 4; need_full = true; }
+    if (k == EV_KEY_LEFT) { main_page = (main_page + 2) % 3; need_full = true; }
+    else if (k == EV_KEY_RIGHT) { main_page = (main_page + 1) % 3; need_full = true; }
     else if (k == EV_KEY_MID) { if (cfg.fav) open_fav_or_main(); else main_tile(0, false); }
     break;
   case S_MULTI:
@@ -1489,7 +1677,7 @@ void ui_task(void) {
   case EV_KEY_LEFT: case EV_KEY_RIGHT: case EV_KEY_MID: case EV_KEY_MID_LONG: key(e.type); break;
   case EV_TOUCH_DOWN:
     down_id = hit_at(e.x, e.y);
-    if (scr == S_MAIN && down_id >= H_TILE0 && down_id <= H_TILE3 && (main_page == 0 || (main_page == 1 && down_id == H_TILE0))) {
+    if (scr == S_MAIN && down_id >= H_TILE0 && down_id <= H_TILE3 && (main_page == 0 || (main_page == 1 && down_id <= H_TILE0 + 1))) {
       hold_tile = down_id - H_TILE0; hold_t0 = now_ms();
     }
     if (scr == S_FREE && down_id == H_CHART) {
@@ -1547,6 +1735,9 @@ void ui_task(void) {
       else { single_g.re += (g.re - single_g.re) * 0.2f; single_g.im += (g.im - single_g.im) * 0.2f; }
       if (now_ms() - t_ui > 300) { t_ui = now_ms(); single_draw_data(true); }
     }
+    break;
+  case S_ASSIST:
+    if (as_step == 2 && !need_full) assist_work();
     break;
   case S_MULTI:
     if (multi_hint_until && now_ms() >= multi_hint_until) { multi_hint_until = 0; need_full = true; }

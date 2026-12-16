@@ -8,7 +8,7 @@
 #include "board/hw.h"
 #include "board/rf.h"
 
-#define TNG_VERSION "0.2.4"
+#define TNG_VERSION "0.2.5"
 #define TNG_VERSION_SHORT "V " TNG_VERSION
 
 #define FREQ_MIN 50000u
@@ -16,7 +16,7 @@
 #define POINTS_MAX 201
 
 /* ---- settings ---- */
-enum { FAV_NONE = 0, FAV_SINGLE, FAV_MULTI, FAV_HAM, FAV_FREE, FAV_CAL };
+enum { FAV_NONE = 0, FAV_SINGLE, FAV_MULTI, FAV_HAM, FAV_FREE, FAV_CAL, FAV_ASSIST };
 #define CALL_MAX 10
 typedef struct {
   uint32_t magic;
