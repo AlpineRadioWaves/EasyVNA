@@ -44,8 +44,16 @@ keys. EasyVNA TNG is licensed under the GNU GPL v3.
 ## 1. Which device?
 
 Only the **NanoVNA-F V2, revision D, with the Artery AT32F403A processor** (4.3″ touch screen,
-480 × 800, 50 kHz – 3 GHz). Older revision C units have a different processor and memory layout –
-this firmware is not for them.
+480 × 800, 50 kHz – 3 GHz).
+
+| Device | Runs EasyVNA TNG? |
+|---|---|
+| NanoVNA-F V2 **Rev.D** (AT32F403A) | **yes**, tested |
+| NanoVNA-F V2 Rev.C (GigaDevice processor) | no – other processor, other memory layout |
+| NanoVNA-F **V3** (1 MHz – 6 GHz) | no – other frequency synthesizers, other frequency range, other backlight. A V3 version is possible once a test unit is available. |
+| first NanoVNA-F (STM32F103) | no – 64 KB is too little memory, and it measures differently |
+
+Do **not** put the V2 file on other devices.
 
 For NanoVNA-H and NanoVNA-H4 there is the separate firmware **EasyVNA H & H4**.
 

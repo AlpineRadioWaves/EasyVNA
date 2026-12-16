@@ -45,8 +45,16 @@ der GNU GPL v3.
 ## 1. Welches Gerät?
 
 Nur **NanoVNA-F V2, Revision D, mit Artery-Prozessor AT32F403A** (4,3″-Touchscreen, 480 × 800,
-50 kHz – 3 GHz). Ältere Geräte der Revision C haben einen anderen Prozessor und eine andere
-Speicheraufteilung – für sie ist diese Firmware nicht gedacht.
+50 kHz – 3 GHz).
+
+| Gerät | Läuft EasyVNA TNG? |
+|---|---|
+| NanoVNA-F V2 **Rev.D** (AT32F403A) | **ja**, getestet |
+| NanoVNA-F V2 Rev.C (GigaDevice-Prozessor) | nein – anderer Prozessor, andere Speicheraufteilung |
+| NanoVNA-F **V3** (1 MHz – 6 GHz) | nein – andere Frequenz-Synthesizer, anderer Frequenzbereich, andere Hintergrundbeleuchtung. Eine V3-Version ist möglich, sobald ein Testgerät da ist. |
+| erster NanoVNA-F (STM32F103) | nein – mit 64 KB zu wenig Arbeitsspeicher und eine andere Messtechnik |
+
+Die V2-Datei **nicht** auf andere Geräte spielen.
 
 Für NanoVNA-H und NanoVNA-H4 gibt es die eigene Firmware **EasyVNA H & H4**.
 
