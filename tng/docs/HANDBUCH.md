@@ -8,9 +8,8 @@ einer Oberfläche im LCARS-Stil: Hochformat 480 × 800, große Werte, Kacheln st
 verschachtelter Menüs, bedienbar per Touch oder mit den drei Tasten. EasyVNA TNG steht unter
 der GNU GPL v3.
 
-> **Version 0.2.9.** Version 0.2.8 wurde auf einem echten NanoVNA-F V2 Rev.D getestet (nur der
-> Bildschirm-Spiegel der Web App ist noch in Arbeit). Neu in 0.2.9 ist die S21-Messung – sie ist am
-> Gerät noch nicht geprüft. Der Bootloader wird nie verändert –
+> **Version 0.2.9**, getestet auf einem echten NanoVNA-F V2 Rev.D, auch die S21-Messung (nur der
+> Bildschirm-Spiegel der Web App ist noch in Arbeit). Der Bootloader wird nie verändert –
 > mit der Original-Firmware (`update.bin` von SYSJOINT) kommst du jederzeit zurück.
 
 > English version: [MANUAL.md](MANUAL.md) · Für NanoVNA-H und H4 gibt es
@@ -313,7 +312,7 @@ Für genaue Werte vorher [kalibrieren](#14-kalibrieren), über den ganzen Bereic
 <img src="images/s21_no_thru.png" width="200"> <img src="images/s21_thru_ask.png" width="200"> <img src="images/s21_thru_done.png" width="200"> <img src="images/s21_filter.png" width="200">
 
 EXTRA → **S21** misst, was von **Port 1 nach Port 2** durchkommt – für Filter, Dämpfungsglieder,
-Verstärker oder Kabel. **Neu in 0.2.9 und am Gerät noch nicht geprüft.**
+Verstärker oder Kabel. Neu in 0.2.9.
 
 1. **RANGE** wählt den Bereich: 1–30 MHz, 1–60 MHz, 50–200 MHz, 100–500 MHz, 400 MHz–1 GHz,
    50 kHz–1,5 GHz, 50 kHz–3 GHz.

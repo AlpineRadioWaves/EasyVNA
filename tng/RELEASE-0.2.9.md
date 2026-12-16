@@ -1,11 +1,11 @@
 **EasyVNA TNG 0.2.9 for the NanoVNA-F V2 (Rev.D, AT32F403A)**
 
-> Version 0.2.8 was tested on a real NanoVNA-F V2 Rev.D (the Web App screen mirror is still being worked on). New in 0.2.9: S21, not yet checked on a real unit. The bootloader is never changed; SYSJOINT's stock `update.bin` always gets you back.
+> Version 0.2.9 was tested on a real NanoVNA-F V2 Rev.D, S21 included (the Web App screen mirror is still being worked on). The bootloader is never changed; SYSJOINT's stock `update.bin` always gets you back.
 
 **Install:** in the Web Flasher (https://alpineradiowaves.github.io/EasyVNA/#flasher, choose "NanoVNA-F V2"), or rename the .bin to `update.bin`, hold the middle key while switching on, copy it to the drive that appears, eject, power-cycle.
 
 **New in 0.2.x**
-- S21 (EXTRA → S21, new, not yet checked on a real unit): transmission from port 1 to port 2 in dB over 7 ranges, with THRU normalisation and optional ISOLATION, marker, phase, peak and −3 dB bandwidth; USB `data 1` and `scan … 4` now give real S21 values; `s21test` and `s21gain` for setting up
+- S21 (EXTRA → S21, tested on a real unit): transmission from port 1 to port 2 in dB over 7 ranges, with THRU normalisation and optional ISOLATION, marker, phase, peak and −3 dB bandwidth; USB `data 1` and `scan … 4` now give real S21 values; `s21test` and `s21gain` for setting up
 - Menus: EXTRA now has S21 and USB; INFO moved to the SETUP side bar; THEME and BOOT SCREEN only in SETUP
 - CABLE (TOOLS → CABLE): cable length from the phase slope (velocity factor presets RG58 … Ecoflex, air), loss one way at 8 frequencies and per 100 m, impedance Z0 from open and short, and fault distance (echoes over 15 / 50 / 150 m)
 - ASSIST (TOOLS → ASSIST): SWR check for everyone – how to connect, tap the band, and a plain verdict with how much to trim (in % and cm per dipole side) and the SWR at the start, middle and end of the band; EXIT (bottom of the side bar, on every screen after the first) goes straight back to the main menu

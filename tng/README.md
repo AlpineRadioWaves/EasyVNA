@@ -4,7 +4,7 @@ An LCARS-style firmware for the **SYSJOINT NanoVNA-F V2** (4.3" touch screen, 48
 
 **Manual:** [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md) · PDF: [English](docs/EasyVNA_TNG_MANUAL_v0.2.9.pdf) · [Deutsch](docs/EasyVNA_TNG_HANDBUCH_v0.2.9.pdf)
 
-> **Version 0.2.9.** Version 0.2.8 was tested on a real NanoVNA-F V2 Rev.D (only the Web App screen mirror is still being worked on); 0.2.9 adds S21 (transmission), not yet checked on a real unit. The bootloader is never changed; SYSJOINT's stock firmware (`update.bin`) always gets you back.
+> **Version 0.2.9**, tested on a real NanoVNA-F V2 Rev.D, S21 included (only the Web App screen mirror is still being worked on). The bootloader is never changed; SYSJOINT's stock firmware (`update.bin`) always gets you back.
 
 ![Screens of EasyVNA-TNG, drawn by the PC simulator](docs/screens.png)
 
@@ -47,7 +47,7 @@ Keys: left / right = the arrow buttons (or the next page in the main menu), midd
 
 ### Not yet
 
-- S21 switches the receiver to port 2 as the hardware notes describe; it is written from those notes and tested in the simulator only. `s21test` over USB shows the levels for checking it on a real unit.
+- S21 switches the receiver to port 2 as the hardware notes describe (tested on a Rev.D unit); `s21test` over USB shows the levels at all receiver gains.
 - Backlight dimming, the clock.
 - USB and the screen read-back for `capture` / `ecap` (Web App mirror) are written from the data sheets and tested in the PC simulator; `lcdtest` shows what the panel hands back if the mirror stays black.
 

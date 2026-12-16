@@ -7,9 +7,8 @@ EasyVNA TNG turns the NanoVNA-F V2 into an easy antenna analyzer with an LCARS-s
 portrait 480 × 800, big values, tiles instead of nested menus, operated by touch or with the three
 keys. EasyVNA TNG is licensed under the GNU GPL v3.
 
-> **Version 0.2.9.** Version 0.2.8 was tested on a real NanoVNA-F V2 Rev.D (only the Web App screen
-> mirror is still being worked on). New in 0.2.9 is S21 measurement – not yet checked on a real
-> unit. The bootloader is never changed – the stock firmware
+> **Version 0.2.9**, tested on a real NanoVNA-F V2 Rev.D, S21 included (only the Web App screen
+> mirror is still being worked on). The bootloader is never changed – the stock firmware
 > (`update.bin` from SYSJOINT) always gets you back.
 
 > Deutsche Version: [HANDBUCH.md](HANDBUCH.md) · For NanoVNA-H and H4 there is
@@ -311,7 +310,7 @@ For exact values [calibrate](#14-calibration) first, over the whole range (FULL)
 <img src="images/s21_no_thru.png" width="200"> <img src="images/s21_thru_ask.png" width="200"> <img src="images/s21_thru_done.png" width="200"> <img src="images/s21_filter.png" width="200">
 
 EXTRA → **S21** measures what comes through from **port 1 to port 2** – for filters, attenuators,
-amplifiers or cables. **New in 0.2.9 and not yet checked on a real unit.**
+amplifiers or cables. New in 0.2.9.
 
 1. **RANGE** picks the range: 1–30 MHz, 1–60 MHz, 50–200 MHz, 100–500 MHz, 400 MHz–1 GHz,
    50 kHz–1.5 GHz, 50 kHz–3 GHz.
