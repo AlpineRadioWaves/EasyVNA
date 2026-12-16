@@ -1,6 +1,6 @@
 # EasyVNA TNG – Handbuch
 
-**Version 0.2.7** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
+**Version 0.2.8** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG macht aus dem NanoVNA-F V2 einen einfach bedienbaren Antennenanalysator mit
@@ -8,7 +8,7 @@ einer Oberfläche im LCARS-Stil: Hochformat 480 × 800, große Werte, Kacheln st
 verschachtelter Menüs, bedienbar per Touch oder mit den drei Tasten. EasyVNA TNG steht unter
 der GNU GPL v3.
 
-> **Version 0.2.7.** Die Version 0.1.4 wurde auf einem echten NanoVNA-F V2 Rev.D getestet; 0.2.7
+> **Version 0.2.8.** Die Version 0.1.4 wurde auf einem echten NanoVNA-F V2 Rev.D getestet; 0.2.8
 > bringt das neue MULTI, die Balkenanzeige und ruhigere Werte. Der Bootloader wird nie verändert –
 > mit der Original-Firmware (`update.bin` von SYSJOINT) kommst du jederzeit zurück.
 
@@ -32,12 +32,13 @@ der GNU GPL v3.
 9. [SWR-Anzeige: Zahl, Zeiger, Balken](#9-swr-anzeige-zahl-zeiger-balken)
 10. [FREE – beliebiger Bereich](#10-free--beliebiger-bereich)
 11. [ASSIST – SWR-Prüfung für alle](#11-assist--swr-prüfung-für-alle)
-12. [Kalibrieren](#12-kalibrieren)
-13. [Frequenz eingeben](#13-frequenz-eingeben)
-14. [SETUP](#14-setup)
-15. [Themes und Drehen](#15-themes-und-drehen)
-16. [USB](#16-usb)
-17. [Fehlersuche](#17-fehlersuche)
+12. [CABLE – Kabel messen](#12-cable--kabel-messen)
+13. [Kalibrieren](#13-kalibrieren)
+14. [Frequenz eingeben](#14-frequenz-eingeben)
+15. [SETUP](#15-setup)
+16. [Themes und Drehen](#16-themes-und-drehen)
+17. [USB](#17-usb)
+18. [Fehlersuche](#18-fehlersuche)
 
 ---
 
@@ -65,7 +66,7 @@ Datei `update.bin` übernimmt. **Der Bootloader selbst wird nie verändert.**
 
 ### Von Hand
 
-1. `EasyVNA-TNG-FV2-0.2.7.bin` herunterladen und in **`update.bin`** umbenennen
+1. `EasyVNA-TNG-FV2-0.2.8.bin` herunterladen und in **`update.bin`** umbenennen
    (unter Windows zuerst die Dateiendungen einblenden, sonst entsteht `update.bin.bin`).
 2. Mittlere Taste halten, USB anstecken, einschalten.
 3. `update.bin` auf das Laufwerk kopieren, auswerfen, aus- und einschalten.
@@ -88,9 +89,9 @@ liegen in einem eigenen Speicherbereich und stören die Original-Firmware nicht.
 
 Bei Region und Rufzeichen gibt es jeweils **LATER**. Dann kommt genau diese Frage beim nächsten
 Einschalten wieder; bis dahin rechnet HAM mit Region 1. Beides lässt sich jederzeit im
-[SETUP](#14-setup) ändern.
+[SETUP](#15-setup) ändern.
 
-Danach: **Kalibrieren** (TOOLS → CALIB, siehe [Kapitel 12](#12-kalibrieren)).
+Danach: **Kalibrieren** (TOOLS → CALIB, siehe [Kapitel 13](#13-kalibrieren)).
 
 ## 4. Bedienung
 
@@ -118,9 +119,9 @@ Die Seitenleiste wählt die Seite:
 | Seite | Kacheln |
 |---|---|
 | **SWR** | SINGLE · MULTI · HAM · FREE |
-| **TOOLS** | CALIB (Kalibrier-Assistent) · [ASSIST](#11-assist--swr-prüfung-für-alle) (SWR-Prüfung Schritt für Schritt) · CABLE (Kabelmessungen, kommen später) · Punkte pro Sweep (51/101/201, antippen wechselt) |
+| **TOOLS** | CALIB (Kalibrier-Assistent) · [ASSIST](#11-assist--swr-prüfung-für-alle) (SWR-Prüfung Schritt für Schritt) · [CABLE](#12-cable--kabel-messen) (Länge, Dämpfung, Z0, Fehlerort) · Punkte pro Sweep (51/101/201, antippen wechselt) |
 | **EXTRA** | THEME · INFO · BOOT SCREEN ein/aus · USB-Status |
-| **SETUP** | öffnet das [SETUP](#14-setup) |
+| **SETUP** | öffnet das [SETUP](#15-setup) |
 
 Unter den Kacheln: Sweep-Bereich des Geräts und Kalibrierstatus (welche Bereiche kalibriert
 sind), ganz unten USB und Akkuspannung.
@@ -275,10 +276,29 @@ eine kurze Erklärung, was die Zahlen bedeuten. **AGAIN** misst nochmal (z. B. n
 **OTHER BAND** wählt ein anderes Band, **BACK** geht einen Schritt zurück, **EXIT** (unterster Knopf der Seitenleiste, ab dem zweiten Schirm) direkt ins Hauptmenü.
 
 Ohne Kalibrierung erinnert der erste Schirm daran; für genaue Werte vorher
-[kalibrieren](#12-kalibrieren). Die cm-Angabe ist ein Richtwert – lieber in kleinen Schritten
+[kalibrieren](#13-kalibrieren). Die cm-Angabe ist ein Richtwert – lieber in kleinen Schritten
 kürzen und nachmessen.
 
-## 12. Kalibrieren
+## 12. CABLE – Kabel messen
+
+<img src="images/cable_length.png" width="200"> <img src="images/cable_loss.png" width="200"> <img src="images/cable_z0.png" width="200"> <img src="images/cable_fault.png" width="200">
+
+TOOLS → **CABLE**. Das Kabel kommt an **Port 1**, das **ferne Ende bleibt offen** (oder wird
+kurzgeschlossen) – das ganze Signal kommt dann zurück. Links wählt man die Messung, **MEASURE**
+(oder die mittlere Taste) misst. Oben rechts **VF**, der Verkürzungsfaktor des Kabels: antippen
+wechselt durch RG58/RG213/RG174 (0,66), H155/RG8X (0,79), Aircell 7/H2000 (0,83),
+LMR400/Aircom (0,85), Ecoflex 10/15 (0,86) und Luft (1,00 = elektrische Länge).
+
+| Knopf | Was gemessen wird |
+|---|---|
+| **LENGTH** | Länge aus der Laufzeit (Phasenverlauf über einen breiten Sweep), dazu die elektrische Länge und die Frequenz, bei der das Kabel λ/4 lang ist. Ein falscher VF gibt eine falsche Länge. |
+| **LOSS** | Dämpfung in eine Richtung (die Hälfte der Rückflussdämpfung) bei 1,8 / 3,6 / 7,1 / 14 / 29 / 50 / 145 / 435 MHz; nach einer Längenmessung auch in dB pro 100 m |
+| **Z0** | Wellenwiderstand: erst Ende **offen** messen, dann Ende **kurzgeschlossen** (Innenleiter auf Schirm). Z0 = √(Z offen · Z kurz) über viele Frequenzen, der Median; dazu „sieht aus wie ein 50-Ω-Kabel“. |
+| **FAULT** | Fehlerort: wie stark es aus welcher Entfernung zurückkommt. **RANGE** 15 / 50 / 150 m (je kürzer, desto feiner). Das offene Ende ist die größte Spitze; Stecker, Knicke oder nasse Stellen davor zeigen sich als kleinere Spitzen. Mit 50-Ω-Abschluss am Ende sieht man nur die Fehler. Die Liste nennt die Spitzen der Reihe nach. |
+
+Für genaue Werte vorher [kalibrieren](#13-kalibrieren), über den ganzen Bereich (FULL).
+
+## 13. Kalibrieren
 
 <img src="images/cal_start.png" width="200"> <img src="images/cal_after_open.png" width="200">
 
@@ -296,7 +316,7 @@ verwendet automatisch den passendsten. THRU (Port 2) wird in dieser Version noch
 
 Am besten direkt am Ende des Kabels kalibrieren, an dem später die Antenne hängt.
 
-## 13. Frequenz eingeben
+## 14. Frequenz eingeben
 
 <img src="images/keypad.png" width="200">
 
@@ -304,7 +324,7 @@ Zahl eintippen (mit Punkt für Nachkommastellen), dann die Einheit **KHZ** oder 
 ist die Eingabe fertig. **DEL** löscht die letzte Ziffer, **BACK** bricht ab.
 Erlaubt sind 50 kHz bis 3000 MHz.
 
-## 14. SETUP
+## 15. SETUP
 
 <img src="images/setup_call_page.png" width="200"> <img src="images/setup_iaru.png" width="200"> <img src="images/setup_screen.png" width="200"> <img src="images/setup_boot.png" width="200">
 
@@ -319,7 +339,7 @@ Erlaubt sind 50 kHz bis 3000 MHz.
 
 <img src="images/info.png" width="200">
 
-## 15. Themes und Drehen
+## 16. Themes und Drehen
 
 <img src="images/theme_dialog.png" width="200"> <img src="images/main_bw.png" width="200"> <img src="images/main_wb.png" width="200">
 
@@ -333,7 +353,7 @@ EXTRA → THEME oder SETUP → SCREEN.
 und rechts der Tasten werden mitgetauscht – praktisch, wenn die Buchsen nach oben zeigen sollen.
 Nochmals antippen dreht zurück.
 
-## 16. USB
+## 17. USB
 
 Am PC meldet sich EasyVNA TNG als serieller Port (VID/PID 0483:5740, wie jeder NanoVNA) mit
 einer Befehlszeile im NanoVNA-Stil (Prompt `ch> `):
@@ -372,7 +392,7 @@ das Bild in der Web App schwarz, bitte die Antwort auf `lcdtest` schicken.
 
 Der USB-Teil ist der am wenigsten erprobte Teil dieser Version.
 
-## 17. Fehlersuche
+## 18. Fehlersuche
 
 | Problem | Lösung |
 |---|---|

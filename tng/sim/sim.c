@@ -101,7 +101,42 @@ char *fmt_hex(char *b, uint32_t v, int digits) {
 static double cur_f;
 int rf_init(void) { return RF_SI5351_FOUND | RF_ADC_RUNNING; }
 void rf_set_freq(uint32_t hz) { cur_f = hz; clk += 1; }
+/* a cable instead of the antenna: 4 m of 50 ohm, then a bad joint (60 ohm for 0.3 m), then
+   8 m of 50 ohm; VF 0.66, loss 0.5 dB / 10 m at 10 MHz rising with the square root of f.
+   sim_cable 1 = far end open, 2 = far end shorted, 3 = 75 ohm cable 10 m (open), 4 = same shorted */
+static int sim_cable;
+typedef struct { double re, im; } cx;
+static cx cmul(cx a, cx b) { return (cx){a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re}; }
+static cx cdiv(cx a, cx b) { double d = b.re * b.re + b.im * b.im; return (cx){(a.re * b.re + a.im * b.im) / d, (a.im * b.re - a.re * b.im) / d}; }
+static cx c_tanh(cx z) {   /* tanh(a + jb) */
+  double a = z.re, b = z.im, d = cosh(2 * a) + cos(2 * b);
+  return (cx){sinh(2 * a) / d, sin(2 * b) / d};
+}
+static cx line(cx zl, double z0, double len, double f) {
+  /* Zin = Z0 (ZL + Z0 tanh(gl)) / (Z0 + ZL tanh(gl)), g = alpha + j beta */
+  double v = 0.66 * 2.998e8, beta = 2 * M_PI * f / v;
+  double alpha = 0.05 / 8.686 * sqrt(f / 10e6);          /* nepers per metre */
+  cx t = c_tanh((cx){alpha * len, beta * len}), Z0 = {z0, 0};
+  if (zl.re > 1e8) return cdiv(Z0, t);                    /* open */
+  cx zt = cmul(zl, t);
+  cx num = {zl.re + z0 * t.re, zl.im + z0 * t.im}, den = {z0 + zt.re, zt.im};
+  return cmul(Z0, cdiv(num, den));
+}
+static int cable_s11(cf_t *g) {
+  double f = cur_f;
+  cx z;
+  if (sim_cable <= 2) {
+    cx end = sim_cable == 1 ? (cx){1e9, 0} : (cx){0, 0};
+    z = line(end, 50, 8, f);
+    z = line(z, 60, 0.3, f);
+    z = line(z, 50, 4, f);
+  } else z = line(sim_cable == 3 ? (cx){1e9, 0} : (cx){0, 0}, 75, 10, f);
+  cx gm = cdiv((cx){z.re - 50, z.im}, (cx){z.re + 50, z.im});
+  g->re = (float)gm.re; g->im = (float)gm.im;
+  return 1;
+}
 int rf_measure_s11(cf_t *g, uint32_t n) {
+  if (sim_cable) { clk += n / 1500; return cable_s11(g); }
   double f0 = 7.08e6, R = 46, Q = 12;
   /* odd harmonics resonate too, like a real dipole */
   double fr = cur_f / f0, k = floor(fr / 2) * 2 + 1;   /* nearest odd multiple */
@@ -221,6 +256,16 @@ int main(int argc, char **argv) {
   tap(376, 670); run_ms(200);
   tap(100 + 1 * 93 + 40, 170); run_ms(6000); shot("assist_80m");
   side(4); run_ms(200); shot("assist_exit");
+  /* cable tools */
+  side(1); tile(2); run_ms(200); shot("cable_start");
+  sim_cable = 1;
+  tap(282, 670); run_ms(8000); shot("cable_length");
+  side(2); tap(282, 670); run_ms(4000); shot("cable_loss");
+  side(3); sim_cable = 3; tap(282, 670); run_ms(3000); shot("cable_z0_short_now");
+  sim_cable = 4; tap(282, 670); run_ms(3000); shot("cable_z0");
+  side(4); sim_cable = 1; tap(376, 670); run_ms(3000); shot("cable_fault");
+  sim_cable = 0;
+  side(0); run_ms(200);
   side(2); run_ms(200); shot("main_extra");
   tile(1); run_ms(200); shot("info");
   side(0); side(0);

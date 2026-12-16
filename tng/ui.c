@@ -45,7 +45,7 @@ enum {
 };
 
 /* ------------------------------------------------------------------ screens */
-enum { S_SPLASH, S_FIRST, S_MAIN, S_SETUP, S_SINGLE, S_MULTI, S_HAM, S_FREE, S_CAL, S_THEME, S_ROTATE, S_KEYPAD, S_INFO, S_REGION, S_BANDS, S_ASSIST };
+enum { S_SPLASH, S_FIRST, S_MAIN, S_SETUP, S_SINGLE, S_MULTI, S_HAM, S_FREE, S_CAL, S_THEME, S_ROTATE, S_KEYPAD, S_INFO, S_REGION, S_BANDS, S_ASSIST, S_CABLE };
 static int scr = S_SPLASH, scr_prev = S_MAIN;
 static int main_page;                            /* 0 SWR, 1 TOOLS, 2 EXTRA */
 static int setup_page = 1;                       /* 1 CALL, 2 IARU, 3 THEME, 4 BOOT, 5 INFO (from EXTRA) */
@@ -241,7 +241,7 @@ static void splash_progress(void) {
 /* ================================================================== screens below: forward */
 static void open_fav_or_main(void);
 static void start_ham(void); static void start_free(void); static void start_single(void); static void start_multi(void); static void start_cal(void);
-static void start_assist(void);
+static void start_assist(void); static void start_cable(void);
 
 /* ================================================================== MAIN */
 typedef struct { const char *code, *sub, *name; uint8_t role; uint8_t fav; } tile_t;
@@ -261,7 +261,7 @@ static void tiles_for(int page, tile_t t[4]) {
   if (page == 0) { memcpy(t, swr, sizeof swr); return; }
   if (page == 1) {
     tile_t a[4] = {{"02-01", "OPEN SHORT LOAD", "CALIB", C_RE, FAV_CAL}, {"02-02", "SWR MADE EASY", "ASSIST", C_TA, FAV_ASSIST},
-                   {"02-03", "LATER VERSION", "CABLE", C_LA, 0}, {"02-04", "PER SWEEP", pts, C_BL, 0}};
+                   {"02-03", "LENGTH " S_DOT " LOSS", "CABLE", C_LA, 0}, {"02-04", "PER SWEEP", pts, C_BL, 0}};
     memcpy(t, a, sizeof a); return;
   }
   if (page == 2) {
@@ -345,7 +345,7 @@ static void main_tile(int i, bool hold) {
     }
     if (i == 0) start_cal();
     else if (i == 1) start_assist();
-    else if (i == 2) toast("CABLE: LATER VERSION");
+    else if (i == 2) start_cable();
     else { cfg.points = (uint8_t)((cfg.points + 1) % 3); cfg_save(); need_full = true; }
   } else if (main_page == 2) {
     if (i == 0) go(S_THEME);
@@ -1254,6 +1254,283 @@ static void assist_draw_full(void) {
   }
 }
 
+/* ================================================================== CABLE: length, loss, impedance, faults */
+/* Everything from port 1 alone: the far end of the cable is left open (or shorted), so the whole
+   signal comes back and its phase and level tell length and loss; open and short together give
+   the impedance; a transform of a wide sweep into distance shows where reflections come from. */
+static const struct { uint8_t vf; const char *name; } vfs[] = {
+  {66, "RG58 " S_DOT " RG213 " S_DOT " RG174"}, {79, "H155 " S_DOT " RG8X"}, {83, "AIRCELL 7 " S_DOT " H2000"},
+  {85, "LMR400 " S_DOT " AIRCOM"}, {86, "ECOFLEX 10 / 15"}, {100, "AIR " S_DOT " ELECTRICAL LENGTH"}};
+#define NVF ((int)(sizeof vfs / sizeof vfs[0]))
+#define CB_N 201
+#define DTF_N 241
+static int cb_mode, cb_state;                /* mode 0 length, 1 loss, 2 Z0, 3 faults */
+static bool cb_busy;
+static float cb_len = NAN;                   /* last measured length, m */
+static gam_t cb_g[CB_N], cb_g2[CB_N];
+static float cb_res[8];
+static const char *cb_err;
+static float dtf[DTF_N];
+static uint8_t cb_range;                     /* faults: 0 = 15 m, 1 = 50 m, 2 = 150 m */
+static const float dtf_max[3] = {15, 50, 150};
+static float cb_v(void) { return (float)vfs[cfg.cable_vf % NVF].vf / 100.0f * 2.998e8f; }
+static float g_phase(gam_t g) { return atan2f(g.im, g.re); }
+static float g_mag(gam_t g) { return sqrtf(g.re * g.re + g.im * g.im); }
+static void start_cable(void) { sweep_pause(true); cb_state = 0; cb_busy = false; go(S_CABLE); }
+
+/* round-trip delay from the phase slope of a sweep: unwrap, then a straight line through it */
+static float delay_of(const gam_t *g, int n, uint32_t f0, uint32_t f1, float *maxstep, float *mag) {
+  double sx = 0, sy = 0, sxx = 0, sxy = 0, ph = g_phase(g[0]), m = 0;
+  float worst = 0;
+  for (int i = 0; i < n; i++) {
+    if (i) {
+      float d = g_phase(g[i]) - g_phase(g[i - 1]);
+      while (d > 3.14159265f) d -= 6.2831853f;
+      while (d < -3.14159265f) d += 6.2831853f;
+      if (fabsf(d) > worst) worst = fabsf(d);
+      ph += d;
+    }
+    double f = (double)f0 + (double)(f1 - f0) * i / (n - 1);
+    sx += f; sy += ph; sxx += f * f; sxy += f * ph;
+    m += g_mag(g[i]);
+  }
+  double slope = (n * sxy - sx * sy) / (n * sxx - sx * sx);   /* rad per Hz */
+  if (maxstep) *maxstep = worst;
+  if (mag) *mag = (float)(m / n);
+  return (float)(-slope / 6.2831853);
+}
+static void cable_length(void) {
+  float v = cb_v(), worst, mag;
+  /* rough: low frequencies, small steps (no ambiguity up to about 2 km) */
+  measure_block(50000, 5050000, CB_N, cb_g);
+  float tau = delay_of(cb_g, CB_N, 50000, 5050000, &worst, &mag);
+  if (mag < 0.25f) { cb_err = "NO ECHO: THE FAR END MUST BE OPEN OR SHORTED."; return; }
+  float l = tau * v / 2;
+  if (l < 0.3f) l = 0.3f;
+  /* fine: a quarter turn per step, as wide as allowed */
+  float df = v / (16 * l);
+  float span = df * (CB_N - 1);
+  if (span > 1.5e9f) span = 1.5e9f;
+  if (span < 5e6f) span = 5e6f;
+  uint32_t f0 = 50000, f1 = f0 + (uint32_t)span;
+  measure_block(f0, f1, CB_N, cb_g);
+  float tau2 = delay_of(cb_g, CB_N, f0, f1, &worst, 0);
+  if (worst < 2.4f && tau2 > 0) tau = tau2;
+  cb_len = tau * v / 2;
+  cb_res[0] = cb_len;
+  cb_res[1] = tau * 2.998e8f / 2;                    /* electrical length (VF 1) */
+  cb_res[2] = v / (4 * cb_len);                      /* quarter wave */
+}
+static const uint32_t loss_f[8] = {1800000, 3600000, 7100000, 14200000, 28500000, 50000000, 145000000, 435000000};
+static void cable_loss(void) {
+  for (int i = 0; i < 8; i++) {
+    gam_t g = measure_point(loss_f[i], 12);
+    float m = g_mag(g);
+    cb_res[i] = m > 0 ? -10 * log10f(m) : 99;          /* one way: half the return loss */
+    if (cb_res[i] < 0) cb_res[i] = 0;
+  }
+}
+static void cable_z0_range(uint32_t *f0, uint32_t *f1) {
+  if (!isnan(cb_len) && cb_len < 1.5f) { *f0 = 10000000; *f1 = 1000000000; }
+  else { *f0 = 1000000; *f1 = 100000000; }
+}
+static void cable_z0(void) {
+  uint32_t f0, f1; cable_z0_range(&f0, &f1);
+  measure_block(f0, f1, CB_N, cb_g2);                /* short now; cb_g holds open */
+  /* Z0 = sqrt(Zopen * Zshort) at every point that is not near a resonance; the median of those */
+  static float z[CB_N];
+  int n = 0;
+  for (int i = 0; i < CB_N; i++) {
+    float ro, xo, rs, xs;
+    g_z(cb_g[i], &ro, &xo); g_z(cb_g2[i], &rs, &xs);
+    float ao = sqrtf(ro * ro + xo * xo), as = sqrtf(rs * rs + xs * xs);
+    if (!(ao > 4 && ao < 3000 && as > 4 && as < 3000)) continue;
+    float pr = ro * rs - xo * xs, pi = ro * xs + xo * rs;
+    float pm = sqrtf(pr * pr + pi * pi);
+    z[n++] = sqrtf(pm);                              /* |sqrt(P)| */
+  }
+  if (n < 5) { cb_err = "NO USABLE POINTS: OPEN AND SHORT THE FAR END."; return; }
+  for (int i = 1; i < n; i++) { float t = z[i]; int k = i; while (k && z[k - 1] > t) { z[k] = z[k - 1]; k--; } z[k] = t; }
+  cb_res[0] = z[n / 2];
+}
+static void cable_faults(void) {
+  float v = cb_v(), dmax = dtf_max[cb_range % 3];
+  float df = v / (2 * dmax * 1.25f);
+  uint32_t f0 = (uint32_t)df, f1 = (uint32_t)(df * CB_N);
+  if (f0 < FREQ_MIN) f0 = FREQ_MIN;
+  if (f1 > FREQ_MAX) f1 = FREQ_MAX;
+  measure_block(f0, f1, CB_N, cb_g);
+  float fstep = (float)(f1 - f0) / (CB_N - 1), wsum = 0;
+  for (int k = 0; k < CB_N; k++) wsum += 0.5f - 0.5f * cosf(6.2831853f * k / (CB_N - 1));
+  for (int j = 0; j < DTF_N; j++) {
+    float d = dmax * j / (DTF_N - 1), t = 2 * d / v;              /* round trip */
+    float a0 = 6.2831853f * (float)f0 * t, da = 6.2831853f * fstep * t;
+    float cr = cosf(a0), ci = sinf(a0), sr = cosf(da), si = sinf(da);
+    float hr = 0, hi = 0;
+    for (int k = 0; k < CB_N; k++) {
+      float w = 0.5f - 0.5f * cosf(6.2831853f * k / (CB_N - 1));
+      hr += w * (cb_g[k].re * cr - cb_g[k].im * ci);
+      hi += w * (cb_g[k].re * ci + cb_g[k].im * cr);
+      float nr = cr * sr - ci * si; ci = cr * si + ci * sr; cr = nr;
+    }
+    dtf[j] = sqrtf(hr * hr + hi * hi) / wsum;
+  }
+}
+static void cable_work(void) {
+  cb_err = 0;
+  if (cb_mode == 0) cable_length();
+  else if (cb_mode == 1) cable_loss();
+  else if (cb_mode == 2) {
+    uint32_t f0, f1; cable_z0_range(&f0, &f1);
+    if (cb_state == 1) { measure_block(f0, f1, CB_N, cb_g); cb_busy = false; cb_state = 2; need_full = true; return; }
+    cable_z0();
+  } else cable_faults();
+  cb_busy = false; cb_state = cb_err ? 5 : 9; need_full = true;
+}
+static void cable_measure(void) {
+  if (cb_busy) return;
+  if (cb_mode == 2) cb_state = cb_state == 2 ? 3 : 1;
+  else cb_state = 1;
+  cb_busy = true; need_full = true;
+}
+static char *fmt_m(char *b, float m) { b = fmt_float(b, m, m < 10 ? 2 : m < 100 ? 1 : 0); return sc(b, " M"); }
+static void cb_text(int *y, int role, const char *s) { txt(100, *y, &f_23, 1, TX(role), AL_LEFT, s); *y += 32; }
+static void cable_draw_full(void) {
+  static const side_t side[5] = {{"BACK", C_RE, 0}, {"LENGTH", C_OR, 0}, {"LOSS", C_PE, 0}, {"Z0", C_LA, 0}, {"FAULT", C_BL, 0}};
+  static const char *const title[4] = {"CABLE LENGTH", "CABLE LOSS", "IMPEDANCE Z0", "FAULT DISTANCE"};
+  static const uint8_t role[4] = {C_OR, C_PE, C_LA, C_BL};
+  frame_role = C_LA;
+  char b[48], *p;
+  p = sc(b, cal_any() ? "CAL ON" : "NO CAL " S_DASH " CALIBRATE FIRST");
+  frame("CABLE", "CABLE TOOLS " S_DOT " 02-1701", side, cb_mode + 1, b);
+  int r = role[cb_mode];
+  txt(100, 78, &f_27, 3, TX(r), AL_LEFT, title[cb_mode]);
+  /* velocity factor: tap to change */
+  p = sc(b, "VF "); fmt_float(p, vfs[cfg.cable_vf % NVF].vf / 100.0f, 2);
+  gfx_rbox(344, 116, 120, 40, 20, 20, 20, 20, A(C_TA));
+  txt_on(404, 116 + (40 - f_23.height) / 2, &f_23, 2, ON(), A(C_TA), AL_CENTER, b);
+  hit(330, 110, 134, 52, H_OPT4);
+  txt(330, 128, &f_14, 1, TX(C_PE), AL_RIGHT, vfs[cfg.cable_vf % NVF].name);
+  int y = 176;
+  if (cb_busy) {
+    txt(100, 300, &f_44, 3, TX(C_TA), AL_LEFT, "MEASURING");
+    txt(100, 360, &f_23, 1, TX(C_PE), AL_LEFT, "A FEW SECONDS " S_DOT " HANDS OFF THE CABLE");
+    return;
+  }
+  bool done = cb_state == 9;
+  if (cb_state == 5) { cb_text(&y, C_RE, "NO RESULT:"); cb_text(&y, C_RE, cb_err); }
+  if (cb_mode == 0) {
+    if (!done) {
+      cb_text(&y, C_PE, "1  CABLE TO PORT 1.");
+      cb_text(&y, C_PE, "2  FAR END OPEN (OR SHORTED),");
+      cb_text(&y, C_PE, "   NOTHING CONNECTED THERE.");
+      cb_text(&y, C_PE, "3  CHOOSE THE VF OF THE CABLE.");
+    } else {
+      fmt_float(b, cb_res[0], cb_res[0] < 10 ? 2 : cb_res[0] < 100 ? 1 : 0);
+      txt(420, 200, &f_huge, 0, TX(C_OR), AL_RIGHT, b);
+      txt(464, 268, &f_44, 1, TX(C_OR), AL_RIGHT, "M");
+      y = 340;
+      p = sc(b, "ELECTRICAL LENGTH "); fmt_m(p, cb_res[1]); cb_text(&y, C_PE, b);
+      p = sc(b, "1/4 WAVE AT "); p = fmt_float(p, cb_res[2] / 1e6f, cb_res[2] < 1e7f ? 3 : 2); sc(p, " MHZ"); cb_text(&y, C_PE, b);
+      cb_text(&y, C_LA, "WRONG VF = WRONG LENGTH: CHECK THE");
+      cb_text(&y, C_LA, "CABLE TYPE. TOOL USES IT FOR LOSS.");
+    }
+  } else if (cb_mode == 1) {
+    if (!done) {
+      cb_text(&y, C_PE, "1  CABLE TO PORT 1.");
+      cb_text(&y, C_PE, "2  FAR END OPEN (OR SHORTED).");
+      cb_text(&y, C_PE, "3  MEASURE: LOSS ONE WAY,");
+      cb_text(&y, C_PE, "   AT 8 FREQUENCIES.");
+      if (!isnan(cb_len)) { p = sc(b, "LENGTH "); fmt_m(p, cb_len); cb_text(&y, C_LA, b); }
+    } else {
+      txt(100, 172, &f_20, 1, TX(C_LA), AL_LEFT, "MHZ");
+      txt(330, 172, &f_20, 1, TX(C_LA), AL_RIGHT, "LOSS DB");
+      if (!isnan(cb_len) && cb_len > 0.5f) txt(464, 172, &f_20, 1, TX(C_LA), AL_RIGHT, "DB / 100 M");
+      for (int i = 0; i < 8; i++) {
+        int yy = 204 + i * 52;
+        fill(100, yy, 364, 44, (i & 1) ? BG() : (T->outline ? BG() : A(C_DIM)));
+        fmt_float(b, loss_f[i] / 1e6f, loss_f[i] < 10000000 ? 1 : 0);
+        txt(112, yy + 10, &f_27, 1, TX(C_PE), AL_LEFT, b);
+        fmt_float(b, cb_res[i], cb_res[i] < 10 ? 2 : 1);
+        txt(330, yy + 6, &f_34, 1, TX(cb_res[i] < 1 ? C_LA : cb_res[i] < 3 ? C_TA : C_RE), AL_RIGHT, b);
+        if (!isnan(cb_len) && cb_len > 0.5f) { fmt_float(b, cb_res[i] * 100 / cb_len, 1); txt(452, yy + 10, &f_27, 1, TX(C_PE), AL_RIGHT, b); }
+      }
+    }
+  } else if (cb_mode == 2) {
+    if (cb_state == 0 || cb_state == 5) {
+      cb_text(&y, C_PE, "TWO MEASUREMENTS:");
+      cb_text(&y, C_OR, "1  FAR END OPEN " S_DASH " MEASURE.");
+      cb_text(&y, C_PE, "2  THEN FAR END SHORTED " S_DASH " MEASURE.");
+    } else if (cb_state == 2) {
+      cb_text(&y, C_LA, "OPEN END: DONE.");
+      cb_text(&y, C_OR, "NOW SHORT THE FAR END");
+      cb_text(&y, C_OR, "(INNER TO SHIELD), THEN MEASURE.");
+    } else if (done) {
+      fmt_float(b, cb_res[0], cb_res[0] < 100 ? 1 : 0);
+      txt(420, 200, &f_huge, 0, TX(C_LA), AL_RIGHT, b);
+      txt(464, 268, &f_44, 1, TX(C_LA), AL_RIGHT, S_OHM);
+      static const int16_t std_z[6] = {50, 75, 93, 100, 300, 450};
+      int k = 0;
+      for (int i = 1; i < 6; i++) if (fabsf(cb_res[0] - std_z[i]) < fabsf(cb_res[0] - std_z[k])) k = i;
+      y = 340;
+      if (fabsf(cb_res[0] - std_z[k]) < std_z[k] * 0.12f) { p = sc(b, "LOOKS LIKE A "); p = fmt_int(p, std_z[k]); sc(p, " " S_OHM " CABLE."); cb_text(&y, C_PE, b); }
+      else cb_text(&y, C_TA, "NOT A USUAL VALUE.");
+      cb_text(&y, C_LA, "FROM OPEN AND SHORT AT MANY");
+      cb_text(&y, C_LA, "FREQUENCIES (MEDIAN).");
+    }
+  } else {
+    float dmax = dtf_max[cb_range % 3];
+    if (!done) {
+      cb_text(&y, C_PE, "1  CABLE TO PORT 1.");
+      cb_text(&y, C_PE, "2  FAR END OPEN: SHOWS AS A BIG PEAK.");
+      cb_text(&y, C_PE, "   WITH A 50 " S_OHM " LOAD ONLY FAULTS SHOW.");
+      cb_text(&y, C_PE, "3  RANGE: TAP THE RANGE BUTTON.");
+    } else {
+      /* reflection over distance */
+      int px = 130, py = 188, pw = 330, ph = 260;
+      float top = 0;
+      for (int j = 3; j < DTF_N; j++) if (dtf[j] > top) top = dtf[j];
+      if (top < 0.05f) top = 0.05f;
+      for (int t = 0; t <= 4; t++) gfx_hline(px, py + ph * t / 4, pw, T->outline ? LINE() : A(C_DIM));
+      for (int t = 0; t <= 5; t++) {
+        int x = px + pw * t / 5;
+        gfx_vline(x, py, ph, T->outline ? LINE() : A(C_DIM));
+        fmt_float(b, dmax * t / 5, 0);
+        txt(x, py + ph + 8, &f_14, 1, TX(C_LA), t == 5 ? AL_RIGHT : t ? AL_CENTER : AL_LEFT, b);
+      }
+      txt(px + pw / 2, py + ph + 26, &f_14, 1, TX(C_LA), AL_CENTER, "METRES");
+      int lx = 0, ly = 0;
+      for (int j = 0; j < DTF_N; j++) {
+        int x = px + pw * j / (DTF_N - 1), yv = py + ph - (int)(dtf[j] / top * ph);
+        if (yv < py) yv = py;
+        if (j) gfx_thick_line(lx, ly, x, yv, 2, A(C_OR));
+        lx = x; ly = yv;
+      }
+      /* echoes: peaks above 6 % of the largest, after the connector, in order of distance */
+      y = 492;
+      int found = 0, big = 3;
+      for (int j = 3; j < DTF_N; j++) if (dtf[j] > dtf[big]) big = j;
+      for (int j = 3; j < DTF_N - 1 && found < 4; j++) {
+        if (dtf[j] >= dtf[j - 1] && dtf[j] > dtf[j + 1] && dtf[j] > top * 0.06f) {
+          float d = dmax * j / (DTF_N - 1);
+          p = fmt_m(b, d); p = sc(p, "  "); p = fmt_int(p, (int)(dtf[j] / top * 100 + 0.5f)); p = sc(p, " %");
+          if (j == big) sc(p, "  " S_DASH " STRONGEST (END?)");
+          else sc(p, "  " S_DASH " JOINT / FAULT?");
+          cb_text(&y, j == big ? C_OR : C_TA, b);
+          found++;
+        }
+      }
+      if (!found) cb_text(&y, C_LA, "NO CLEAR ECHO.");
+    }
+    p = sc(b, "RANGE "); p = fmt_int(p, (int)dmax); sc(p, " M");
+    big_button(100, 640, 176, 60, C_PE, b, H_OPT3);
+    big_button(288, 640, 176, 60, C_BL, "MEASURE", H_OK);
+    return;
+  }
+  const char *lbl = cb_mode == 2 ? (cb_state == 2 ? "MEASURE SHORT" : "MEASURE OPEN") : done ? "MEASURE AGAIN" : "MEASURE";
+  big_button(100, 640, 364, 60, r, lbl, H_OK);
+}
+
 /* ================================================================== FREE */
 static int mark_i;
 static void start_free(void) {
@@ -1472,6 +1749,7 @@ static void draw_full(void) {
   case S_REGION: region_draw(); break;
   case S_BANDS: bands_draw(); break;
   case S_ASSIST: assist_draw_full(); break;
+  case S_CABLE: cable_draw_full(); break;
   }
   need_full = false;
 }
@@ -1580,6 +1858,14 @@ static void action(int id, bool hold) {
       ham_from_multi = true; ham_range(); sweep_pause(false); go(S_HAM);
     }
     break;
+  case S_CABLE:
+    if (cb_busy) break;
+    if (id == H_SIDE0) go(S_MAIN);
+    else if (id > H_SIDE0 && id <= H_SIDE4) { cb_mode = id - H_SIDE0 - 1; cb_state = 0; need_full = true; }
+    else if (id == H_OK) cable_measure();
+    else if (id == H_OPT4) { cfg.cable_vf = (uint8_t)((cfg.cable_vf + 1) % NVF); cfg_save(); if (cb_state == 9 && cb_mode == 0) cb_state = 0; need_full = true; }
+    else if (id == H_OPT3) { cb_range = (uint8_t)((cb_range + 1) % 3); cb_state = 0; need_full = true; }
+    break;
   case S_ASSIST:
     if (id == H_SIDE0) { if (as_step == 3 || as_step == 1) { as_step = as_step == 3 ? 1 : 0; need_full = true; } else go(S_MAIN); }
     else if (as_step && id == H_SIDE0 + 4) go(S_MAIN);                     /* EXIT: straight to the main menu */
@@ -1652,6 +1938,9 @@ static void key(int k) {
     if (k == EV_KEY_LEFT && mark_i > 0) { mark_i -= sw_n / 50 > 0 ? sw_n / 50 : 1; if (mark_i < 0) mark_i = 0; need_data = true; }
     else if (k == EV_KEY_RIGHT) { mark_i += sw_n / 50 > 0 ? sw_n / 50 : 1; if (mark_i >= sw_n) mark_i = sw_n - 1; need_data = true; }
     else if (k == EV_KEY_MID) { cfg.free_view = (uint8_t)((cfg.free_view + 1) % 3); need_full = true; }
+    break;
+  case S_CABLE:
+    if (k == EV_KEY_MID) cable_measure();
     break;
   case S_CAL:
     if (k == EV_KEY_MID) cal_ok();
@@ -1740,6 +2029,9 @@ void ui_task(void) {
     break;
   case S_ASSIST:
     if (as_step == 2 && !need_full) assist_work();
+    break;
+  case S_CABLE:
+    if (cb_busy && !need_full) cable_work();
     break;
   case S_MULTI:
     if (multi_hint_until && now_ms() >= multi_hint_until) { multi_hint_until = 0; need_full = true; }
