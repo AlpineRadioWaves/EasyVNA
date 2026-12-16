@@ -9,7 +9,7 @@ function applyLang() {
   const man = "https://github.com/AlpineRadioWaves/EasyVNA/blob/main/docs/" + (lang === "de" ? "HANDBUCH.md" : "MANUAL.md");
   document.querySelectorAll("a.manual").forEach(a => { a.href = man; });
   flasherApplyLang();
-  if (manifest) $("ov-version").textContent = t("version", manifest.version);
+  if (manifest) { $("ov-version").textContent = t("version", manifest.version); $("hm-version").textContent = t("version", manifest.version); }
 }
 
 LANGS.forEach(l => {
@@ -26,8 +26,10 @@ LANGS.forEach(l => {
 
 function showTab() {
   let tab = (location.hash || "#home").slice(1);
-  if (!["home", "flasher", "app"].includes(tab)) tab = "home";
-  for (const s of ["home", "flasher", "app"]) $("t-" + s).hidden = s !== tab;
+  const TABS = ["home", "h", "tng", "flasher", "app"];
+  if (!TABS.includes(tab)) tab = "home";
+  for (const s of TABS) $("t-" + s).hidden = s !== tab;
+  window.scrollTo(0, 0);
   document.querySelectorAll(".tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === tab));
   document.body.classList.toggle("wide", tab === "app");
   if (tab === "app") { scheduleFrame(50); redraw(); }

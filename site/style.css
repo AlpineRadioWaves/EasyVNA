@@ -93,3 +93,12 @@ label.row { padding: 0; }
 .good { color: #7ddc6a; } .hint { color: var(--or2); }
 @media (max-width: 900px) { .mirror, .measure { flex-direction: column; } .side { width: 100%; } }
 footer { text-align: center; color: var(--mut); font-size: 13px; padding: 10px 20px 30px; }
+/* overview cards of the two firmwares */
+.intro p { margin: 0; }
+.card.fw { display: flex; gap: 16px; align-items: flex-start; }
+.card.fw img { width: 120px; height: 160px; border: 3px solid #333; border-radius: 6px; background: #000; flex: none; }
+.card.fw.tng img { height: 200px; }
+.card.fw p { margin: 0 0 10px; }
+.shots.tall img { height: 200px; }
+@media (max-width: 700px) { .shots.tall img { height: 150px; } .card.fw img { width: 90px; height: 120px; } .card.fw.tng img { height: 150px; } }
+.tabs { flex-wrap: wrap; }
