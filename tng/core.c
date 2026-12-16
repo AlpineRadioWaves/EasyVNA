@@ -1,0 +1,421 @@
+/*
+ * EasyVNA-TNG: settings, calibration, sweeping, keys and touch.
+ *
+ * The flash layout, the touch calibration and the one-port error model follow DipStick's
+ * NanoVNA-F V2 port (github.com/HamRadioDude/NanoVNA-DipStick, NANOVNA_F_V2/dipstick.c), whose
+ * calibration maths in turn follows NanoVNA-D by DiSlord, from the original NanoVNA by edy555.
+ *
+ * GPL v3 or later.
+ */
+#include <string.h>
+#include <stddef.h>
+#include <math.h>
+#include <stdlib.h>
+#include <stdint.h>
+#include "core.h"
+#include "usb.h"
+
+/* ------------------------------------------------------------------ flash access (the PC simulator maps it) */
+#ifdef TNG_SIM
+extern uint8_t sim_flash[];
+static inline const void *fptr(uint32_t a) { return sim_flash + (a - FLASH2_BASE); }
+#else
+static inline const void *fptr(uint32_t a) { return (const void *)(uintptr_t)a; }
+#endif
+
+/* ------------------------------------------------------------------ settings */
+#define TNG_MAGIC 0x31474E54u                    /* "TNG1": DipStick's data at the same place is ignored */
+#define CFG_ADDR  (FLASH2_BASE)
+#define SLOT_ADDR(i) (FLASH2_BASE + 0x1000u + (uint32_t)(i) * 0x2000u)
+
+config_t cfg;
+const uint16_t points_list[3] = {51, 101, 201};
+
+static uint32_t checksum(const void *p, uint32_t len) {
+  const uint32_t *w = (const uint32_t *)p;
+  uint32_t v = 0;
+  for (uint32_t i = 0; i < len / 4; i++) v = ((v << 5) | (v >> 27)) + w[i];
+  return v;
+}
+
+void cfg_defaults(void) {
+  memset(&cfg, 0, sizeof cfg);
+  cfg.magic = TNG_MAGIC;
+  cfg.splash = 1;
+  cfg.ham_band = 3;                              /* 40 m */
+  cfg.points = 1;                                /* 101 */
+  cfg.single_f = 14200000;
+  static const uint32_t mf[5] = {3650000, 7100000, 14200000, 21200000, 28500000};
+  memcpy(cfg.multi_f, mf, sizeof mf);
+  cfg.free_f0 = 1000000; cfg.free_f1 = 30000000;
+  cfg.step_idx = 2;
+}
+void cfg_load(void) {
+  const config_t *c = (const config_t *)fptr(CFG_ADDR);
+  if (c->magic == TNG_MAGIC && c->checksum == checksum(c, offsetof(config_t, checksum))) {
+    uint8_t ok = c->touch_ok; int32_t t[5]; memcpy(t, c->touch, sizeof t);
+    cfg = *c;
+    cfg.touch_ok = ok; memcpy(cfg.touch, t, sizeof t);
+  } else cfg_defaults();
+  cfg.call[CALL_MAX] = 0;
+}
+int cfg_save(void) {
+  cfg.magic = TNG_MAGIC;
+  cfg.checksum = checksum(&cfg, offsetof(config_t, checksum));
+  return flash2_erase(CFG_ADDR, FLASH2_SECTOR) && flash2_write(CFG_ADDR, &cfg, sizeof cfg) ? 0 : -1;
+}
+
+/* ------------------------------------------------------------------ time, idle */
+uint32_t ms(void) { return now_ms(); }
+void idle_hook(void) {
+  usb_poll();
+#ifndef TNG_SIM
+  REG(0x40003000) = 0xAAAA;                      /* feed the watchdog, should the bootloader have started it */
+#endif
+}
+void sleep_ms(uint32_t t) {
+  uint32_t t0 = now_ms();
+  for (uint32_t turns = t * 500u + 500u; turns && now_ms() - t0 < t; turns--) { idle_hook(); spin(200); }
+}
+int bat_mv(void) {
+  static uint32_t next; static int mv;
+  uint32_t t = now_ms();
+  if (!mv || (int32_t)(t - next) >= 0) { mv = bat_pin_mv() * 2; next = t + 2000; }
+  return mv;
+}
+
+/* ------------------------------------------------------------------ readouts */
+float g_swr(gam_t g) {
+  float x = sqrtf(g.re * g.re + g.im * g.im);
+  return x > 0.995f ? INFINITY : (1 + x) / (1 - x);
+}
+void g_z(gam_t g, float *r, float *x) {
+  float dr = 1 - g.re, di = -g.im, d = dr * dr + di * di;
+  if (d < 1e-12f) d = 1e-12f;
+  *r = 50 * ((1 + g.re) * dr + g.im * di) / d;
+  *x = 50 * (g.im * dr - (1 + g.re) * di) / d;
+}
+float g_rl(gam_t g) {
+  float m = sqrtf(g.re * g.re + g.im * g.im);
+  return m < 1e-6f ? 99.9f : -20.0f * log10f(m);
+}
+float g_lc(gam_t g, uint32_t f) {
+  float r, x; g_z(g, &r, &x);
+  float w = 2 * 3.14159265f * (float)f;
+  if (x >= 0) return x / w;                     /* henry */
+  return -1.0f / (w * x);                        /* farad, reported positive */
+}
+
+/* ------------------------------------------------------------------ calibration storage */
+typedef struct {
+  uint32_t magic;
+  uint32_t f0, f1;
+  uint16_t n, status;
+  float e[3][POINTS_MAX][2];                     /* Ed, Es, Er */
+  uint32_t checksum;
+} calslot_t;
+_Static_assert(sizeof(calslot_t) <= 0x2000, "a calibration fits its four sectors");
+
+/* full range; HF (fine steps for 160 m .. 6 m); VHF/UHF (2 m, 70 cm) */
+const uint32_t cal_lo[CAL_SLOTS] = {50000u, 50000u, 50000000u};
+const uint32_t cal_hi[CAL_SLOTS] = {3000000000u, 60000000u, 500000000u};
+
+static const calslot_t *slot_ptr(int i) { return (const calslot_t *)fptr(SLOT_ADDR(i)); }
+bool cal_valid(int i) {
+  const calslot_t *p = slot_ptr(i);
+  return p->magic == TNG_MAGIC && p->checksum == checksum(p, offsetof(calslot_t, checksum)) && p->n >= 2;
+}
+int cal_any(void) { int m = 0; for (int i = 0; i < CAL_SLOTS; i++) if (cal_valid(i)) m |= 1 << i; return m; }
+
+/* the calibration slot that fits a range best: the narrowest one holding it, else the full one */
+static int slot_for(uint32_t f0, uint32_t f1) {
+  int best = -1; uint32_t span = 0xFFFFFFFFu;
+  for (int i = 0; i < CAL_SLOTS; i++) {
+    if (!cal_valid(i)) continue;
+    const calslot_t *p = slot_ptr(i);
+    if (f0 >= p->f0 && f1 <= p->f1 && p->f1 - p->f0 < span) { best = i; span = p->f1 - p->f0; }
+  }
+  if (best < 0 && cal_valid(0)) best = 0;
+  return best;
+}
+/* error terms at f, linear between the slot's own points */
+static void cal_terms(const calslot_t *p, uint32_t f, float c[3][2]) {
+  int n = p->n, i; float t;
+  if (f <= p->f0) { i = 0; t = 0; }
+  else if (f >= p->f1) { i = n - 2; t = 1; }
+  else {
+    uint64_t pos = (uint64_t)(f - p->f0) * (uint32_t)(n - 1);
+    uint32_t span = p->f1 - p->f0;
+    i = (int)(pos / span);
+    t = (float)(uint32_t)(pos % span) / (float)span;
+    if (i > n - 2) { i = n - 2; t = 1; }
+  }
+  for (int k = 0; k < 3; k++)
+    for (int j = 0; j < 2; j++) c[k][j] = p->e[k][i][j] + (p->e[k][i + 1][j] - p->e[k][i][j]) * t;
+}
+/* S11m' = S11m - Ed;  S11a = S11m' / (Er + Es S11m') */
+static gam_t apply_terms(gam_t m, float c[3][2]) {
+  float mr = m.re - c[0][0], mi = m.im - c[0][1];
+  float er = c[2][0] + mr * c[1][0] - mi * c[1][1];
+  float ei = c[2][1] + mr * c[1][1] + mi * c[1][0];
+  float sq = er * er + ei * ei;
+  if (sq <= 0) return m;
+  gam_t a = {(mr * er + mi * ei) / sq, (mi * er - mr * ei) / sq};
+  return a;
+}
+
+/* ------------------------------------------------------------------ the receiver */
+#define NSAMP_SWEEP 900u
+#define NSAMP_CAL   3000u
+static gam_t raw_point(uint32_t f, uint32_t nsamp) {
+  rf_set_freq(f);
+  cf_t g;
+  if (!rf_measure_s11(&g, nsamp)) { gam_t z = {0, 0}; return z; }
+  gam_t r = {g.re, g.im};
+  return r;
+}
+gam_t measure_point(uint32_t f, int avg) {
+  gam_t s = {0, 0};
+  if (avg < 1) avg = 1;
+  for (int k = 0; k < avg; k++) { gam_t g = raw_point(f, NSAMP_SWEEP); s.re += g.re; s.im += g.im; idle_hook(); }
+  s.re /= avg; s.im /= avg;
+  int sl = slot_for(f, f);
+  if (sl >= 0) { float c[3][2]; cal_terms(slot_ptr(sl), f, c); s = apply_terms(s, c); }
+  return s;
+}
+void measure_block(uint32_t f0, uint32_t f1, int n, gam_t *out) {
+  int sl = slot_for(f0, f1);
+  for (int i = 0; i < n; i++) {
+    uint32_t f = n > 1 ? f0 + (uint32_t)((uint64_t)(f1 - f0) * (uint32_t)i / (uint32_t)(n - 1)) : f0;
+    gam_t g = raw_point(f, NSAMP_SWEEP);
+    if (sl >= 0) { float c[3][2]; cal_terms(slot_ptr(sl), f, c); g = apply_terms(g, c); }
+    out[i] = g;
+    idle_hook();
+  }
+}
+
+/* ------------------------------------------------------------------ sweeping */
+gam_t sw_g[POINTS_MAX];
+uint32_t sw_f0 = 1000000, sw_f1 = 30000000;
+int sw_n = 101;
+static int sw_i, sw_count, sw_slot = -1;
+static bool sw_paused;
+static uint32_t sw_t0, sw_dt = 1000;
+
+void sweep_set(uint32_t f0, uint32_t f1, int n) {
+  if (f0 < FREQ_MIN) f0 = FREQ_MIN;
+  if (f1 > FREQ_MAX) f1 = FREQ_MAX;
+  if (f1 < f0) { uint32_t t = f0; f0 = f1; f1 = t; }
+  if (n < 2) n = 2;
+  if (n > POINTS_MAX) n = POINTS_MAX;
+  sw_f0 = f0; sw_f1 = f1; sw_n = n;
+  sw_i = 0; sw_count = 0;
+  sw_slot = slot_for(f0, f1);
+  sw_t0 = now_ms();
+}
+uint32_t sweep_freq(int i) {
+  return sw_n > 1 ? sw_f0 + (uint32_t)((uint64_t)(sw_f1 - sw_f0) * (uint32_t)i / (uint32_t)(sw_n - 1)) : sw_f0;
+}
+int sweep_step(void) {
+  if (sw_paused) return 0;
+  uint32_t f = sweep_freq(sw_i);
+  gam_t g = raw_point(f, NSAMP_SWEEP);
+  if (sw_slot >= 0) {
+    const calslot_t *p = slot_ptr(sw_slot);
+    float c[3][2];
+    if (p->f0 == sw_f0 && p->f1 == sw_f1 && p->n == sw_n) memcpy(c, (float[3][2]){{p->e[0][sw_i][0], p->e[0][sw_i][1]},
+        {p->e[1][sw_i][0], p->e[1][sw_i][1]}, {p->e[2][sw_i][0], p->e[2][sw_i][1]}}, sizeof c);
+    else cal_terms(p, f, c);
+    g = apply_terms(g, c);
+  }
+  sw_g[sw_i] = g;
+  if (++sw_i >= sw_n) {
+    sw_i = 0; sw_count++;
+    uint32_t t = now_ms(); sw_dt = t - sw_t0; sw_t0 = t;
+    return 1;
+  }
+  return 0;
+}
+int sweep_done_count(void) { return sw_count; }
+bool sweep_cal_applied(void) { return sw_slot >= 0; }
+float sweep_rate(void) { return sw_dt ? 1000.0f / (float)sw_dt : 0; }
+void sweep_pause(bool p) { sw_paused = p; }
+bool sweep_paused(void) { return sw_paused; }
+
+/* ------------------------------------------------------------------ calibration wizard */
+/* raw readings of the three standards in each range, kept until cal_finish */
+static float cal_raw[3][CAL_SLOTS][POINTS_MAX][2];
+static uint8_t cal_got;
+void cal_reset_wizard(void) { cal_got = 0; }
+bool cal_have(int std) { return (cal_got >> std) & 1; }
+
+void cal_measure(int std, void (*progress)(int pct)) {
+  int total = CAL_SLOTS * POINTS_MAX, done = 0;
+  for (int s = 0; s < CAL_SLOTS; s++)
+    for (int i = 0; i < POINTS_MAX; i++) {
+      uint32_t f = cal_lo[s] + (uint32_t)((uint64_t)(cal_hi[s] - cal_lo[s]) * (uint32_t)i / (POINTS_MAX - 1));
+      gam_t g = raw_point(f, NSAMP_CAL);
+      cal_raw[std][s][i][0] = g.re; cal_raw[std][s][i][1] = g.im;
+      idle_hook();
+      if (progress && (++done % 20) == 0) progress(done * 100 / total);
+    }
+  cal_got |= (uint8_t)(1 << std);
+  if (progress) progress(100);
+}
+
+/* Ed = load;  Es = (o' + s') / (o' - s');  Er = -(1 + Es) s'   with x' = x - Ed  (open = +1, short = -1) */
+static calslot_t work;
+int cal_finish(void) {
+  int err = 0;
+  for (int s = 0; s < CAL_SLOTS; s++) {
+    memset(&work, 0, sizeof work);
+    work.magic = TNG_MAGIC; work.f0 = cal_lo[s]; work.f1 = cal_hi[s]; work.n = POINTS_MAX;
+    work.status = cal_got;
+    for (int i = 0; i < POINTS_MAX; i++) {
+      float edr = 0, edi = 0;
+      if (cal_have(STD_LOAD)) { edr = cal_raw[STD_LOAD][s][i][0]; edi = cal_raw[STD_LOAD][s][i][1]; }
+      float esr = 0, esi = 0, err_r = 1, err_i = 0;
+      bool o = cal_have(STD_OPEN), sh = cal_have(STD_SHORT);
+      float or_ = cal_raw[STD_OPEN][s][i][0] - edr, oi = cal_raw[STD_OPEN][s][i][1] - edi;
+      float sr = cal_raw[STD_SHORT][s][i][0] - edr, si = cal_raw[STD_SHORT][s][i][1] - edi;
+      if (o && sh) {
+        float nr = sr + or_, ni = si + oi, dr = or_ - sr, di = oi - si, d = dr * dr + di * di;
+        if (d <= 0) d = 1e-12f;
+        esr = (nr * dr + ni * di) / d; esi = (ni * dr - nr * di) / d;
+        float ar = 1 + esr, ai = esi;            /* (1 + Es) */
+        err_r = -(ar * sr - ai * si); err_i = -(ar * si + ai * sr);
+      } else if (sh) { err_r = -sr; err_i = -si; }
+      else if (o) { err_r = or_; err_i = oi; }
+      work.e[0][i][0] = edr;  work.e[0][i][1] = edi;
+      work.e[1][i][0] = esr;  work.e[1][i][1] = esi;
+      work.e[2][i][0] = err_r; work.e[2][i][1] = err_i;
+    }
+    work.checksum = checksum(&work, offsetof(calslot_t, checksum));
+    if (!(flash2_erase(SLOT_ADDR(s), 0x2000) && flash2_write(SLOT_ADDR(s), &work, sizeof work))) err = -1;
+  }
+  sw_slot = slot_for(sw_f0, sw_f1);
+  return err;
+}
+
+/* ------------------------------------------------------------------ keys and touch */
+static bool flip;
+void input_set_flip(int on) { flip = on != 0; }
+
+#define TC_X0 60
+#define TC_X1 420
+#define TC_Y0 150
+#define TC_Y1 650
+static bool touch_map(int rx, int ry, int *x, int *y) {
+  if (!cfg.touch_ok || !cfg.touch[2] || !cfg.touch[4]) return false;
+  int a = cfg.touch[0] ? ry : rx, b = cfg.touch[0] ? rx : ry;
+  int px = TC_X0 + (a - cfg.touch[1]) * (TC_X1 - TC_X0) / cfg.touch[2];
+  int py = TC_Y0 + (b - cfg.touch[3]) * (TC_Y1 - TC_Y0) / cfg.touch[4];
+  if (flip) { px = LCD_W - 1 - px; py = LCD_H - 1 - py; }
+  *x = px; *y = py;
+  return true;
+}
+bool touch_pressed(int *x, int *y) {
+  int rx, ry;
+  if (!touch_raw(&rx, &ry)) return false;
+  return touch_map(rx, ry, x, y);
+}
+
+static int keys_now(void) {
+  int b = buttons();
+  if (flip) b = (b & BTN_MID) | (b & BTN_LEFT ? BTN_RIGHT : 0) | (b & BTN_RIGHT ? BTN_LEFT : 0);
+  return b;
+}
+static int last_keys, t_down, t_x, t_y, t_hold_sent, mid_long_sent;
+static uint32_t key_ts, mid_t0, t_t0;
+void input_init(void) { last_keys = keys_now(); key_ts = now_ms(); }
+
+event_t input_poll(void) {
+  event_t e = {EV_NONE, 0, 0, 0};
+  uint32_t now = now_ms();
+  idle_hook();
+  /* keys: 20 ms debounce; middle key long (0.6 s) is its own event */
+  if (now - key_ts >= 20) {
+    int k = keys_now(), down = k & ~last_keys, up = last_keys & ~k;
+    if (k != last_keys) key_ts = now;
+    last_keys = k;
+    if (down & BTN_MID) { mid_t0 = now; mid_long_sent = 0; }
+    if ((k & BTN_MID) && !mid_long_sent && now - mid_t0 >= 600) { mid_long_sent = 1; e.type = EV_KEY_MID_LONG; return e; }
+    if ((up & BTN_MID) && !mid_long_sent) { e.type = EV_KEY_MID; return e; }
+    if (down & BTN_LEFT) { e.type = EV_KEY_LEFT; return e; }
+    if (down & BTN_RIGHT) { e.type = EV_KEY_RIGHT; return e; }
+  }
+  /* touch: two readings that agree make a press; hold 2 s once */
+  int x, y;
+  bool p = touch_pressed(&x, &y);
+  if (p && !t_down) {
+    int x2, y2;
+    spin(150000);
+    if (!touch_pressed(&x2, &y2) || abs(x2 - x) > 24 || abs(y2 - y) > 24) return e;
+    t_down = 1; t_x = x; t_y = y; t_t0 = now; t_hold_sent = 0;
+    e.type = EV_TOUCH_DOWN; e.x = x; e.y = y;
+    return e;
+  }
+  if (p && t_down) {
+    t_x = x; t_y = y;
+    if (!t_hold_sent && now - t_t0 >= 2000) { t_hold_sent = 1; e.type = EV_TOUCH_HOLD; e.x = x; e.y = y; e.held_ms = now - t_t0; return e; }
+    return e;
+  }
+  if (!p && t_down) {
+    t_down = 0;
+    e.type = EV_TOUCH_UP; e.x = t_x; e.y = t_y; e.held_ms = now - t_t0;
+    if (t_hold_sent) e.held_ms = 0xFFFFFFFFu;    /* the hold was already used */
+    return e;
+  }
+  return e;
+}
+
+/* the three-target touch calibration (taken from DipStick, drawn in the LCARS colours) */
+#include "gfx.h"
+static void cross(int x, int y, uint16_t c) { fill(x - 24, y - 2, 49, 5, c); fill(x - 2, y - 24, 5, 49, c); }
+void touch_calibrate(void) {
+  static const int16_t tx[3] = {TC_X0, TC_X1, TC_X0}, ty[3] = {TC_Y0, TC_Y0, TC_Y1};
+  int raw[3][2];
+  /* targets are in panel pixels: draw unflipped */
+  lcd_set_flip(0);
+  fill(0, 0, LCD_W, LCD_H, RGB(0, 0, 0));
+  uint16_t org = RGB(0xFF, 0x8A, 0x00), blu = RGB(0x4D, 0x8B, 0xFF), yel = RGB(0xFF, 0xC4, 0x14);
+  gfx_text(LCD_W / 2, 300, &f_34, 3, org, 0, AL_CENTER, "TOUCH CALIBRATION");
+  gfx_text(LCD_W / 2, 350, &f_20, 1, blu, 0, AL_CENTER, "TOUCH THE CENTRE OF EACH YELLOW CROSS");
+  gfx_text(LCD_W / 2, 378, &f_20, 1, blu, 0, AL_CENTER, "WITH A FINGERNAIL OR STYLUS");
+  gfx_text(LCD_W / 2, 430, &f_20, 1, RGB(0xFF, 0xB4, 0x63), 0, AL_CENTER, "ANY KEY: SKIP");
+  while (buttons()) sleep_ms(10);
+  { int rx, ry; while (touch_raw(&rx, &ry) && !buttons()) sleep_ms(10); sleep_ms(150); }
+  for (int s = 0; s < 3; s++) {
+    cross(tx[s], ty[s], yel);
+    int held = 0, x = 0, y = 0;
+    while (held < 8) {
+      if (buttons()) { while (buttons()) sleep_ms(10); goto out; }
+      int rx, ry;
+      if (touch_raw(&rx, &ry)) {
+        if (held && (abs(rx - x) > 120 || abs(ry - y) > 120)) held = 0;
+        x = rx; y = ry; held++;
+      } else held = 0;
+      sleep_ms(8);
+    }
+    raw[s][0] = x; raw[s][1] = y;
+    cross(tx[s], ty[s], RGB(40, 220, 90));
+    int rx, ry;
+    while (touch_raw(&rx, &ry)) sleep_ms(10);
+    sleep_ms(150);
+  }
+  {
+    int swap = abs(raw[1][0] - raw[0][0]) < abs(raw[1][1] - raw[0][1]);
+    int ux = swap ? 1 : 0, uy = swap ? 0 : 1;
+    int bx = raw[1][ux] - raw[0][ux], by = raw[2][uy] - raw[0][uy];
+    if (abs(bx) > 400 && abs(by) > 400) {
+      cfg.touch[0] = swap; cfg.touch[1] = raw[0][ux]; cfg.touch[2] = bx;
+      cfg.touch[3] = raw[0][uy]; cfg.touch[4] = by;
+      cfg.touch_ok = 1;
+      cfg_save();
+    }
+  }
+out:
+  lcd_set_flip(cfg.flip);
+  last_keys = keys_now();
+  key_ts = now_ms();
+}

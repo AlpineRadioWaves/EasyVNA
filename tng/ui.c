@@ -1,0 +1,1222 @@
+/*
+ * EasyVNA-TNG: the LCARS screens of the NanoVNA-F V2 (480 x 800, portrait).
+ * Layout taken 1:1 from the design mockup (side bar 76 px, content 100..464).
+ * GPL v3 or later.
+ */
+#include <string.h>
+#include <math.h>
+#include <stdlib.h>
+#include "ui.h"
+#include "usb.h"
+
+/* ------------------------------------------------------------------ colours with dimming */
+static int dim;                                  /* 1 while drawing the screen behind a dialog */
+static uint16_t dimmed(uint16_t c) { return dim ? gfx_blend(c, T->bg, 4) : c; }
+static uint16_t A(int role) { return dimmed(T->acc[role]); }      /* accent fill */
+static uint16_t TX(int role) { return dimmed(T->txt[role]); }     /* text in a role's colour */
+static uint16_t BG(void) { return T->bg; }
+static uint16_t ON(void) { return dimmed(T->on_acc); }            /* text on an accent */
+static uint16_t LINE(void) { return dimmed(T->line); }
+static uint16_t SHADE(void) { return dim ? T->bg : (T->outline ? T->bg : RGB(0x2B, 0x16, 0x00)); }
+
+/* a C_DIM pill: filled in colour, outlined in the black/white themes */
+static void pill_dim(int x, int y, int w, int h, int tl, int tr, int br, int bl) {
+  if (T->outline) { gfx_rbox(x, y, w, h, tl, tr, br, bl, BG()); gfx_rframe(x, y, w, h, tl, tr, br, bl, 2, LINE()); }
+  else gfx_rbox(x, y, w, h, tl, tr, br, bl, A(C_DIM));
+}
+
+/* ------------------------------------------------------------------ hit areas */
+typedef struct { int16_t x, y, w, h; uint8_t id; } hit_t;
+static hit_t hits[64];
+static int nhits;
+static void hit(int x, int y, int w, int h, int id) {
+  if (nhits < (int)(sizeof hits / sizeof hits[0])) { hit_t t = {(int16_t)x, (int16_t)y, (int16_t)w, (int16_t)h, (uint8_t)id}; hits[nhits++] = t; }
+}
+static int hit_at(int x, int y) {
+  for (int i = nhits - 1; i >= 0; i--)
+    if (x >= hits[i].x && x < hits[i].x + hits[i].w && y >= hits[i].y && y < hits[i].y + hits[i].h) return hits[i].id;
+  return 0;
+}
+enum {
+  H_NONE = 0, H_SIDE0 = 1, H_SIDE4 = 5, H_DISPLAY = 10, H_THEME, H_TILE0 = 20, H_TILE3 = 23,
+  H_SKIP = 30, H_OK, H_CANCEL, H_LATER, H_HAMCALL, H_CBSKIP, H_OPT0 = 40, H_OPT1, H_OPT2, H_OPT3, H_OPT4,
+  H_KEY0 = 50, /* .. 50 + 39 keyboard keys */ H_KEYEND = 95, H_TITLE = 100, H_CHART, H_ROW0 = 110, H_ROW4 = 114,
+  H_TOGGLE_HAM = 120, H_TOGGLE_CB, H_SAVE, H_DEL, H_SPECIAL
+};
+
+/* ------------------------------------------------------------------ screens */
+enum { S_SPLASH, S_FIRST, S_MAIN, S_SETUP, S_SINGLE, S_MULTI, S_HAM, S_FREE, S_CAL, S_THEME, S_ROTATE, S_KEYPAD, S_INFO };
+static int scr = S_SPLASH, scr_prev = S_MAIN;
+static int main_page;                            /* 0 SWR, 1 TOOLS, 2 CABLE, 3 EXTRA */
+static int setup_page = 1;                       /* 1 CALL, 2 THEME, 3 BOOT, 4 INFO */
+static bool need_full = true, need_data;
+static uint32_t splash_t0;
+static bool asked_this_boot;
+static uint32_t toast_until;
+static char toast_txt[40];
+
+void ui_request_redraw(void) { need_full = true; }
+static void go(int s) { if (s != scr) { scr_prev = scr; scr = s; } need_full = true; }
+
+/* ------------------------------------------------------------------ text helpers */
+static char *sc(char *d, const char *s) { while (*s) *d++ = *s++; *d = 0; return d; }
+static void txt(int x, int y, const dt_font_t *f, int sp, uint16_t fg, int al, const char *s) { gfx_text(x, y, f, sp, fg, BG(), al, s); }
+static void txt_on(int x, int y, const dt_font_t *f, int sp, uint16_t fg, uint16_t bg, int al, const char *s) { gfx_text(x, y, f, sp, fg, bg, al, s); }
+static void fmt_mhz(char *b, uint32_t hz, int dec) {      /* "7.095" in MHz */
+  uint32_t div = 1; for (int i = 0; i < 6 - dec; i++) div *= 10;
+  uint32_t v = (hz + div / 2) / div;
+  uint32_t p = 1; for (int i = 0; i < dec; i++) p *= 10;
+  b = fmt_int(b, (int32_t)(v / p));
+  if (dec) { *b++ = '.'; uint32_t fr = v % p; for (uint32_t q = p / 10; q; q /= 10) *b++ = (char)('0' + fr / q % 10); }
+  *b = 0;
+}
+static void fmt_freq_auto(char *b, uint32_t hz) {          /* "14.200 MHZ", "475.0 KHZ", "1.2960 GHZ" */
+  if (hz < 1000000u) { b = fmt_fix(b, (int32_t)((hz + 50) / 100), 1); sc(b, " KHZ"); }
+  else if (hz < 1000000000u) { fmt_mhz(b, hz, 3); sc(b + strlen(b), " MHZ"); }
+  else { b = fmt_fix(b, (int32_t)((hz + 50000) / 100000), 4); sc(b, " GHZ"); }
+}
+
+/* ------------------------------------------------------------------ the LCARS frame */
+typedef struct { const char *label; uint8_t role; uint8_t dark; } side_t;
+static int frame_role = C_OR;                    /* the colour of the top elbow and bar */
+
+static void frame(const char *title, const char *sub, const side_t *side, int active, const char *footer) {
+  uint16_t top = A(frame_role);
+  fill(0, 0, LCD_W, LCD_H, BG());
+  /* top elbow and bar */
+  gfx_rbox(0, 0, 170, 104, 64, 0, 0, 0, top);
+  gfx_rbox(76, 30, 94, 74, 34, 0, 0, 0, BG());
+  fill(176, 0, 112, 30, top);
+  gfx_rbox(446, 0, 34, 30, 0, 15, 15, 0, A(C_PE));
+  txt(440, 4, &f_27, 1, TX(C_PE), AL_RIGHT, title);
+  if (sub) txt(464, 44, &f_20, 1, TX(C_LA), AL_RIGHT, sub);
+  /* side buttons */
+  for (int i = 0; i < 5 && side; i++) {
+    int y = 110 + 88 * i;
+    if (!side[i].label) { fill(0, y, 76, 82, A(side[i].role)); continue; }
+    uint16_t bg = side[i].dark ? (T->outline ? BG() : A(C_DIM)) : A(side[i].role);
+    uint16_t fg = side[i].dark ? TX(C_PE) : ON();
+    fill(0, y, 76, 82, bg);
+    if (side[i].dark && T->outline) gfx_rframe(0, y, 76, 82, 0, 0, 0, 0, 2, LINE());
+    if (i == active) gfx_rframe(0, y, 76, 82, 0, 0, 0, 0, 3, dim ? LINE() : (T->outline ? (T->bg == RGB(0, 0, 0) ? RGB(0, 0, 0) : RGB(255, 255, 255)) : RGB(255, 255, 255)));
+    if (side[i].label[0] == '<' && !side[i].label[1]) gfx_tri_left(40, y + 42, 26, 30, fg);
+    else if (side[i].label[0] == '>' && !side[i].label[1]) gfx_tri_right(40, y + 42, 26, 30, fg);
+    else txt_on(70, y + 46, &f_23, 2, fg, bg, AL_RIGHT, side[i].label);
+    hit(0, y, 76, 82, H_SIDE0 + i);
+  }
+  /* bottom elbow and bar */
+  gfx_rbox(0, 550, 170, 250, 0, 0, 0, 64, A(C_LA));
+  gfx_rbox(76, 550, 94, 220, 0, 0, 0, 34, BG());
+  fill(176, 770, 210, 30, A(C_LA));
+  fill(392, 770, 40, 30, A(C_BL));
+  gfx_rbox(438, 770, 42, 30, 0, 15, 15, 0, A(C_OR));
+  if (footer) txt(464, 740, &f_20, 1, TX(C_PE), AL_RIGHT, footer);
+}
+/* the corner labels of the main menu and their touch areas */
+static void frame_corners(void) {
+  txt_on(80, 9, &f_18b, 1, ON(), A(frame_role), AL_LEFT, "DISPLAY");
+  txt_on(84, 778, &f_18b, 1, ON(), A(C_LA), AL_LEFT, "THEME");
+  txt_on(256, 778, &f_18b, 1, ON(), A(C_LA), AL_LEFT, TNG_VERSION_SHORT);
+  hit(0, 0, 76, 104, H_DISPLAY); hit(76, 0, 94, 30, H_DISPLAY);
+  hit(0, 550, 76, 250, H_THEME); hit(76, 770, 100, 30, H_THEME);
+}
+static void status_footer(char *b) {
+  char *p = b;
+  if (usb_configured()) p = sc(p, "USB " S_DOT " ");
+  p = sc(p, "BAT ");
+  p = fmt_fix(p, (bat_mv() + 50) / 100, 1);
+  sc(p, " V");
+}
+
+/* ------------------------------------------------------------------ bands */
+typedef struct { uint32_t lo, hi; const char *name; } band_t;
+static const band_t bands[16] = {
+  {1810000, 2000000, "160 M"}, {3500000, 3800000, "80 M"}, {5351500, 5366500, "60 M"}, {7000000, 7200000, "40 M"},
+  {10100000, 10150000, "30 M"}, {14000000, 14350000, "20 M"}, {18068000, 18168000, "17 M"}, {21000000, 21450000, "15 M"},
+  {24890000, 24990000, "12 M"}, {28000000, 29700000, "10 M"}, {50000000, 52000000, "6 M"}, {70000000, 70500000, "4 M"},
+  {144000000, 146000000, "2 M"}, {430000000, 440000000, "70 CM"}, {1240000000, 1300000000, "23 CM"}, {2300000000u, 2450000000u, "13 CM"},
+};
+static int ham_zoom;
+
+static const char *fav_name(char *b) {
+  switch (cfg.fav) {
+  case FAV_SINGLE: return "SINGLE";
+  case FAV_MULTI: return "MULTI";
+  case FAV_HAM: { char *p = sc(b, "HAM "); sc(p, bands[cfg.fav_param < 16 ? cfg.fav_param : 3].name); return b; }
+  case FAV_FREE: return "FREE";
+  case FAV_CAL: return "CALIBRATE";
+  }
+  return "MAIN MENU";
+}
+
+/* ================================================================== SPLASH */
+static void seal(int cx, int cy) {
+  uint16_t ring = A(C_OR), blue = A(C_LA), grid = A(C_BL);
+  gfx_disc(cx, cy, 168, ring);
+  gfx_disc(cx, cy, 128, BG());
+  for (int t = 0; t < 4; t++) gfx_circle(cx, cy, 121 + t, blue);
+  /* a Smith chart inside */
+  const int R = 106;
+  for (int k = 0; k < 5; k++) {
+    static const float rv[5] = {0.2f, 0.5f, 1, 2, 5};
+    float c = rv[k] / (1 + rv[k]), rad = 1 / (1 + rv[k]);
+    gfx_circle_clip(cx + (int)(c * R), cy, (int)(rad * R), cx, cy, R, grid);
+    gfx_circle_clip(cx + R, cy - (int)(R / rv[k]), (int)(R / rv[k]), cx, cy, R, grid);
+    gfx_circle_clip(cx + R, cy + (int)(R / rv[k]), (int)(R / rv[k]), cx, cy, R, grid);
+  }
+  gfx_hline(cx - R, cy, 2 * R, grid);
+  for (int t = 0; t < 3; t++) gfx_circle(cx, cy, R - 1 + t, blue);
+  /* an impedance sweep curling into the match point */
+  int px = 0, py = 0;
+  for (int i = 0; i <= 120; i++) {
+    float t = (float)i / 120 * 2 * 3.14159265f * 1.1f, rr = 0.08f + 0.42f * (float)i / 120;
+    float u = rr * cosf(t - 1.2f) - 0.05f, v = rr * sinf(t - 1.2f) * 0.85f;
+    int x = cx + (int)(u * R), y = cy - (int)(v * R);
+    if (i) gfx_thick_line(px, py, x, y, 3, A(C_PE));
+    px = x; py = y;
+  }
+  gfx_disc(cx + (int)((-0.05f + 0.08f * cosf(-1.2f)) * R), cy - (int)(0.08f * sinf(-1.2f) * 0.85f * R), 7, A(C_TA));
+  gfx_text_arc(cx, cy, 148, 0, &f_23, 1, ON(), ring, 0, "UNITED FEDERATION OF RADIO OPERATORS");
+  gfx_text_arc(cx, cy, 148, 180, &f_20, 3, ON(), ring, 1, cfg.call[0] ? cfg.call : "EASYVNA-TNG");
+}
+static void splash_draw(void) {
+  nhits = 0;
+  fill(0, 0, LCD_W, LCD_H, BG());
+  gfx_rbox(0, 0, 170, 104, 64, 0, 0, 0, A(C_OR));
+  gfx_rbox(76, 30, 94, 74, 34, 0, 0, 0, BG());
+  fill(176, 0, 210, 30, A(C_OR));
+  gfx_rbox(392, 0, 54, 30, 0, 15, 15, 0, A(C_PE));
+  fill(0, 110, 76, 434, A(C_PE));
+  gfx_rbox(0, 550, 170, 250, 0, 0, 0, 64, A(C_LA));
+  gfx_rbox(76, 550, 94, 220, 0, 0, 0, 34, BG());
+  fill(176, 770, 210, 30, A(C_LA));
+  gfx_rbox(392, 770, 54, 30, 0, 15, 15, 0, A(C_OR));
+  txt_on(88, 9, &f_18b, 1, ON(), A(C_OR), AL_LEFT, "BOOT");
+  txt_on(281, 778, &f_18b, 2, ON(), A(C_LA), AL_CENTER, "BY OE4JHW");
+  seal(282, 286);
+  txt(282, 548, &f_56, 6, TX(C_OR), AL_CENTER, "EASYVNA");
+  txt(282, 608, &f_20, 3, TX(C_LA), AL_CENTER, "TNG " TNG_VERSION_SHORT);
+  char b[40], n[24];
+  char *p = sc(b, "STARTING " S_STAR " "); sc(p, fav_name(n));
+  if (!cfg.fav) sc(b, "STARTING MAIN MENU");
+  txt(100, 672, &f_20, 2, TX(C_PE), AL_LEFT, "3 S");
+  txt(464, 672, &f_20, 2, TX(C_PE), AL_RIGHT, b);
+  gfx_rbox(100, 704, 364, 52, 0, 26, 26, 0, A(C_BL));
+  txt_on(282, 720, &f_23, 3, ON(), A(C_BL), AL_CENTER, "TAP TO SKIP");
+  hit(0, 0, LCD_W, LCD_H, H_SKIP);
+}
+static void splash_progress(void) {
+  uint32_t el = now_ms() - splash_t0;
+  for (int k = 0; k < 3; k++) {
+    int x = 100 + k * 124, w = 116;
+    bool on = el >= (uint32_t)k * 1000u;
+    if (T->outline) { gfx_rbox(x, 640, w, 16, 0, 0, 0, 0, on ? A(C_OR) : BG()); if (!on) gfx_rframe(x, 640, w, 16, 0, 0, 0, 0, 2, LINE()); }
+    else fill(x, 640, w, 16, on ? A(C_OR) : A(C_DIM));
+  }
+}
+
+/* ================================================================== screens below: forward */
+static void open_fav_or_main(void);
+static void start_ham(void); static void start_free(void); static void start_single(void); static void start_multi(void); static void start_cal(void);
+
+/* ================================================================== MAIN */
+typedef struct { const char *code, *sub, *name; uint8_t role; uint8_t fav; } tile_t;
+static int hold_tile = -1;
+static uint32_t hold_t0;
+
+static void tiles_for(int page, tile_t t[4]) {
+  static char pts[12], thm[16], spl[8], usb[12];
+  char *p = fmt_int(pts, points_list[cfg.points % 3]); sc(p, " PTS");
+  sc(thm, cfg.theme == 0 ? "LCARS COLOR" : cfg.theme == 1 ? "BLACK/WHITE" : "WHITE/BLACK");
+  sc(spl, cfg.splash ? "ON" : "OFF");
+  sc(usb, usb_configured() ? "CONNECTED" : "NO HOST");
+  static const tile_t swr[4] = {{"01-01", "1 FREQUENCY", "SINGLE", C_OR, FAV_SINGLE}, {"01-02", "UP TO 5 POINTS", "MULTI", C_LA, FAV_MULTI},
+                                {"01-03", "16 BANDS", "HAM", C_TA, FAV_HAM}, {"01-04", "ANY RANGE", "FREE", C_BL, FAV_FREE}};
+  if (page == 0) { memcpy(t, swr, sizeof swr); return; }
+  if (page == 1) {
+    tile_t a[4] = {{"02-01", "OPEN SHORT LOAD", "CALIB", C_RE, FAV_CAL}, {"02-02", "3 TARGETS", "TOUCH", C_PE, 0},
+                   {"02-03", "PER SWEEP", pts, C_LA, 0}, {"02-04", "180" S_DEG, "ROTATE", C_BL, 0}};
+    memcpy(t, a, sizeof a); return;
+  }
+  if (page == 3) {
+    tile_t a[4] = {{"04-01", "COLOURS", "THEME", C_PE, 0}, {"04-02", "ABOUT", "INFO", C_LA, 0},
+                   {"04-03", "BOOT SCREEN", spl, C_OR, 0}, {"04-04", usb, "USB", C_BL, 0}};
+    memcpy(t, a, sizeof a); return;
+  }
+  memset(t, 0, sizeof(tile_t) * 4);
+}
+static void tile_draw(int i, const tile_t *t) {
+  int x = 100 + (i & 1) * 188, y = 116 + (i >> 1) * 188;
+  uint16_t c = A(t->role);
+  gfx_rbox(x, y, 176, 176, 0, 34, 34, 0, c);
+  txt_on(x + 12, y + 14, &f_20, 1, ON(), c, AL_LEFT, t->code);
+  txt_on(x + 158, y + 111, &f_20, 1, ON(), c, AL_RIGHT, t->sub);
+  txt_on(x + 158, y + 137, &f_34, 3, ON(), c, AL_RIGHT, t->name);
+  if (t->fav && t->fav == cfg.fav) {
+    fill(x + 138, y + 10, 24, 24, dimmed(T->on_acc));
+    gfx_star(x + 150, y + 22, 9, c);
+  }
+  hit(x, y, 176, 176, H_TILE0 + i);
+}
+static void tile_hold_bar(int i, int pct) {
+  int x = 100 + (i & 1) * 188, y = 116 + (i >> 1) * 188;
+  int w = 152 * pct / 100;
+  fill(x + 12, y + 76, w, 8, T->line);
+  fill(x + 12 + w, y + 76, 152 - w, 8, T->on_acc);
+}
+static void main_draw(void) {
+  static const side_t side[5] = {{"SWR", C_OR, 0}, {"TOOLS", C_PE, 0}, {"CABLE", C_LA, 0}, {"EXTRA", C_BL, 0}, {"SETUP", C_RE, 0}};
+  char foot[32]; status_footer(foot);
+  static const char *const subs[4] = {"MAIN " S_DOT " 01-4471", "TOOLS " S_DOT " 02-0815", "CABLE " S_DOT " 03-1701", "EXTRA " S_DOT " 04-1966"};
+  frame_role = C_OR;
+  frame("EASYVNA", subs[main_page], side, main_page, foot);
+  frame_corners();
+  txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, main_page == 0 ? "MODE SELECT" : main_page == 1 ? "TOOLS" : main_page == 2 ? "CABLE" : "EXTRA");
+  if (main_page == 2) {
+    pill_dim(100, 116, 364, 176, 0, 34, 34, 0);
+    txt_on(120, 150, &f_34, 3, TX(C_PE), T->outline ? BG() : A(C_DIM), AL_LEFT, "CABLE TOOLS");
+    txt_on(120, 200, &f_20, 1, T->outline ? TX(C_LA) : TX(C_LA), T->outline ? BG() : A(C_DIM), AL_LEFT, "LENGTH, LOSS AND FAULT DISTANCE");
+    txt_on(120, 230, &f_20, 1, TX(C_LA), T->outline ? BG() : A(C_DIM), AL_LEFT, "COME IN A LATER VERSION");
+  } else {
+    tile_t t[4]; tiles_for(main_page, t);
+    for (int i = 0; i < 4; i++) tile_draw(i, &t[i]);
+  }
+  /* bars and info pills */
+  fill(100, 506, 199, 14, A(C_OR)); fill(307, 506, 50, 14, A(C_PE));
+  if (T->outline) gfx_rframe(365, 506, 99, 14, 0, 0, 0, 0, 2, LINE()); else fill(365, 506, 99, 14, A(C_DIM));
+  uint16_t pb = T->outline ? BG() : A(C_DIM);
+  char b[40];
+  pill_dim(100, 532, 364, 44, 0, 22, 22, 0);
+  txt_on(116, 544, &f_23, 3, TX(C_PE), pb, AL_LEFT, "SWEEP");
+  txt_on(448, 544, &f_23, 1, TX(C_PE), pb, AL_RIGHT, "50 KHZ " S_DASH " 3 GHZ");
+  pill_dim(100, 584, 364, 44, 0, 22, 22, 0);
+  int ca = cal_any();
+  txt_on(116, 596, &f_23, 3, TX(C_PE), pb, AL_LEFT, ca ? "CAL ON" : "NO CAL");
+  char *p = b;
+  p = sc(p, ca & 2 ? "HF " : ""); p = sc(p, ca & 4 ? "VHF " : ""); sc(p, ca & 1 ? "FULL" : "");
+  txt_on(448, 596, &f_23, 1, TX(C_PE), pb, AL_RIGHT, ca ? b : "TOOLS " S_ARROW " CALIB");
+  if (now_ms() < toast_until) {
+    gfx_rbox(100, 638, 364, 82, 0, 41, 41, 0, BG());
+    gfx_rframe(100, 638, 364, 82, 0, 41, 41, 0, 4, A(C_TA));
+    gfx_star(140, 679, 15, A(C_TA));
+    txt(172, 660, &f_27, 3, TX(C_TA), AL_LEFT, toast_txt);
+  } else {
+    txt(100, 648, &f_20, 1, TX(C_OR), AL_LEFT, "HOLD A TILE 2 S = " S_STAR " = START-UP");
+    txt(100, 680, &f_20, 1, TX(C_LA), AL_LEFT, "KEYS " S_DOT " LEFT/RIGHT = NEXT PAGE");
+  }
+}
+static void toast(const char *s) { sc(toast_txt, s); toast_until = now_ms() + 2500; need_full = true; }
+
+static void main_tile(int i, bool hold) {
+  if (main_page == 0) {
+    static const uint8_t f[4] = {FAV_SINGLE, FAV_MULTI, FAV_HAM, FAV_FREE};
+    if (hold) {
+      if (cfg.fav == f[i]) { cfg.fav = FAV_NONE; toast("FAVORITE CLEARED"); }
+      else { cfg.fav = f[i]; cfg.fav_param = cfg.ham_band; toast("FAVORITE SET"); }
+      cfg_save(); return;
+    }
+    if (i == 0) start_single(); else if (i == 1) start_multi(); else if (i == 2) start_ham(); else start_free();
+  } else if (main_page == 1) {
+    if (hold && i == 0) {
+      if (cfg.fav == FAV_CAL) { cfg.fav = FAV_NONE; toast("FAVORITE CLEARED"); } else { cfg.fav = FAV_CAL; toast("FAVORITE SET"); }
+      cfg_save(); return;
+    }
+    if (i == 0) start_cal();
+    else if (i == 1) { touch_calibrate(); need_full = true; }
+    else if (i == 2) { cfg.points = (uint8_t)((cfg.points + 1) % 3); cfg_save(); need_full = true; }
+    else go(S_ROTATE);
+  } else if (main_page == 3) {
+    if (i == 0) go(S_THEME);
+    else if (i == 1) go(S_INFO);
+    else if (i == 2) { cfg.splash ^= 1; cfg_save(); need_full = true; }
+    else need_full = true;
+  }
+}
+
+/* ================================================================== dialogs over the dimmed menu */
+static void dimmed_main(void) { dim = 1; main_draw(); dim = 0; nhits = 0; }
+static void dialog_box(int y, int h, int role, const char *title) {
+  gfx_rbox(24, y, 432, h, 40, 0, 40, 0, A(role));
+  gfx_rbox(28, y + 46, 424, h - 50, 0, 0, 36, 0, BG());
+  txt_on(50, y + 12, &f_23, 3, ON(), A(role), AL_LEFT, title);
+}
+static void big_button(int x, int y, int w, int h, int role, const char *label, int id) {
+  gfx_rbox(x, y, w, h, h / 2, h / 2, h / 2, h / 2, A(role));
+  txt_on(x + w / 2, y + (h - f_23.height) / 2, &f_23, 3, ON(), A(role), AL_CENTER, label);
+  hit(x, y, w, h, id);
+}
+static void option_row(int x, int y, int w, int h, int role, const char *label, const char *sub, int id) {
+  gfx_rbox(x, y, w, h, 0, h / 2, h / 2, 0, A(role));
+  txt_on(x + 24, y + 12, &f_27, 3, ON(), A(role), AL_LEFT, label);
+  if (sub) txt_on(x + 24, y + 46, &f_14, 1, ON(), A(role), AL_LEFT, sub);
+  hit(x, y, w, h, id);
+}
+static void rotate_draw(void) {
+  dimmed_main();
+  dialog_box(160, 480, C_OR, "DISPLAY");
+  /* a turning arrow */
+  int cx = 240, cy = 290;
+  for (int a = 40; a <= 320; a += 2) {
+    float t = (float)a * 3.14159265f / 180;
+    fill(cx + (int)(36 * sinf(t)) - 4, cy - (int)(36 * cosf(t)) - 4, 9, 9, A(C_OR));
+  }
+  gfx_tri_right(cx + 14, cy - 54, 22, 28, A(C_OR));
+  txt(240, 360, &f_44, 2, TX(C_OR), AL_CENTER, "ROTATE 180" S_DEG "?");
+  txt(240, 420, &f_20, 1, TX(C_LA), AL_CENTER, "SCREEN + TOUCH UPSIDE DOWN.");
+  txt(240, 448, &f_20, 1, TX(C_LA), AL_CENTER, "TAP THE CORNER AGAIN TO UNDO.");
+  big_button(54, 530, 172, 70, C_RE, "CANCEL", H_CANCEL);
+  big_button(246, 530, 172, 70, C_OR, "ROTATE", H_OK);
+}
+static void theme_draw(void) {
+  dimmed_main();
+  dialog_box(150, 500, C_BL, "THEME");
+  static const char *const name[3] = {"LCARS COLOR", "BLACK / WHITE", "WHITE / BLACK"};
+  static const char *const sub[3] = {"", "WHITE ON BLACK", "BLACK ON WHITE"};
+  for (int i = 0; i < 3; i++) {
+    int y = 222 + i * 96;
+    gfx_rbox(64, y, 380, 84, 0, 42, 42, 0, RGB(0x16, 0x16, 0x16));
+    if (i == cfg.theme) gfx_rframe(64, y, 380, 84, 0, 42, 42, 0, 4, LINE());
+    /* swatch */
+    fill(80, y + 16, 92, 52, i == 2 ? RGB(255, 255, 255) : RGB(0, 0, 0));
+    gfx_rframe(80, y + 16, 92, 52, 0, 0, 0, 0, 2, RGB(255, 255, 255));
+    static const uint32_t sw[4] = {0xFF8A00, 0x4D8BFF, 0xFFC414, 0xF2382F};
+    for (int k = 0; k < 4; k++) {
+      uint16_t c = i == 0 ? RGB(sw[k] >> 16, (sw[k] >> 8) & 255, sw[k] & 255) : i == 1 ? RGB(255, 255, 255) : RGB(0, 0, 0);
+      fill(88 + k * 20, y + 24, 14, 36, c);
+    }
+    gfx_text(190, y + 18, &f_27, 3, T->txt[C_OR], RGB(0x16, 0x16, 0x16), AL_LEFT, name[i]);
+    gfx_text(190, y + 54, &f_14, 1, T->txt[C_LA], RGB(0x16, 0x16, 0x16), AL_LEFT, i == cfg.theme ? "ACTIVE" : sub[i]);
+    hit(64, y, 380, 84, H_OPT0 + i);
+  }
+  big_button(64, 530, 380, 64, C_RE, "CLOSE", H_CANCEL);
+}
+static void first_draw(void) {
+  dimmed_main();
+  dialog_box(130, 540, C_TA, "FIRST START");
+  txt(54, 206, &f_44, 2, TX(C_TA), AL_LEFT, "WHO ARE YOU?");
+  txt(54, 262, &f_20, 1, TX(C_LA), AL_LEFT, "ENTER CALLSIGN OR CB SKIP.");
+  txt(54, 290, &f_20, 1, TX(C_LA), AL_LEFT, "SHOWN ON THE BOOT SCREEN.");
+  option_row(54, 344, 364, 76, C_OR, "HAM CALLSIGN", "E.G. OE4JHW", H_HAMCALL);
+  option_row(54, 436, 364, 76, C_LA, "CB SKIP", "NAME FOR CB RADIO", H_CBSKIP);
+  big_button(54, 546, 172, 60, C_RE, "LATER", H_LATER);
+  txt(240, 556, &f_14, 1, TX(C_PE), AL_LEFT, "ASKED AGAIN AT");
+  txt(240, 576, &f_14, 1, TX(C_PE), AL_LEFT, "NEXT POWER-ON");
+}
+
+/* ================================================================== keyboards */
+/* callsign / skip: 36 keys in 6 columns, then SPECIAL, DEL, SAVE */
+static char kb_buf[CALL_MAX + 2];
+static int kb_mode;                               /* 0 ham, 1 CB */
+static const char kb_keys[] = "1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+static void kb_field(void) {
+  uint16_t c = A(kb_mode ? C_LA : C_OR);
+  gfx_rbox(100, 116, 364, 70, 0, 35, 35, 0, BG());
+  gfx_rframe(100, 116, 364, 70, 0, 35, 35, 0, 4, c);
+  int w = gfx_text_w(&f_44, 6, kb_buf);
+  txt(124, 132, &f_44, 6, TX(kb_mode ? C_LA : C_OR), AL_LEFT, kb_buf);
+  if ((int)strlen(kb_buf) < CALL_MAX) fill(124 + w + (kb_buf[0] ? 8 : 0), 132, 20, 38, A(C_TA));
+}
+static void setup_kb_draw(void) {
+  txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, kb_mode ? "CB SKIP" : "CALLSIGN");
+  kb_field();
+  /* HAM / CB toggle */
+  for (int m = 0; m < 2; m++) {
+    int x = m ? 286 : 100, on = m == kb_mode;
+    uint16_t bg = on ? A(m ? C_LA : C_OR) : (T->outline ? BG() : A(C_DIM));
+    gfx_rbox(x, 194, 178, 28, 0, m ? 14 : 0, m ? 14 : 0, 0, bg);
+    if (!on && T->outline) gfx_rframe(x, 194, 178, 28, 0, m ? 14 : 0, m ? 14 : 0, 0, 2, LINE());
+    txt_on(x + 89, 200, &f_18b, 2, on ? ON() : TX(C_PE), bg, AL_CENTER, m ? "CB SKIP" : "HAM CALLSIGN");
+    hit(x, 194, 178, 28, m ? H_TOGGLE_CB : H_TOGGLE_HAM);
+  }
+  for (int i = 0; i < 36; i++) {
+    int col = i % 6, row = i / 6, x = 100 + col * 62, y = 228 + row * 54;
+    bool dig = i < 10;
+    uint16_t bg = dig ? (T->outline ? BG() : A(C_DIM)) : A(C_BL);
+    fill(x, y, 56, 48, bg);
+    if (dig && T->outline) gfx_rframe(x, y, 56, 48, 0, 0, 0, 0, 2, LINE());
+    char k[2] = {kb_keys[i], 0};
+    txt_on(x + 28, y + 14, &f_23, 0, dig ? TX(C_PE) : ON(), bg, AL_CENTER, k);
+    hit(x, y, 56, 48, H_KEY0 + i);
+  }
+  int yb = 228 + 6 * 54;
+  uint16_t db = T->outline ? BG() : A(C_DIM);
+  fill(100, yb, 56, 56, db);
+  if (T->outline) gfx_rframe(100, yb, 56, 56, 0, 0, 0, 0, 2, LINE());
+  txt_on(128, yb + 18, &f_20, 0, TX(C_PE), db, AL_CENTER, kb_mode ? "SPC" : "/");
+  hit(100, yb, 56, 56, H_SPECIAL);
+  fill(162, yb, 118, 56, A(C_RE));
+  txt_on(221, yb + 17, &f_23, 3, ON(), A(C_RE), AL_CENTER, "DEL");
+  hit(162, yb, 118, 56, H_DEL);
+  gfx_rbox(286, yb, 178, 56, 0, 28, 28, 0, A(C_OR));
+  txt_on(375, yb + 17, &f_23, 3, ON(), A(C_OR), AL_CENTER, "SAVE");
+  hit(286, yb, 178, 56, H_SAVE);
+  txt(100, yb + 72, &f_20, 1, TX(C_OR), AL_LEFT, "SAVE " S_ARROW " BOOT SCREEN PREVIEW");
+}
+static void kb_key(int id) {
+  int n = (int)strlen(kb_buf);
+  if (id == H_DEL) { if (n) kb_buf[n - 1] = 0; }
+  else if (id == H_SPECIAL) { if (n < CALL_MAX && n) { kb_buf[n] = kb_mode ? ' ' : '/'; kb_buf[n + 1] = 0; } }
+  else if (id >= H_KEY0 && id < H_KEY0 + 36 && n < CALL_MAX) { kb_buf[n] = kb_keys[id - H_KEY0]; kb_buf[n + 1] = 0; }
+  kb_field();
+}
+
+/* frequency keypad: returns into *kp_target */
+static char kp_buf[12];
+static uint32_t *kp_target;
+static int kp_back, kp_step;                      /* FREE: 0 start, 1 stop */
+static const char *kp_title;
+static const char kp_keys[] = "789456123.0";
+static void kp_field(void) {
+  gfx_rbox(100, 116, 364, 70, 0, 35, 35, 0, BG());
+  gfx_rframe(100, 116, 364, 70, 0, 35, 35, 0, 4, A(C_OR));
+  int w = gfx_text_w(&f_44, 4, kp_buf);
+  txt(124, 132, &f_44, 4, TX(C_OR), AL_LEFT, kp_buf);
+  fill(124 + w + (kp_buf[0] ? 8 : 0), 132, 20, 38, A(C_TA));
+}
+static void keypad_draw(void) {
+  static const side_t side[5] = {{"BACK", C_RE, 0}, {0, C_PE, 0}, {0, C_PE, 0}, {0, C_PE, 0}, {0, C_PE, 0}};
+  frame_role = C_OR;
+  frame("ENTRY", "FREQUENCY " S_DOT " 05-0100", side, -1, "50 KHZ " S_DASH " 3000 MHZ");
+  txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, kp_title);
+  kp_field();
+  for (int i = 0; i < 11; i++) {
+    int col = i % 3, row = i / 3, x = 100 + col * 124, y = 200 + row * 84;
+    if (i == 10) x = 100 + 124;
+    fill(x, y, 116, 76, A(i == 9 ? C_PE : C_BL));
+    char k[2] = {kp_keys[i], 0};
+    txt_on(x + 58, y + 22, &f_34, 0, ON(), A(i == 9 ? C_PE : C_BL), AL_CENTER, k);
+    hit(x, y, 116, 76, H_KEY0 + i);
+  }
+  fill(348, 452, 116, 76, A(C_RE));
+  txt_on(406, 476, &f_27, 3, ON(), A(C_RE), AL_CENTER, "DEL");
+  hit(348, 452, 116, 76, H_DEL);
+  big_button(100, 552, 176, 72, C_LA, "KHZ", H_OPT0);
+  big_button(288, 552, 176, 72, C_OR, "MHZ", H_OPT1);
+  txt(100, 648, &f_20, 1, TX(C_LA), AL_LEFT, "TYPE THE NUMBER, THEN THE UNIT");
+}
+static void keypad_open(uint32_t *target, const char *title, int back) {
+  kp_target = target; kp_title = title; kp_back = back; kp_buf[0] = 0;
+  scr_prev = back; scr = S_KEYPAD; need_full = true;
+}
+static uint32_t kp_value(int unit_mhz) {
+  double v = 0, div = 1; int dot = 0;
+  for (const char *p = kp_buf; *p; p++) {
+    if (*p == '.') { dot = 1; continue; }
+    v = v * 10 + (*p - '0');
+    if (dot) div *= 10;
+  }
+  v /= div;
+  v *= unit_mhz ? 1e6 : 1e3;
+  if (v < FREQ_MIN) v = FREQ_MIN;
+  if (v > FREQ_MAX) v = FREQ_MAX;
+  return (uint32_t)(v + 0.5);
+}
+
+/* ================================================================== SETUP */
+static void setup_draw(void) {
+  static const side_t side[5] = {{"BACK", C_RE, 0}, {"CALL", C_OR, 0}, {"THEME", C_LA, 0}, {"BOOT", C_BL, 0}, {"INFO", C_PE, 0}};
+  char foot[32]; status_footer(foot);
+  frame_role = C_OR;
+  frame("SETUP", "SETUP " S_DOT " 05-0001", side, setup_page, foot);
+  char b[48];
+  if (setup_page == 1) setup_kb_draw();
+  else if (setup_page == 2) {
+    txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "THEME");
+    static const char *const name[3] = {"LCARS COLOR", "BLACK / WHITE", "WHITE / BLACK"};
+    for (int i = 0; i < 3; i++) {
+      option_row(100, 124 + i * 96, 364, 84, i == 0 ? C_OR : i == 1 ? C_PE : C_LA, name[i], i == cfg.theme ? "ACTIVE" : 0, H_OPT0 + i);
+      if (i == cfg.theme) gfx_rframe(100, 124 + i * 96, 364, 84, 0, 42, 42, 0, 4, LINE());
+    }
+  } else if (setup_page == 3) {
+    txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "BOOT");
+    option_row(100, 124, 364, 84, C_OR, cfg.splash ? "SPLASH ON" : "SPLASH OFF", "TAP TO CHANGE", H_OPT0);
+    char n[24]; char *p = sc(b, S_STAR " "); sc(p, cfg.fav ? fav_name(n) : "NONE");
+    option_row(100, 220, 364, 84, C_TA, b, cfg.fav ? "TAP TO CLEAR" : "HOLD A TILE 2 S TO SET", H_OPT1);
+    option_row(100, 316, 364, 84, C_LA, "ASK AT START", "FORGET CALLSIGN / SKIP", H_OPT2);
+    option_row(100, 412, 364, 84, C_BL, "TOUCH", "CALIBRATE THE TOUCH PANEL", H_OPT3);
+  } else {
+    txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "INFO");
+    int y = 124;
+    txt(100, y, &f_34, 3, TX(C_OR), AL_LEFT, "EASYVNA-TNG " TNG_VERSION); y += 50;
+    txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, "FIRMWARE BY OE4JHW"); y += 30;
+    txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, "NANOVNA-F V2 " S_DOT " AT32F403A " S_DOT " 480 X 800"); y += 30;
+    char *p = sc(b, "SCREEN ID ");
+    p = fmt_hex(p, lcd_id[0], 2); *p++ = ' '; p = fmt_hex(p, lcd_id[1], 2); *p++ = ' '; fmt_hex(p, lcd_id[2], 2);
+    txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, b); y += 30;
+    p = sc(b, "BATTERY "); p = fmt_fix(p, bat_mv() / 10, 2); sc(p, " V");
+    txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, b); y += 30;
+    int ca = cal_any();
+    p = sc(b, "CAL  FULL "); p = sc(p, ca & 1 ? "OK" : "--"); p = sc(p, "  HF "); p = sc(p, ca & 2 ? "OK" : "--");
+    p = sc(p, "  VHF/UHF "); sc(p, ca & 4 ? "OK" : "--");
+    txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, b); y += 30;
+    txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, usb_configured() ? "USB CONNECTED" : "USB " S_DASH " NO HOST"); y += 44;
+    txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "HARDWARE LAYER: DIPSTICK BY HAMRADIODUDE"); y += 28;
+    txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "CAL MATHS: NANOVNA-D BY DISLORD, EDY555"); y += 28;
+    txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "FONT: ANTONIO (SIL OFL 1.1)"); y += 28;
+    txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "LICENSE: GPL V3 OR LATER"); y += 28;
+    txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "EXPERIMENTAL " S_DASH " USE AT YOUR OWN RISK");
+  }
+}
+static void setup_open(int page) {
+  setup_page = page;
+  if (page == 1) { strcpy(kb_buf, cfg.call); kb_mode = cfg.call_mode; }
+  go(S_SETUP);
+}
+
+/* ================================================================== measuring screens: shared parts */
+static float sw_swr(int i) { return g_swr(sw_g[i]); }
+static int sweep_min(void) { int m = 0; for (int i = 1; i < sw_n; i++) if (sw_swr(i) < sw_swr(m)) m = i; return m; }
+static void value_line(int y, int role, const char *label, const char *val) {
+  fill(100, y, 364, 28, BG());
+  txt(100, y + 5, &f_20, 1, TX(role), AL_LEFT, label);
+  txt(464, y + 3, &f_23, 1, TX(role), AL_RIGHT, val);
+}
+static void readout_pill(int y, int role, const char *label, const char *val) {
+  gfx_rbox(100, y, 96, 44, 22, 0, 0, 22, A(role));
+  txt_on(114, y + 13, &f_20, 1, ON(), A(role), AL_LEFT, label);
+  fill(196, y, 268, 44, BG());
+  txt(464, y + 9, &f_27, 1, TX(role), AL_RIGHT, val);
+}
+static char *fmt_z(char *b, gam_t g) {
+  float r, x; g_z(g, &r, &x);
+  b = fmt_float(b, r, 1);
+  b = sc(b, x < 0 ? " - J" : " + J");
+  b = fmt_float(b, fabsf(x), 1);
+  return sc(b, " " S_OHM);
+}
+static char *fmt_lc(char *b, gam_t g, uint32_t f) {
+  float r, x; g_z(g, &r, &x);
+  float v = g_lc(g, f);
+  if (x >= 0) {
+    if (v < 1e-6f) { b = fmt_float(b, v * 1e9f, 1); return sc(b, " NH"); }
+    b = fmt_float(b, v * 1e6f, 2); return sc(b, " " "UH");
+  }
+  if (v < 1e-9f) { b = fmt_float(b, v * 1e12f, 1); return sc(b, " PF"); }
+  b = fmt_float(b, v * 1e9f, 2); return sc(b, " NF");
+}
+static char *fmt_swr(char *b, float s) {
+  if (isinf(s) || s > 99.9f) return sc(b, S_INF);
+  return fmt_float(b, s, s < 10 ? 2 : 1);
+}
+static void sweep_footer(void) {
+  char b[40], *p = b;
+  p = sc(p, sweep_paused() ? "HOLD" : "SWEEP ");
+  if (!sweep_paused()) { p = fmt_float(p, sweep_rate(), 1); p = sc(p, " / S"); }
+  p = sc(p, " " S_DOT " "); p = fmt_int(p, sw_n); p = sc(p, " PTS");
+  if (!sweep_cal_applied()) sc(p, " " S_DOT " NO CAL");
+  fill(100, 734, 364, 30, BG());
+  txt(464, 740, &f_20, 1, TX(C_PE), AL_RIGHT, b);
+}
+
+/* a chart of one or two curves against frequency */
+typedef struct { int x, y, w, h; float lo, hi; } plot_t;
+static int plot_x(const plot_t *pl, int i) { return pl->x + 30 + (sw_n > 1 ? i * (pl->w - 38) / (sw_n - 1) : 0); }
+static int plot_y(const plot_t *pl, float v) {
+  if (isnan(v) || isinf(v)) v = pl->hi;
+  if (v > pl->hi) v = pl->hi;
+  if (v < pl->lo) v = pl->lo;
+  return pl->y + 14 + (int)((pl->hi - v) * (float)(pl->h - 44) / (pl->hi - pl->lo));
+}
+static void plot_frame(const plot_t *pl, const float *ticks, int nt, uint32_t band_lo, uint32_t band_hi) {
+  fill(pl->x, pl->y, pl->w, pl->h, BG());
+  int y0 = pl->y + 14, y1 = pl->y + pl->h - 30;
+  if (band_hi > band_lo && band_hi > sw_f0 && band_lo < sw_f1) {
+    uint32_t a = band_lo < sw_f0 ? sw_f0 : band_lo, b = band_hi > sw_f1 ? sw_f1 : band_hi;
+    int xa = pl->x + 30 + (int)((uint64_t)(a - sw_f0) * (uint32_t)(pl->w - 38) / (sw_f1 - sw_f0 ? sw_f1 - sw_f0 : 1));
+    int xb = pl->x + 30 + (int)((uint64_t)(b - sw_f0) * (uint32_t)(pl->w - 38) / (sw_f1 - sw_f0 ? sw_f1 - sw_f0 : 1));
+    fill(xa, y0, xb - xa, y1 - y0, SHADE());
+  }
+  for (int k = 0; k < nt; k++) {
+    int y = plot_y(pl, ticks[k]);
+    gfx_hline(pl->x + 30, y, pl->w - 38, A(C_DIM) == T->bg ? LINE() : (T->outline ? LINE() : A(C_DIM)));
+    char b[12]; fmt_float(b, ticks[k], ticks[k] == (int)ticks[k] ? 0 : 1);
+    txt(pl->x + 24, y - 7, &f_14, 0, TX(C_LA), AL_RIGHT, b);
+  }
+  char b[16];
+  fmt_mhz(b, sw_f0, sw_f1 - sw_f0 < 2000000u ? 3 : 1);
+  txt(pl->x + 30, y1 + 10, &f_14, 0, TX(C_LA), AL_LEFT, b);
+  fmt_mhz(b, sw_f1, sw_f1 - sw_f0 < 2000000u ? 3 : 1);
+  txt(pl->x + pl->w - 8, y1 + 10, &f_14, 0, TX(C_LA), AL_RIGHT, b);
+  txt(pl->x + pl->w / 2 + 11, y1 + 10, &f_14, 0, TX(C_LA), AL_CENTER, "MHZ");
+}
+static void plot_curve(const plot_t *pl, float (*val)(int), uint16_t c) {
+  int px = 0, py = 0;
+  for (int i = 0; i < sw_n; i++) {
+    int x = plot_x(pl, i), y = plot_y(pl, val(i));
+    if (i) gfx_thick_line(px, py, x, y, 2, c);
+    px = x; py = y;
+  }
+}
+
+/* ================================================================== HAM */
+static uint32_t ham_lo, ham_hi;
+static void ham_range(void) {
+  const band_t *b = &bands[cfg.ham_band % 16];
+  uint32_t span = b->hi - b->lo, m = ham_zoom ? span : span / 8;
+  ham_lo = b->lo; ham_hi = b->hi;
+  uint32_t f0 = b->lo > m + FREQ_MIN ? b->lo - m : FREQ_MIN, f1 = b->hi + m;
+  sweep_set(f0, f1, points_list[cfg.points % 3]);
+}
+static void start_ham(void) { ham_range(); sweep_pause(false); go(S_HAM); }
+static void ham_draw_full(void) {
+  static const side_t side[5] = {{"BACK", C_RE, 0}, {"<", C_PE, 0}, {">", C_PE, 0}, {"ZOOM", C_LA, 0}, {"HOLD", C_BL, 0}};
+  frame_role = C_TA;
+  frame("HAM", "ANALYSIS " S_DOT " 02-0740", side, sweep_paused() ? 4 : (ham_zoom ? 3 : -1), 0);
+  char b[40], *p;
+  p = sc(b, "BAND "); sc(p, bands[cfg.ham_band % 16].name);
+  txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, b);
+  p = b; fmt_mhz(p, ham_lo, 3); p += strlen(p); p = sc(p, " " S_DASH " "); fmt_mhz(p, ham_hi, 3); p += strlen(p); sc(p, " MHZ " S_DOT " LIVE");
+  txt(100, 112, &f_20, 1, TX(C_LA), AL_LEFT, b);
+  txt(100, 152, &f_23, 1, TX(C_TA), AL_LEFT, "SWR");
+  need_data = true;
+}
+static float swr_of(int i) { return sw_swr(i); }
+static void ham_draw_data(void) {
+  int m = sweep_min();
+  float s = sw_swr(m);
+  uint32_t fm = sweep_freq(m);
+  char b[40], *p;
+  fill(150, 152, 314, 116, BG());
+  fmt_swr(b, s);
+  txt(464, 160, &f_huge, 0, TX(C_OR), AL_RIGHT, b);
+  fill(100, 284, 364, 40, BG());
+  p = sc(b, "AT "); fmt_freq_auto(p, fm);
+  txt(464, 290, &f_34, 1, TX(C_PE), AL_RIGHT, b);
+  /* verdict */
+  const char *v; int role;
+  if (s > 3) { v = "NO MATCH IN RANGE"; role = C_RE; }
+  else if (fm < ham_lo) { v = "RESONANCE BELOW BAND"; role = C_TA; }
+  else if (fm > ham_hi) { v = "RESONANCE ABOVE BAND"; role = C_TA; }
+  else if (s <= 2) { v = "ANTENNA OK " S_DOT " IN BAND"; role = C_BL; }
+  else { v = "IN BAND " S_DOT " SWR HIGH"; role = C_OR; }
+  gfx_rbox(100, 340, 364, 46, 23, 23, 23, 23, A(role));
+  txt_on(282, 352, &f_23, 2, ON(), A(role), AL_CENTER, v);
+  static const float ticks[5] = {1, 1.5f, 2, 2.5f, 3};
+  plot_t pl = {100, 400, 364, 230, 1, 3};
+  plot_frame(&pl, ticks, 5, ham_lo, ham_hi);
+  plot_curve(&pl, swr_of, A(C_OR));
+  /* readouts */
+  fmt_z(b, sw_g[m]); value_line(644, C_PE, "Z", b);
+  p = fmt_float(b, g_rl(sw_g[m]), 1); sc(p, " DB"); value_line(674, C_TA, "RL", b);
+  int a = m, z = m;
+  while (a > 0 && sw_swr(a - 1) <= 2) a--;
+  while (z < sw_n - 1 && sw_swr(z + 1) <= 2) z++;
+  if (s <= 2) { p = b; fmt_mhz(p, sweep_freq(a), 3); p += strlen(p); p = sc(p, " " S_DASH " "); fmt_mhz(p, sweep_freq(z), 3); }
+  else sc(b, "--");
+  value_line(704, C_LA, "SWR<2", b);
+  sweep_footer();
+}
+
+/* ================================================================== SINGLE */
+static const uint32_t steps[5] = {100, 1000, 10000, 100000, 1000000};
+static gam_t single_g;
+static void start_single(void) { sweep_pause(false); single_g.re = single_g.im = 0; go(S_SINGLE); }
+static void single_draw_full(void) {
+  static const side_t side[5] = {{"BACK", C_RE, 0}, {"<", C_PE, 0}, {">", C_PE, 0}, {"STEP", C_LA, 0}, {"ENTER", C_BL, 0}};
+  frame_role = C_OR;
+  frame("SINGLE", "MEASURE " S_DOT " 01-0001", side, -1, 0);
+  txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, "1 FREQUENCY");
+  hit(100, 110, 364, 90, H_TITLE);
+  need_data = true;
+}
+static void single_draw_data(bool values) {
+  char b[40], *p;
+  if (!values) {
+    fill(100, 112, 364, 104, BG());
+    p = b; fmt_mhz(p, cfg.single_f, 6);
+    txt(464, 120, &f_56, 2, TX(C_OR), AL_RIGHT, b);
+    p = sc(b, "MHZ " S_DOT " STEP "); fmt_freq_auto(p, steps[cfg.step_idx % 5]);
+    txt(464, 186, &f_20, 1, TX(C_LA), AL_RIGHT, b);
+    txt(100, 186, &f_20, 1, TX(C_LA), AL_LEFT, "TAP TO TYPE");
+    return;
+  }
+  gam_t g = single_g;
+  txt(100, 236, &f_23, 1, TX(C_TA), AL_LEFT, "SWR");
+  fill(150, 236, 314, 116, BG());
+  fmt_swr(b, g_swr(g));
+  txt(464, 244, &f_huge, 0, TX(C_OR), AL_RIGHT, b);
+  /* SWR bar 1..3 */
+  float s = g_swr(g); if (isinf(s) || s > 3) s = 3;
+  int w = (int)((s - 1) / 2 * 364);
+  int role = s <= 1.5f ? C_LA : s <= 2 ? C_TA : C_RE;
+  fill(100, 372, w, 14, A(role)); fill(100 + w, 372, 364 - w, 14, T->outline ? BG() : A(C_DIM));
+  fmt_z(b, g); readout_pill(410, C_PE, "Z", b);
+  float r, x; g_z(g, &r, &x);
+  p = fmt_float(b, sqrtf(r * r + x * x), 1); sc(p, " " S_OHM); readout_pill(462, C_OR, "|Z|", b);
+  p = fmt_float(b, g_rl(g), 1); sc(p, " DB"); readout_pill(514, C_TA, "RL", b);
+  fmt_lc(b, g, cfg.single_f); readout_pill(566, C_LA, x >= 0 ? "L" : "C", b);
+  p = fmt_float(b, atan2f(g.im, g.re) * 57.29578f, 1); sc(p, S_DEG); readout_pill(618, C_BL, "PHASE", b);
+  fill(100, 734, 364, 30, BG());
+  txt(464, 740, &f_20, 1, TX(C_PE), AL_RIGHT, cal_any() ? "CONTINUOUS " S_DOT " CAL ON" : "CONTINUOUS " S_DOT " NO CAL");
+}
+
+/* ================================================================== MULTI */
+static gam_t multi_g[5];
+static int multi_i;
+static void start_multi(void) { sweep_pause(false); go(S_MULTI); }
+static void multi_row(int i) {
+  static const uint8_t roles[5] = {C_OR, C_PE, C_LA, C_BL, C_TA};
+  int y = 116 + i * 104;
+  char b[24], *p;
+  uint16_t c = A(roles[i]);
+  gfx_rbox(100, y, 132, 96, 0, 0, 0, 0, c);
+  if (i == cfg.multi_sel) gfx_rframe(100, y, 132, 96, 0, 0, 0, 0, 3, T->outline ? LINE() : RGB(255, 255, 255));
+  p = sc(b, "P"); fmt_int(p, i + 1);
+  txt_on(112, y + 10, &f_20, 1, ON(), c, AL_LEFT, b);
+  fmt_mhz(b, cfg.multi_f[i], cfg.multi_f[i] >= 1000000000u ? 1 : 3);
+  txt_on(222, y + 54, &f_27, 1, ON(), c, AL_RIGHT, b);
+  hit(100, y, 364, 96, H_ROW0 + i);
+  fill(240, y, 224, 96, BG());
+  float s = g_swr(multi_g[i]);
+  txt(248, y + 8, &f_20, 1, TX(C_LA), AL_LEFT, "SWR");
+  fmt_swr(b, s);
+  int role = s <= 1.5f ? C_LA : s <= 2 ? C_TA : C_RE;
+  txt(464, y + 30, &f_56, 1, TX(role), AL_RIGHT, b);
+}
+static void multi_draw_full(void) {
+  static const side_t side[5] = {{"BACK", C_RE, 0}, {"<", C_PE, 0}, {">", C_PE, 0}, {"EDIT", C_LA, 0}, {"HOLD", C_BL, 0}};
+  frame_role = C_LA;
+  frame("MULTI", "POINTS " S_DOT " 01-0005", side, sweep_paused() ? 4 : -1, "TAP A POINT " S_DOT " EDIT = TYPE ITS FREQUENCY");
+  txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, "UP TO 5 POINTS");
+  for (int i = 0; i < 5; i++) multi_row(i);
+}
+
+/* ================================================================== FREE */
+static int mark_i;
+static void start_free(void) {
+  sweep_set(cfg.free_f0, cfg.free_f1, points_list[cfg.points % 3]);
+  sweep_pause(false);
+  mark_i = sw_n / 2;
+  go(S_FREE);
+}
+static float r_of(int i) { float r, x; g_z(sw_g[i], &r, &x); return r; }
+static float x_of(int i) { float r, x; g_z(sw_g[i], &r, &x); return x; }
+static void free_draw_full(void) {
+  static const side_t side[5] = {{"BACK", C_RE, 0}, {"SWR", C_PE, 0}, {"SMITH", C_OR, 0}, {"R / X", C_LA, 0}, {"MARK", C_BL, 0}};
+  frame_role = C_BL;
+  frame("FREE", "VIEW " S_DOT " 03-0118", side, 1 + cfg.free_view % 3, 0);
+  char b[40], *p = sc(b, "FREE " S_DOT " ");
+  fmt_mhz(p, cfg.free_f0, cfg.free_f0 % 1000000 ? 3 : 0); p += strlen(p); p = sc(p, " " S_DASH " ");
+  fmt_mhz(p, cfg.free_f1, cfg.free_f1 % 1000000 ? 3 : 0); p += strlen(p); sc(p, " MHZ");
+  txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, b);
+  hit(100, 70, 364, 34, H_TITLE);
+  hit(100, 108, 364, 340, H_CHART);
+  need_data = true;
+}
+static void smith(int cx, int cy, int R) {
+  fill(cx - R - 6, cy - R - 6, 2 * R + 12, 2 * R + 12, BG());
+  uint16_t grid = T->outline ? gfx_blend(T->line, T->bg, 6) : A(C_BL);
+  static const float rv[5] = {0.2f, 0.5f, 1, 2, 5};
+  for (int k = 0; k < 5; k++) {
+    float c = rv[k] / (1 + rv[k]), rad = 1 / (1 + rv[k]);
+    gfx_circle_clip(cx + (int)(c * R), cy, (int)(rad * R), cx, cy, R, grid);
+    gfx_circle_clip(cx + R, cy - (int)(R / rv[k]), (int)(R / rv[k]), cx, cy, R, grid);
+    gfx_circle_clip(cx + R, cy + (int)(R / rv[k]), (int)(R / rv[k]), cx, cy, R, grid);
+  }
+  gfx_hline(cx - R, cy, 2 * R, grid);
+  gfx_circle(cx, cy, R, A(C_LA)); gfx_circle(cx, cy, R + 1, A(C_LA));
+  int px = 0, py = 0;
+  for (int i = 0; i < sw_n; i++) {
+    float gr = sw_g[i].re, gi = sw_g[i].im, m = sqrtf(gr * gr + gi * gi);
+    if (m > 1) { gr /= m; gi /= m; }
+    int x = cx + (int)(gr * R), y = cy - (int)(gi * R);
+    if (i) gfx_thick_line(px, py, x, y, 2, A(C_OR));
+    px = x; py = y;
+  }
+  float gr = sw_g[mark_i].re, gi = sw_g[mark_i].im, m = sqrtf(gr * gr + gi * gi);
+  if (m > 1) { gr /= m; gi /= m; }
+  gfx_disc(cx + (int)(gr * R), cy - (int)(gi * R), 7, A(C_TA));
+}
+static void free_draw_data(void) {
+  if (mark_i >= sw_n) mark_i = sw_n - 1;
+  if (cfg.free_view % 3 == 1) smith(282, 278, 164);
+  else {
+    plot_t pl = {100, 108, 364, 340, 0, 0};
+    if (cfg.free_view % 3 == 0) {
+      static const float ticks[5] = {1, 2, 3, 4, 5};
+      pl.lo = 1; pl.hi = 5;
+      plot_frame(&pl, ticks, 5, 0, 0);
+      plot_curve(&pl, swr_of, A(C_OR));
+    } else {
+      float lo = 0, hi = 0;
+      for (int i = 0; i < sw_n; i++) { float r = r_of(i), x = x_of(i); if (r > hi) hi = r; if (x > hi) hi = x; if (x < lo) lo = x; }
+      if (hi > 1000) hi = 1000;
+      if (lo < -1000) lo = -1000;
+      float step = hi - lo > 400 ? 200 : hi - lo > 200 ? 100 : hi - lo > 80 ? 50 : 20;
+      lo = floorf(lo / step) * step; hi = ceilf(hi / step) * step;
+      if (hi <= lo) hi = lo + step;
+      float ticks[8]; int nt = 0;
+      for (float v = lo; v <= hi + 0.1f && nt < 8; v += step) ticks[nt++] = v;
+      pl.lo = lo; pl.hi = hi;
+      plot_frame(&pl, ticks, nt, 0, 0);
+      plot_curve(&pl, r_of, A(C_OR));
+      plot_curve(&pl, x_of, A(C_LA));
+      txt(140, 112, &f_14, 1, TX(C_OR), AL_LEFT, "R");
+      txt(160, 112, &f_14, 1, TX(C_LA), AL_LEFT, "X");
+    }
+    int x = plot_x(&pl, mark_i);
+    gfx_vline(x, pl.y + 14, pl.h - 44, A(C_TA));
+  }
+  gam_t g = sw_g[mark_i];
+  uint32_t f = sweep_freq(mark_i);
+  char b[40], *p;
+  fmt_freq_auto(b, f); readout_pill(460, C_OR, "FREQ", b);
+  fmt_z(b, g); readout_pill(512, C_PE, "Z", b);
+  fmt_swr(b, g_swr(g)); readout_pill(564, C_TA, "SWR", b);
+  p = fmt_float(b, g_rl(g), 1); sc(p, " DB"); readout_pill(616, C_BL, "RL", b);
+  float r, x; g_z(g, &r, &x);
+  fmt_lc(b, g, f); readout_pill(668, C_LA, x >= 0 ? "L" : "C", b);
+  sweep_footer();
+}
+
+/* ================================================================== CALIBRATION */
+static int cal_step;                              /* 0 open, 1 short, 2 load, 3 finished */
+static int cal_busy_pct = -1;
+static const char *const std_name[3] = {"OPEN", "SHORT", "LOAD"};
+static void start_cal(void) { cal_reset_wizard(); cal_step = 0; cal_busy_pct = -1; sweep_pause(true); go(S_CAL); }
+static void cal_button(void) {
+  char b[24];
+  const char *l = cal_step >= 3 ? "SAVE " S_DOT " FINISH" : "OK " S_DOT " MEASURE";
+  if (cal_busy_pct >= 0) { char *p = sc(b, "MEASURING "); p = fmt_int(p, cal_busy_pct); sc(p, " %"); l = b; }
+  if (cal_step == 4) l = "SAVED " S_DOT " BACK";
+  int role = cal_busy_pct >= 0 ? C_PE : C_TA;
+  gfx_rbox(100, 590, 364, 80, 40, 40, 40, 40, A(role));
+  txt_on(282, 590 + 26, &f_34, 3, ON(), A(role), AL_CENTER, l);
+  hit(100, 590, 364, 80, H_OK);
+}
+static void cal_progress(int pct) { cal_busy_pct = pct; cal_button(); }
+static void cal_draw(void) {
+  side_t side[5] = {{"BACK", C_RE, 0}, {"OPEN", C_BL, 0}, {"SHORT", C_OR, 0}, {"LOAD", C_LA, 0}, {"THRU", C_DIM, 1}};
+  for (int i = 0; i < 3; i++) if (i != cal_step && !cal_have(i)) side[1 + i].dark = 1;
+  frame_role = C_RE;
+  frame("CALIB", "ASSISTANT " S_DOT " 04-0002", side, cal_step < 3 ? 1 + cal_step : -1, "RANGES: FULL " S_DOT " HF " S_DOT " VHF/UHF");
+  char b[24], *p;
+  if (cal_step < 3) {
+    p = sc(b, "STEP "); p = fmt_int(p, cal_step + 1); sc(p, " / 3");
+    txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, b);
+    txt(100, 124, &f_23, 1, TX(C_LA), AL_LEFT, "CONNECT TO PORT 1");
+    txt(464, 168, &f_56, 2, TX(C_OR), AL_RIGHT, std_name[cal_step]);
+  } else {
+    txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, "ALL STEPS DONE");
+    txt(100, 124, &f_23, 1, TX(C_LA), AL_LEFT, cal_step == 4 ? "CALIBRATION SAVED" : "SAVE TO KEEP IT");
+    txt(464, 168, &f_56, 2, TX(C_OR), AL_RIGHT, cal_step == 4 ? "SAVED" : "READY");
+  }
+  static const char *const rows[4] = {"OPEN", "SHORT", "LOAD", "THRU"};
+  static const uint8_t roles[4] = {C_BL, C_OR, C_LA, C_DIM};
+  for (int i = 0; i < 4; i++) {
+    int y = 256 + i * 64;
+    bool done = i < 3 && cal_have(i), now = i == cal_step;
+    const char *st = i == 3 ? "PORT 1 ONLY" : done ? "DONE" : now ? "NOW" : "NEXT";
+    if (done || (now && i < 3)) {
+      uint16_t c = A(now ? C_OR : roles[i]);
+      gfx_rbox(100, y, 364, 54, 0, 27, 27, 0, c);
+      txt_on(116, y + 14, &f_27, 2, ON(), c, AL_LEFT, rows[i]);
+      txt_on(444, y + 16, &f_23, 1, ON(), c, AL_RIGHT, st);
+    } else {
+      pill_dim(100, y, 364, 54, 0, 27, 27, 0);
+      uint16_t pb = T->outline ? BG() : A(C_DIM);
+      txt_on(116, y + 14, &f_27, 2, TX(C_PE), pb, AL_LEFT, rows[i]);
+      txt_on(444, y + 16, &f_23, 1, TX(C_PE), pb, AL_RIGHT, st);
+    }
+    if (i < 3) hit(100, y, 364, 54, H_ROW0 + i);
+  }
+  for (int k = 0; k < 3; k++) {
+    int x = 100 + k * 124;
+    fill(x, 524, 116, 14, cal_have(k) ? A(roles[k]) : (k == cal_step ? A(C_OR) : (T->outline ? LINE() : A(C_DIM))));
+  }
+  cal_button();
+  txt(100, 690, &f_20, 1, TX(C_LA), AL_LEFT, "SAVED FOR ALL THREE RANGES");
+  txt(100, 714, &f_20, 1, TX(C_LA), AL_LEFT, "AFTER THE LAST STEP");
+}
+static void cal_ok(void) {
+  if (cal_step == 4) { sweep_pause(false); go(S_MAIN); return; }
+  if (cal_step >= 3) {
+    int e = cal_finish();
+    cal_step = e ? 3 : 4;
+    if (e) toast("FLASH ERROR");
+    need_full = true;
+    return;
+  }
+  cal_busy_pct = 0;
+  cal_button();
+  cal_measure(cal_step, cal_progress);
+  cal_busy_pct = -1;
+  /* next standard not yet measured */
+  int n = 0;
+  while (n < 3 && cal_have(n)) n++;
+  cal_step = n;
+  need_full = true;
+}
+
+/* ================================================================== start-up */
+static void open_fav_or_main(void) {
+  switch (cfg.fav) {
+  case FAV_SINGLE: start_single(); break;
+  case FAV_MULTI: start_multi(); break;
+  case FAV_HAM: cfg.ham_band = cfg.fav_param % 16; start_ham(); break;
+  case FAV_FREE: start_free(); break;
+  case FAV_CAL: start_cal(); break;
+  default: go(S_MAIN);
+  }
+}
+static void after_splash(void) {
+  if (!cfg.call[0] && !asked_this_boot) { asked_this_boot = true; main_page = 0; go(S_FIRST); return; }
+  open_fav_or_main();
+}
+
+void ui_init(void) {
+  gfx_set_theme(cfg.theme);
+  lcd_set_flip(cfg.flip);
+  input_set_flip(cfg.flip);
+  sweep_set(1000000, 30000000, 101);
+  sweep_pause(true);
+  if (cfg.splash) { scr = S_SPLASH; splash_t0 = now_ms(); }
+  else after_splash();
+  need_full = true;
+}
+
+/* ================================================================== drawing and input */
+static void draw_full(void) {
+  nhits = 0;
+  switch (scr) {
+  case S_SPLASH: splash_draw(); splash_progress(); break;
+  case S_FIRST: first_draw(); break;
+  case S_MAIN: main_draw(); break;
+  case S_SETUP: setup_draw(); break;
+  case S_SINGLE: single_draw_full(); single_draw_data(false); break;
+  case S_MULTI: multi_draw_full(); break;
+  case S_HAM: ham_draw_full(); break;
+  case S_FREE: free_draw_full(); break;
+  case S_CAL: cal_draw(); break;
+  case S_THEME: theme_draw(); break;
+  case S_ROTATE: rotate_draw(); break;
+  case S_KEYPAD: keypad_draw(); break;
+  case S_INFO: setup_page = 4; scr = S_SETUP; setup_draw(); break;
+  }
+  need_full = false;
+}
+
+static void action(int id, bool hold) {
+  switch (scr) {
+  case S_SPLASH: after_splash(); break;
+  case S_FIRST:
+    if (id == H_HAMCALL || id == H_CBSKIP) { setup_open(1); kb_mode = id == H_CBSKIP; }
+    else if (id == H_LATER) open_fav_or_main();
+    break;
+  case S_ROTATE:
+    if (id == H_OK) { cfg.flip ^= 1; lcd_set_flip(cfg.flip); input_set_flip(cfg.flip); cfg_save(); }
+    if (id == H_OK || id == H_CANCEL) go(S_MAIN);
+    break;
+  case S_THEME:
+    if (id >= H_OPT0 && id < H_OPT0 + 3) { cfg.theme = (uint8_t)(id - H_OPT0); gfx_set_theme(cfg.theme); cfg_save(); go(S_MAIN); }
+    else if (id == H_CANCEL) go(S_MAIN);
+    break;
+  case S_MAIN:
+    if (id >= H_SIDE0 && id <= H_SIDE0 + 3) { main_page = id - H_SIDE0; need_full = true; }
+    else if (id == H_SIDE0 + 4) setup_open(1);
+    else if (id >= H_TILE0 && id <= H_TILE3) main_tile(id - H_TILE0, hold);
+    else if (id == H_DISPLAY) go(S_ROTATE);
+    else if (id == H_THEME) go(S_THEME);
+    break;
+  case S_SETUP:
+    if (id == H_SIDE0) { go(S_MAIN); break; }
+    if (id > H_SIDE0 && id <= H_SIDE4) { setup_open(id - H_SIDE0); need_full = true; break; }
+    if (setup_page == 1) {
+      if (id == H_TOGGLE_HAM || id == H_TOGGLE_CB) { kb_mode = id == H_TOGGLE_CB; need_full = true; }
+      else if (id == H_SAVE) {
+        strcpy(cfg.call, kb_buf); cfg.call_mode = (uint8_t)kb_mode; cfg_save();
+        scr = S_SPLASH; splash_t0 = now_ms(); need_full = true;
+      } else kb_key(id);
+    } else if (setup_page == 2 && id >= H_OPT0 && id < H_OPT0 + 3) {
+      cfg.theme = (uint8_t)(id - H_OPT0); gfx_set_theme(cfg.theme); cfg_save(); need_full = true;
+    } else if (setup_page == 3) {
+      if (id == H_OPT0) cfg.splash ^= 1;
+      else if (id == H_OPT1) cfg.fav = FAV_NONE;
+      else if (id == H_OPT2) { cfg.call[0] = 0; asked_this_boot = false; }
+      else if (id == H_OPT3) touch_calibrate();
+      cfg_save(); need_full = true;
+    }
+    break;
+  case S_KEYPAD:
+    if (id == H_SIDE0) { scr = kp_back; need_full = true; break; }
+    if (id == H_DEL) { int n = (int)strlen(kp_buf); if (n) kp_buf[n - 1] = 0; kp_field(); break; }
+    if (id >= H_KEY0 && id < H_KEY0 + 11) {
+      int n = (int)strlen(kp_buf);
+      char k = kp_keys[id - H_KEY0];
+      if (n < 10 && !(k == '.' && strchr(kp_buf, '.'))) { kp_buf[n] = k; kp_buf[n + 1] = 0; }
+      kp_field(); break;
+    }
+    if ((id == H_OPT0 || id == H_OPT1) && kp_buf[0]) {
+      *kp_target = kp_value(id == H_OPT1);
+      if (kp_back == S_FREE && kp_step == 0) {        /* FREE asks for the stop next */
+        kp_step = 1; keypad_open(&cfg.free_f1, "STOP FREQUENCY", S_FREE); break;
+      }
+      if (kp_back == S_FREE) {
+        kp_step = 0;
+        if (cfg.free_f1 <= cfg.free_f0) { uint32_t t = cfg.free_f0; cfg.free_f0 = cfg.free_f1; cfg.free_f1 = t; }
+        if (cfg.free_f1 == cfg.free_f0) cfg.free_f1 = cfg.free_f0 + 1000000;
+        cfg_save(); start_free(); break;
+      }
+      cfg_save();
+      scr = kp_back; need_full = true;
+    }
+    break;
+  case S_SINGLE:
+    if (id == H_SIDE0) go(S_MAIN);
+    else if (id == H_SIDE0 + 1 || id == H_SIDE0 + 2) {
+      uint32_t st = steps[cfg.step_idx % 5];
+      if (id == H_SIDE0 + 1) cfg.single_f = cfg.single_f > FREQ_MIN + st ? cfg.single_f - st : FREQ_MIN;
+      else cfg.single_f = cfg.single_f + st < FREQ_MAX ? cfg.single_f + st : FREQ_MAX;
+      single_draw_data(false);
+    } else if (id == H_SIDE0 + 3) { cfg.step_idx = (uint8_t)((cfg.step_idx + 1) % 5); single_draw_data(false); }
+    else if (id == H_SIDE0 + 4 || id == H_TITLE) keypad_open(&cfg.single_f, "FREQUENCY", S_SINGLE);
+    break;
+  case S_MULTI:
+    if (id == H_SIDE0) go(S_MAIN);
+    else if (id == H_SIDE0 + 1) { cfg.multi_sel = (uint8_t)((cfg.multi_sel + 4) % 5); need_full = true; }
+    else if (id == H_SIDE0 + 2) { cfg.multi_sel = (uint8_t)((cfg.multi_sel + 1) % 5); need_full = true; }
+    else if (id == H_SIDE0 + 3) keypad_open(&cfg.multi_f[cfg.multi_sel % 5], "POINT FREQUENCY", S_MULTI);
+    else if (id == H_SIDE0 + 4) { sweep_pause(!sweep_paused()); need_full = true; }
+    else if (id >= H_ROW0 && id <= H_ROW4) {
+      if (cfg.multi_sel == id - H_ROW0) keypad_open(&cfg.multi_f[cfg.multi_sel % 5], "POINT FREQUENCY", S_MULTI);
+      else { cfg.multi_sel = (uint8_t)(id - H_ROW0); need_full = true; }
+    }
+    break;
+  case S_HAM:
+    if (id == H_SIDE0) go(S_MAIN);
+    else if (id == H_SIDE0 + 1) { cfg.ham_band = (uint8_t)((cfg.ham_band + 15) % 16); ham_range(); need_full = true; }
+    else if (id == H_SIDE0 + 2) { cfg.ham_band = (uint8_t)((cfg.ham_band + 1) % 16); ham_range(); need_full = true; }
+    else if (id == H_SIDE0 + 3) { ham_zoom ^= 1; ham_range(); need_full = true; }
+    else if (id == H_SIDE0 + 4) { sweep_pause(!sweep_paused()); need_full = true; }
+    break;
+  case S_FREE:
+    if (id == H_SIDE0) go(S_MAIN);
+    else if (id >= H_SIDE0 + 1 && id <= H_SIDE0 + 3) { cfg.free_view = (uint8_t)(id - H_SIDE0 - 1); need_full = true; }
+    else if (id == H_SIDE0 + 4) { mark_i = sweep_min(); need_data = true; }
+    else if (id == H_TITLE) { kp_step = 0; keypad_open(&cfg.free_f0, "START FREQUENCY", S_FREE); }
+    break;
+  case S_CAL:
+    if (id == H_SIDE0) { sweep_pause(false); go(S_MAIN); }
+    else if (id >= H_SIDE0 + 1 && id <= H_SIDE0 + 3) { cal_step = id - H_SIDE0 - 1; need_full = true; }
+    else if (id >= H_ROW0 && id < H_ROW0 + 3) { cal_step = id - H_ROW0; need_full = true; }
+    else if (id == H_OK) cal_ok();
+    break;
+  }
+}
+
+static void key(int k) {
+  /* keys: left / right = the two arrow buttons, middle = the main action, middle held = back */
+  if (k == EV_KEY_MID_LONG) {
+    if (scr == S_MAIN || scr == S_SPLASH) return;
+    if (scr == S_KEYPAD) { scr = kp_back; need_full = true; return; }
+    if (scr == S_CAL || scr == S_HAM || scr == S_FREE || scr == S_SINGLE || scr == S_MULTI) sweep_pause(false);
+    go(S_MAIN); return;
+  }
+  switch (scr) {
+  case S_SPLASH: after_splash(); break;
+  case S_MAIN:
+    if (k == EV_KEY_LEFT) { main_page = (main_page + 3) % 4; need_full = true; }
+    else if (k == EV_KEY_RIGHT) { main_page = (main_page + 1) % 4; need_full = true; }
+    else if (k == EV_KEY_MID) { if (cfg.fav) open_fav_or_main(); else main_tile(0, false); }
+    break;
+  case S_HAM: case S_SINGLE: case S_MULTI:
+    if (k == EV_KEY_LEFT) action(H_SIDE0 + 1, false);
+    else if (k == EV_KEY_RIGHT) action(H_SIDE0 + 2, false);
+    else action(scr == S_SINGLE ? H_SIDE0 + 3 : H_SIDE0 + 4, false);
+    break;
+  case S_FREE:
+    if (k == EV_KEY_LEFT && mark_i > 0) { mark_i -= sw_n / 50 > 0 ? sw_n / 50 : 1; if (mark_i < 0) mark_i = 0; need_data = true; }
+    else if (k == EV_KEY_RIGHT) { mark_i += sw_n / 50 > 0 ? sw_n / 50 : 1; if (mark_i >= sw_n) mark_i = sw_n - 1; need_data = true; }
+    else if (k == EV_KEY_MID) { cfg.free_view = (uint8_t)((cfg.free_view + 1) % 3); need_full = true; }
+    break;
+  case S_CAL:
+    if (k == EV_KEY_MID) cal_ok();
+    else if (k == EV_KEY_LEFT && cal_step > 0 && cal_step < 3) { cal_step--; need_full = true; }
+    else if (k == EV_KEY_RIGHT && cal_step < 2) { cal_step++; need_full = true; }
+    break;
+  case S_FIRST:
+    if (k == EV_KEY_MID) { setup_open(1); kb_mode = 0; }
+    else open_fav_or_main();
+    break;
+  default:
+    if (k == EV_KEY_MID) { if (scr == S_ROTATE || scr == S_THEME) go(S_MAIN); }
+    break;
+  }
+}
+
+static int down_id;
+void ui_task(void) {
+  if (need_full) draw_full();
+  event_t e = input_poll();
+  switch (e.type) {
+  case EV_KEY_LEFT: case EV_KEY_RIGHT: case EV_KEY_MID: case EV_KEY_MID_LONG: key(e.type); break;
+  case EV_TOUCH_DOWN:
+    down_id = hit_at(e.x, e.y);
+    if (scr == S_MAIN && down_id >= H_TILE0 && down_id <= H_TILE3 && (main_page == 0 || (main_page == 1 && down_id == H_TILE0))) {
+      hold_tile = down_id - H_TILE0; hold_t0 = now_ms();
+    }
+    if (scr == S_FREE && down_id == H_CHART) {
+      /* marker to the touched place */
+      if (cfg.free_view % 3 == 1) {
+        float best = 1e9f;
+        for (int i = 0; i < sw_n; i++) {
+          float gx = 282 + sw_g[i].re * 164 - e.x, gy = 278 - sw_g[i].im * 164 - e.y, d = gx * gx + gy * gy;
+          if (d < best) { best = d; mark_i = i; }
+        }
+      } else {
+        int i = (e.x - 130) * (sw_n - 1) / (364 - 38);
+        mark_i = i < 0 ? 0 : i >= sw_n ? sw_n - 1 : i;
+      }
+      need_data = true;
+    }
+    break;
+  case EV_TOUCH_HOLD:
+    if (hold_tile >= 0 && scr == S_MAIN) { int t = hold_tile; hold_tile = -1; main_tile(t, true); }
+    break;
+  case EV_TOUCH_UP: {
+    int id = hit_at(e.x, e.y);
+    if (hold_tile >= 0) { hold_tile = -1; need_full = true; }
+    if (e.held_ms != 0xFFFFFFFFu && id && id == down_id) action(id, false);
+    down_id = 0;
+    break;
+  }
+  }
+  /* the hold bar while a tile is pressed */
+  if (hold_tile >= 0 && scr == S_MAIN) {
+    static uint32_t last;
+    if (now_ms() - last > 60) { last = now_ms(); int pct = (int)((now_ms() - hold_t0) / 20); tile_hold_bar(hold_tile, pct > 100 ? 100 : pct); }
+  }
+  /* screen work */
+  static uint32_t t_ui;
+  switch (scr) {
+  case S_SPLASH:
+    if (now_ms() - t_ui > 200) { t_ui = now_ms(); splash_progress(); }
+    if (now_ms() - splash_t0 >= 3000) after_splash();
+    break;
+  case S_MAIN: case S_SETUP:
+    if (now_ms() - t_ui > 5000) { t_ui = now_ms(); if (scr == S_MAIN && now_ms() > toast_until && toast_until) { toast_until = 0; need_full = true; } }
+    if (toast_until && now_ms() > toast_until) { toast_until = 0; need_full = true; }
+    break;
+  case S_HAM: case S_FREE:
+    if (sweep_step() || need_data) {
+      if (scr == S_HAM) ham_draw_data(); else free_draw_data();
+      need_data = false;
+    }
+    break;
+  case S_SINGLE:
+    if (!sweep_paused()) {
+      gam_t g = measure_point(cfg.single_f, 4);
+      single_g.re = single_g.re * 0.5f + g.re * 0.5f; single_g.im = single_g.im * 0.5f + g.im * 0.5f;
+      if (now_ms() - t_ui > 300) { t_ui = now_ms(); single_draw_data(true); }
+    }
+    break;
+  case S_MULTI:
+    if (!sweep_paused()) {
+      multi_g[multi_i] = measure_point(cfg.multi_f[multi_i], 4);
+      multi_i = (multi_i + 1) % 5;
+      if (multi_i == 0 && now_ms() - t_ui > 400) { t_ui = now_ms(); for (int i = 0; i < 5; i++) multi_row(i); }
+    }
+    break;
+  }
+  shell_task();
+}

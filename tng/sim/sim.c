@@ -1,0 +1,185 @@
+/*
+ * EasyVNA-TNG on a PC: the board functions draw into memory, a made-up antenna answers the
+ * receiver, and a script taps through the screens and saves each one as a PPM picture.
+ *   make sim && build/sim out_dir
+ * GPL v3 or later.
+ */
+#include <stdio.h>
+#include <string.h>
+#include <math.h>
+#include <stdlib.h>
+#include "core.h"
+#include "ui.h"
+#include "usb.h"
+
+/* ---------------- screen ---------------- */
+static uint16_t fb[LCD_H][LCD_W];
+uint8_t lcd_id[3] = {0x00, 0x40, 0x00};
+uint8_t lcd_alt;
+uint32_t cpu_hz = 168000000;
+static int flipped;
+static void put(int x, int y, uint16_t c) {
+  if (x < 0 || y < 0 || x >= LCD_W || y >= LCD_H) return;
+  if (flipped) { x = LCD_W - 1 - x; y = LCD_H - 1 - y; }
+  fb[y][x] = c;
+}
+void fill(int x, int y, int w, int h, uint16_t c) { for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) put(x + i, y + j, c); }
+void lcd_blit(int x, int y, int w, int h, const uint16_t *px) { for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) put(x + i, y + j, *px++); }
+void lcd_blit_swapped(int x, int y, int w, int h, const uint16_t *px) { for (int j = 0; j < h; j++) for (int i = 0; i < w; i++, px++) put(x + i, y + j, (uint16_t)((*px >> 8) | (*px << 8))); }
+void lcd_set_flip(int on) { flipped = on; }
+int lcd_read(int x, int y, int w, int h, uint16_t *px) { for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) *px++ = fb[y + j][x + i]; return 1; }
+void lcd_init(void) {}
+
+/* ---------------- time ---------------- */
+static uint32_t clk;
+uint32_t now_ms(void) { return clk; }
+void time_init(void) {}
+void delay_ms(uint32_t ms) { clk += ms; }
+void udelay(uint32_t us) { (void)us; }
+
+/* ---------------- keys and touch (scripted) ---------------- */
+static int keys, tx = -1, ty = -1;
+int buttons(void) { return keys; }
+void touch_init(void) {}
+int touch_raw(int *x, int *y) { clk++; if (tx < 0) return 0; *x = tx; *y = ty; return 1; }
+void spi_flash_read(uint32_t addr, uint8_t *buf, uint32_t len) { memset(buf, 0, len); }
+
+/* ---------------- flash ---------------- */
+uint8_t sim_flash[FLASH2_SIZE];
+int flash2_erase(uint32_t addr, uint32_t len) { memset(sim_flash + (addr - FLASH2_BASE), 0xFF, len); return 1; }
+int flash2_write(uint32_t addr, const void *d, uint32_t len) { memcpy(sim_flash + (addr - FLASH2_BASE), d, len); return 1; }
+void bat_init(void) {}
+int bat_pin_mv(void) { return 2050; }
+int hw_clock_init(void) { return 1; }
+void hw_gpio_init(void) {}
+void pin_mode(uint32_t p, int n, uint32_t m) {}
+
+/* ---------------- number formatting (copied from board/hw.c) ---------------- */
+char *fmt_int(char *b, int32_t v) {
+  char t[12]; int n = 0; uint32_t u = v < 0 ? (uint32_t)-v : (uint32_t)v;
+  do { t[n++] = (char)('0' + u % 10); u /= 10; } while (u);
+  if (v < 0) *b++ = '-';
+  while (n) *b++ = t[--n];
+  *b = 0;
+  return b;
+}
+char *fmt_fix(char *b, int32_t v, int dec) {
+  int32_t p = 1;
+  for (int i = 0; i < dec; i++) p *= 10;
+  uint32_t u = v < 0 ? (uint32_t)-v : (uint32_t)v;
+  if (v < 0) *b++ = '-';
+  b = fmt_int(b, (int32_t)(u / (uint32_t)p));
+  if (dec) { *b++ = '.'; uint32_t fr = u % (uint32_t)p; for (int32_t q = p / 10; q > 0; q /= 10) *b++ = (char)('0' + fr / (uint32_t)q % 10); }
+  *b = 0;
+  return b;
+}
+char *fmt_hex(char *b, uint32_t v, int digits) {
+  for (int i = digits - 1; i >= 0; i--) { b[i] = "0123456789ABCDEF"[v & 15]; v >>= 4; }
+  b[digits] = 0;
+  return b + digits;
+}
+
+/* ---------------- the receiver: a 40 m dipole, resonant at 7.08 MHz ---------------- */
+static double cur_f;
+int rf_init(void) { return RF_SI5351_FOUND | RF_ADC_RUNNING; }
+void rf_set_freq(uint32_t hz) { cur_f = hz; clk += 1; }
+int rf_measure_s11(cf_t *g, uint32_t n) {
+  double f0 = 7.08e6, R = 46, Q = 12;
+  /* odd harmonics resonate too, like a real dipole */
+  double fr = cur_f / f0, k = floor(fr / 2) * 2 + 1;   /* nearest odd multiple */
+  double x = R * Q * (fr / k - k / fr) / k;
+  double zr = R * (1 + 0.4 * (k - 1)), zi = x;
+  double dr = zr + 50, di = zi, nr = zr - 50, ni = zi, d = dr * dr + di * di;
+  g->re = (float)((nr * dr + ni * di) / d);
+  g->im = (float)((ni * dr - nr * di) / d);
+  clk += n / 1500;
+  return 1;
+}
+
+/* ---------------- USB: not here ---------------- */
+void usb_init(void) {}
+void usb_poll(void) {}
+bool usb_configured(void) { return true; }
+int usb_read(uint8_t *b, int m) { return 0; }
+void usb_write(const void *b, int l) {}
+void usb_puts(const char *s) {}
+
+/* ---------------- script ---------------- */
+static const char *outdir = ".";
+static int shot_n;
+static void shot(const char *name) {
+  char p[256];
+  snprintf(p, sizeof p, "%s/%02d_%s.ppm", outdir, ++shot_n, name);
+  FILE *f = fopen(p, "wb");
+  fprintf(f, "P6\n%d %d\n255\n", LCD_W, LCD_H);
+  for (int y = 0; y < LCD_H; y++)
+    for (int x = 0; x < LCD_W; x++) {
+      uint16_t c = fb[y][x];
+      uint8_t rgb[3] = {(uint8_t)((c >> 11) << 3 | (c >> 13)), (uint8_t)(((c >> 5) & 63) << 2 | ((c >> 9) & 3)), (uint8_t)((c & 31) << 3 | ((c >> 2) & 7))};
+      fwrite(rgb, 1, 3, f);
+    }
+  fclose(f);
+  printf("%s\n", p);
+}
+static void run_ms(uint32_t ms) { uint32_t end = clk + ms; while (clk < end) { ui_task(); clk++; } }
+static void tap(int x, int y) { tx = x; ty = y; run_ms(80); tx = ty = -1; run_ms(60); }
+static void hold(int x, int y, uint32_t ms) { tx = x; ty = y; run_ms(ms); }
+static void release(void) { tx = ty = -1; run_ms(60); }
+static void press(int k) { keys = k; run_ms(40); keys = 0; run_ms(40); }
+static void side(int i) { tap(38, 150 + 88 * i); }
+static void tile(int i) { tap(188 + (i & 1) * 188, 204 + (i >> 1) * 188); }
+
+int main(int argc, char **argv) {
+  if (argc > 1) outdir = argv[1];
+  memset(sim_flash, 0xFF, sizeof sim_flash);
+  cfg_load();
+  /* touch "calibration" that maps 1:1 */
+  cfg.touch_ok = 1; cfg.touch[0] = 0; cfg.touch[1] = 60; cfg.touch[2] = 360; cfg.touch[3] = 150; cfg.touch[4] = 500;
+  cfg_save();
+  input_init();
+  ui_init();
+  run_ms(1500); shot("splash");
+  run_ms(2000); shot("first_start");
+  tap(236, 382);                        /* HAM CALLSIGN */
+  const char *call = "OE4JHW";
+  static const char keys36[] = "1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  for (const char *c = call; *c; c++) { int i = (int)(strchr(keys36, *c) - keys36); tap(128 + (i % 6) * 62, 252 + (i / 6) * 54); }
+  shot("setup_callsign");
+  tap(375, 228 + 6 * 54 + 28);          /* SAVE -> boot preview */
+  run_ms(1200); shot("splash_callsign");
+  run_ms(2500); shot("main");
+  hold(188, 392, 1200); shot("hold_bar");
+  hold(188, 392, 1000); release(); shot("favorite_set");
+  run_ms(3000);
+  tile(2); run_ms(2500); shot("ham_40m");
+  side(2); run_ms(2500); shot("ham_30m");
+  side(0);
+  tile(3); run_ms(3000); shot("free_swr");
+  side(2); run_ms(3000); shot("free_smith");
+  side(3); run_ms(3000); shot("free_rx");
+  side(0);
+  tile(0); run_ms(1500); shot("single");
+  side(0);
+  tile(1); run_ms(1500); shot("multi");
+  side(0);
+  side(1); run_ms(200); shot("main_tools");
+  tile(0); run_ms(200); shot("cal_start");
+  tap(282, 630); run_ms(300); shot("cal_after_open");
+  side(0);
+  side(3); run_ms(200); shot("main_extra");
+  side(0);
+  tap(30, 700); run_ms(200); shot("theme_dialog");
+  tap(250, 360); run_ms(200); shot("main_bw");
+  tap(30, 700); tap(250, 456); run_ms(200); shot("main_wb");
+  tap(30, 700); tap(250, 264); run_ms(200);
+  tap(30, 40); run_ms(200); shot("rotate_dialog");
+  tap(332, 565); run_ms(200); shot("main_rotated");
+  /* rotated: touch is mirrored by core; tap the DISPLAY corner again (now at the bottom right of the panel) */
+  tap(LCD_W - 1 - 30, LCD_H - 1 - 40); tap(LCD_W - 1 - 332, LCD_H - 1 - 565); run_ms(200);
+  side(4); run_ms(200); shot("setup_call_page");
+  side(3); run_ms(200); shot("setup_boot");
+  side(4); run_ms(200); shot("setup_info");
+  side(0);
+  tile(0); run_ms(500); side(4); run_ms(200); shot("keypad");
+  return 0;
+}
