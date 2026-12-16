@@ -1,6 +1,6 @@
 # EasyVNA TNG – Handbuch
 
-**Version 0.2.0** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
+**Version 0.2.1** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG macht aus dem NanoVNA-F V2 einen einfach bedienbaren Antennenanalysator mit
@@ -8,7 +8,7 @@ einer Oberfläche im LCARS-Stil: Hochformat 480 × 800, große Werte, Kacheln st
 verschachtelter Menüs, bedienbar per Touch oder mit den drei Tasten. EasyVNA TNG steht unter
 der GNU GPL v3.
 
-> **Version 0.2.0.** Die Version 0.1.4 wurde auf einem echten NanoVNA-F V2 Rev.D getestet; 0.2.0
+> **Version 0.2.1.** Die Version 0.1.4 wurde auf einem echten NanoVNA-F V2 Rev.D getestet; 0.2.1
 > bringt das neue MULTI, die Balkenanzeige und ruhigere Werte. Der Bootloader wird nie verändert –
 > mit der Original-Firmware (`update.bin` von SYSJOINT) kommst du jederzeit zurück.
 
@@ -64,7 +64,7 @@ Datei `update.bin` übernimmt. **Der Bootloader selbst wird nie verändert.**
 
 ### Von Hand
 
-1. `EasyVNA-TNG-FV2-0.2.0.bin` herunterladen und in **`update.bin`** umbenennen
+1. `EasyVNA-TNG-FV2-0.2.1.bin` herunterladen und in **`update.bin`** umbenennen
    (unter Windows zuerst die Dateiendungen einblenden, sonst entsteht `update.bin.bin`).
 2. Mittlere Taste halten, USB anstecken, einschalten.
 3. `update.bin` auf das Laufwerk kopieren, auswerfen, aus- und einschalten.
@@ -148,21 +148,25 @@ rot darüber), **Z** (R ± jX), **|Z|**, **RL** (Rückflussdämpfung), **L oder 
 
 Auf den SWR-Wert tippen wechselt die [Anzeige](#9-swr-anzeige-zahl-zeiger-balken): Zahl → Zeiger → Balken. Der Wert wird über mehrere Messungen gemittelt und ändert sich erst bei einer echten Änderung – die Ziffern zappeln nicht.
 
-## 7. MULTI – alle Bänder 160–6 m
+## 7. MULTI – alle Bänder auf einem Schirm
 
-<img src="images/multi.png" width="200">
+<img src="images/multi.png" width="200"> <img src="images/multi_vhf.png" width="200">
 
-Alle KW-Bänder und 6 m auf einem Schirm: 160 · 80 · 60 · 40 · 30 · 20 · 17 · 15 · 12 · 10 · 6 m
-(Bandgrenzen nach der eingestellten IARU-Region). Jedes Band wird reihum mit 21 Punkten gemessen;
-die Zeile zeigt
+Alle Bänder auf einem Schirm, umschaltbar mit den beiden Knöpfen unten:
 
-- das **tiefste SWR im Band** (Farbe: blau bis 1,5, gelb bis 2, rot darüber),
-- einen kurzen **Balken** auf derselben Skala wie Zeiger und Balkenanzeige,
-- die **Frequenz** dieses Minimums in MHz.
+- **HF:** 160 · 80 · 60 · 40 · 30 · 20 · 17 · 15 · 12 · **11** · 10 m – das 11-m-CB-Band
+  (26,965–27,405 MHz, Kanäle 1–40) ist mit dabei und gelb markiert.
+- **VHF / UHF:** alle Amateurfunkbänder von 6 m bis 3 GHz der eingestellten IARU-Region –
+  Region 1: 6 m · 4 m · 2 m · 70 cm · 23 cm · 13 cm; Region 2: 6 m · 2 m · 1,25 m · 70 cm ·
+  33 cm · 23 cm · 13 cm; Region 3: 6 m · 2 m · 70 cm · 23 cm · 13 cm.
 
-Ideal für Mehrbandantennen: Man sieht auf einen Blick, auf welchen Bändern die Antenne passt.
-**Ein Band antippen** öffnet es im HAM-Modus mit Kurve und Details. **HOLD** (oder mittlere
-Taste) hält die Messung an.
+Jedes Band wird reihum mit 21 Punkten gemessen; die Zeile zeigt das **tiefste SWR im Band**
+(blau bis 1,5, gelb bis 2, rot darüber), einen kurzen **Balken** und die **Frequenz** dieses
+Minimums. Ideal für Mehrbandantennen.
+
+**Ein Band antippen** öffnet es im HAM-Modus mit Kurve und Details. **BACK** führt von dort
+zurück zu MULTI, erst ein weiteres BACK ins Hauptmenü. **HOLD** (oder mittlere Taste) hält die
+Messung an. Die Wahl HF oder VHF/UHF bleibt gespeichert.
 
 ## 8. HAM – Amateurfunkbänder
 
@@ -197,9 +201,10 @@ Zuweisungen, die in den meisten Ländern der Region gelten; einzelne Länder wei
 | 4 m / 1,25 m | 4 m: 70,0–70,5 | 1,25 m: 222–225 | – |
 | 2 m | 144–146 | 144–148 | 144–148 |
 | 70 cm | 430–440 | 420–450 | 430–440 |
+| 33 cm | – | 902–928 | – |
 | 23 cm / 13 cm | gleich | gleich | gleich |
 
-(Frequenzen in MHz.) Region 1 und 2 haben 16 Bänder, Region 3 hat 15.
+(Frequenzen in MHz.) Region 1 hat 16 Bänder, Region 2 hat 17, Region 3 hat 15.
 
 ## 9. SWR-Anzeige: Zahl, Zeiger, Balken
 

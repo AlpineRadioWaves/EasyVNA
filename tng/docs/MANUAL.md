@@ -1,13 +1,13 @@
 # EasyVNA TNG – Manual
 
-**Version 0.2.0** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
+**Version 0.2.1** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG turns the NanoVNA-F V2 into an easy antenna analyzer with an LCARS-style interface:
 portrait 480 × 800, big values, tiles instead of nested menus, operated by touch or with the three
 keys. EasyVNA TNG is licensed under the GNU GPL v3.
 
-> **Version 0.2.0.** Version 0.1.4 was tested on a real NanoVNA-F V2 Rev.D; 0.2.0 adds the new
+> **Version 0.2.1.** Version 0.1.4 was tested on a real NanoVNA-F V2 Rev.D; 0.2.1 adds the new
 > MULTI, the SWR bar and calmer readings. The bootloader is never changed – the stock firmware
 > (`update.bin` from SYSJOINT) always gets you back.
 
@@ -63,7 +63,7 @@ The NanoVNA-F V2 has its own bootloader: it appears on the PC as a USB drive and
 
 ### By hand
 
-1. Download `EasyVNA-TNG-FV2-0.2.0.bin` and rename it to **`update.bin`**
+1. Download `EasyVNA-TNG-FV2-0.2.1.bin` and rename it to **`update.bin`**
    (on Windows, turn on file extensions first, otherwise you get `update.bin.bin`).
 2. Hold the middle key, connect USB, switch on.
 3. Copy `update.bin` to the drive, eject it, switch off and on.
@@ -146,20 +146,25 @@ to 2, red above), **Z** (R ± jX), **|Z|**, **RL** (return loss), **L or C** and
 
 Tapping the SWR value changes the [display](#9-swr-display-digits-needle-bar): digits → needle → bar. The value is averaged over several measurements and only changes on a real change – the digits do not dance.
 
-## 7. MULTI – all bands 160–6 m
+## 7. MULTI – all bands on one screen
 
-<img src="images/multi.png" width="200">
+<img src="images/multi.png" width="200"> <img src="images/multi_vhf.png" width="200">
 
-All HF bands and 6 m on one screen: 160 · 80 · 60 · 40 · 30 · 20 · 17 · 15 · 12 · 10 · 6 m
-(band edges of the chosen IARU region). Each band is measured in turn with 21 points; its row shows
+All bands on one screen, switched with the two buttons at the bottom:
 
-- the **lowest SWR in the band** (colour: blue up to 1.5, yellow up to 2, red above),
-- a short **bar** on the same scale as the needle and the bar display,
-- the **frequency** of that minimum in MHz.
+- **HF:** 160 · 80 · 60 · 40 · 30 · 20 · 17 · 15 · 12 · **11** · 10 m – the 11 m CB band
+  (26.965–27.405 MHz, channels 1–40) is included and marked yellow.
+- **VHF / UHF:** all amateur bands from 6 m to 3 GHz of the chosen IARU region –
+  region 1: 6 m · 4 m · 2 m · 70 cm · 23 cm · 13 cm; region 2: 6 m · 2 m · 1.25 m · 70 cm ·
+  33 cm · 23 cm · 13 cm; region 3: 6 m · 2 m · 70 cm · 23 cm · 13 cm.
 
-Ideal for multiband antennas: you see at a glance which bands the antenna matches.
-**Tap a band** to open it in HAM with the curve and details. **HOLD** (or the middle key) stops
-measuring.
+Each band is measured in turn with 21 points; its row shows the **lowest SWR in the band** (blue
+up to 1.5, yellow up to 2, red above), a short **bar** and the **frequency** of that minimum.
+Ideal for multiband antennas.
+
+**Tap a band** to open it in HAM with the curve and details. **BACK** returns from there to
+MULTI; only another BACK goes to the main menu. **HOLD** (or the middle key) stops measuring.
+The HF or VHF/UHF choice is remembered.
 
 ## 8. HAM – amateur bands
 
@@ -194,9 +199,10 @@ most countries of the region; some countries differ.
 | 4 m / 1.25 m | 4 m: 70.0–70.5 | 1.25 m: 222–225 | – |
 | 2 m | 144–146 | 144–148 | 144–148 |
 | 70 cm | 430–440 | 420–450 | 430–440 |
+| 33 cm | – | 902–928 | – |
 | 23 cm / 13 cm | same | same | same |
 
-(Frequencies in MHz.) Regions 1 and 2 have 16 bands, region 3 has 15.
+(Frequencies in MHz.) Region 1 has 16 bands, region 2 has 17, region 3 has 15.
 
 ## 9. SWR display: digits, needle, bar
 

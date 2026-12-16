@@ -2,9 +2,9 @@
 
 An LCARS-style firmware for the **SYSJOINT NanoVNA-F V2** (4.3" touch screen, 480 × 800, 50 kHz – 3 GHz), by OE4JHW.
 
-**Manual:** [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md) · PDF: [English](docs/EasyVNA_TNG_MANUAL_v0.2.0.pdf) · [Deutsch](docs/EasyVNA_TNG_HANDBUCH_v0.2.0.pdf)
+**Manual:** [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md) · PDF: [English](docs/EasyVNA_TNG_MANUAL_v0.2.1.pdf) · [Deutsch](docs/EasyVNA_TNG_HANDBUCH_v0.2.1.pdf)
 
-> **Version 0.2.0.** Version 0.1.4 was tested on a real NanoVNA-F V2 Rev.D; 0.2.0 adds the new MULTI, the SWR bar and calmer readings. The bootloader is never changed; SYSJOINT's stock firmware (`update.bin`) always gets you back.
+> **Version 0.2.1.** Version 0.1.4 was tested on a real NanoVNA-F V2 Rev.D; 0.2.1 adds the new MULTI, the SWR bar and calmer readings. The bootloader is never changed; SYSJOINT's stock firmware (`update.bin`) always gets you back.
 
 ![Screens of EasyVNA-TNG, drawn by the PC simulator](docs/screens.png)
 
@@ -15,7 +15,7 @@ Older units with a GigaDevice processor (Rev.C) have a different memory layout a
 
 ## Install
 
-1. Download `EasyVNA-TNG-FV2-0.2.0.bin` and rename it to **`update.bin`**. On Windows, turn on file extensions first so that you do not get `update.bin.bin`.
+1. Download `EasyVNA-TNG-FV2-0.2.1.bin` and rename it to **`update.bin`**. On Windows, turn on file extensions first so that you do not get `update.bin.bin`.
 2. Switch the unit off. Hold the **middle key**, connect USB and switch it on. A drive appears on the computer.
 3. Copy `update.bin` to the drive, wait until the copy has finished, eject the drive, then switch the unit off and on.
 4. The first time it starts, it asks you to tap three crosses to calibrate the touch screen.
@@ -23,7 +23,7 @@ Older units with a GigaDevice processor (Rev.C) have a different memory layout a
 The bootloader is never changed. To go back, do the same with SYSJOINT's stock `update.bin`.
 Settings and calibrations live in the second flash bank (0x08080000), away from the stock firmware's own data.
 
-## What it does (0.2.0)
+## What it does (0.2.1)
 
 | Screen | What you get |
 |---|---|
@@ -31,8 +31,8 @@ Settings and calibrations live in the second flash bank (0x08080000), away from 
 | First start | Asks for the IARU region (band edges in HAM: region 1, 2 or 3) and a ham callsign or CB skip; both have LATER and are asked again at the next start until chosen (HAM uses region 1 meanwhile) |
 | Main menu | Four pages (SWR, TOOLS, CABLE, EXTRA), tiles; **hold a tile 2 s = ★ favourite**, which starts directly after the boot screen |
 | SINGLE | One frequency, continuous: SWR, Z, \|Z\|, return loss, L or C, phase; step or type the frequency; tap the SWR to change the display: digits → needle → bar |
-| MULTI | All bands from 160 m to 6 m on one screen: lowest SWR per band, a short bar and the frequency of the minimum; tap a band to open it in HAM |
-| HAM | 15–16 bands from 160 m to 13 cm, edges of the chosen IARU region, ◀ ▶ or the BANDS picker: lowest SWR (tap it: digits → needle → bar; averaged over sweeps, so it does not jitter), its frequency, verdict (in band / below / above), SWR curve, Z, RL, SWR < 2 range; ZOOM, HOLD |
+| MULTI | All bands on one screen, HF (160–10 m with the 11 m CB band) or VHF/UHF (6 m–13 cm of the IARU region): lowest SWR per band, a short bar and the frequency of the minimum; tap a band to open it in HAM, BACK returns to MULTI |
+| HAM | 15–17 bands from 160 m to 13 cm, edges of the chosen IARU region, ◀ ▶ or the BANDS picker: lowest SWR (tap it: digits → needle → bar; averaged over sweeps, so it does not jitter), its frequency, verdict (in band / below / above), SWR curve, Z, RL, SWR < 2 range; ZOOM, HOLD |
 | FREE | Any range (typed in): SWR curve, Smith chart, R/X; marker by touch or keys, MARK jumps to the lowest SWR |
 | CALIB | Open / Short / Load wizard; one run calibrates three ranges at once (50 kHz–3 GHz, 50 kHz–60 MHz, 50–500 MHz), the best one is used automatically |
 | Themes | LCARS colour, black/white, white/black (THEME corner or Setup) |
@@ -51,7 +51,7 @@ Keys: left / right = the arrow buttons (or the next page in the main menu), midd
 ## Build
 
 ```
-make            # build/EasyVNA-TNG-FV2-0.2.0.bin (needs only arm-none-eabi-gcc)
+make            # build/EasyVNA-TNG-FV2-0.2.1.bin (needs only arm-none-eabi-gcc)
 make sim        # build/sim: draws every screen into PPM pictures on a PC
 make fonts      # regenerates fonts.c from fonts/*.woff (python3 + pillow)
 tools/mkmanual.sh   # docs/*.md -> PDF (pandoc + wkhtmltopdf)

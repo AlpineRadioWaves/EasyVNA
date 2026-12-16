@@ -142,7 +142,8 @@ static const band_t bands_r2[] = {
   {1800000, 2000000, "160 M"}, {3500000, 4000000, "80 M"}, {5351500, 5366500, "60 M"}, {7000000, 7300000, "40 M"},
   {10100000, 10150000, "30 M"}, {14000000, 14350000, "20 M"}, {18068000, 18168000, "17 M"}, {21000000, 21450000, "15 M"},
   {24890000, 24990000, "12 M"}, {28000000, 29700000, "10 M"}, {50000000, 54000000, "6 M"}, {144000000, 148000000, "2 M"},
-  {222000000, 225000000, "1.25 M"}, {420000000, 450000000, "70 CM"}, {1240000000, 1300000000, "23 CM"}, {2300000000u, 2450000000u, "13 CM"},
+  {222000000, 225000000, "1.25 M"}, {420000000, 450000000, "70 CM"}, {902000000, 928000000, "33 CM"}, {1240000000, 1300000000, "23 CM"},
+  {2300000000u, 2450000000u, "13 CM"},
 };
 static const band_t bands_r3[] = {
   {1800000, 2000000, "160 M"}, {3500000, 3900000, "80 M"}, {5351500, 5366500, "60 M"}, {7000000, 7200000, "40 M"},
@@ -253,7 +254,7 @@ static void tiles_for(int page, tile_t t[4]) {
   sc(usb, usb_configured() ? "CONNECTED" : "NO HOST");
   static char nb[24];
   { char *q = fmt_int(nb, nbands()); q = sc(q, " BANDS " S_DOT " R"); fmt_int(q, cfg.region ? cfg.region : 1); }
-  const tile_t swr[4] = {{"01-01", "1 FREQUENCY", "SINGLE", C_OR, FAV_SINGLE}, {"01-02", "160 " S_DASH " 6 M", "MULTI", C_LA, FAV_MULTI},
+  const tile_t swr[4] = {{"01-01", "1 FREQUENCY", "SINGLE", C_OR, FAV_SINGLE}, {"01-02", "ALL BANDS", "MULTI", C_LA, FAV_MULTI},
                          {"01-03", nb, "HAM", C_TA, FAV_HAM}, {"01-04", "ANY RANGE", "FREE", C_BL, FAV_FREE}};
   if (page == 0) { memcpy(t, swr, sizeof swr); return; }
   if (page == 1) {
@@ -804,8 +805,11 @@ static void swr_bar(float s) {
 static uint32_t ham_lo, ham_hi;
 static int ham_m = -1;                            /* point shown as the minimum (kept unless clearly beaten) */
 static float ham_shown = NAN;
+static const band_t *ham_custom;                 /* set: a band from MULTI that is not in the HAM list (11 m) */
+static bool ham_from_multi;                       /* BACK returns to MULTI */
+static const band_t *ham_band_now(void) { return ham_custom ? ham_custom : band(cfg.ham_band); }
 static void ham_range(void) {
-  const band_t *b = band(cfg.ham_band);
+  const band_t *b = ham_band_now();
   uint32_t span = b->hi - b->lo, m = ham_zoom ? span : span / 8;
   ham_lo = b->lo; ham_hi = b->hi;
   uint32_t f0 = b->lo > m + FREQ_MIN ? b->lo - m : FREQ_MIN, f1 = b->hi + m;
@@ -813,13 +817,13 @@ static void ham_range(void) {
   sweep_smooth(0.35f);
   ham_m = -1; ham_shown = NAN;
 }
-static void start_ham(void) { ham_range(); sweep_pause(false); go(S_HAM); }
+static void start_ham(void) { ham_custom = 0; ham_from_multi = false; ham_range(); sweep_pause(false); go(S_HAM); }
 static void ham_draw_full(void) {
   static const side_t side[5] = {{"BACK", C_RE, 0}, {"<", C_PE, 0}, {">", C_PE, 0}, {"ZOOM", C_LA, 0}, {"HOLD", C_BL, 0}};
   frame_role = C_TA;
   frame("HAM", "ANALYSIS " S_DOT " 02-0740", side, sweep_paused() ? 4 : (ham_zoom ? 3 : -1), 0);
   char b[40], *p;
-  p = sc(b, "BAND "); sc(p, band(cfg.ham_band)->name);
+  p = sc(b, "BAND "); sc(p, ham_band_now()->name);
   txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, b);
   gfx_rbox(344, 66, 120, 42, 21, 21, 21, 21, A(C_TA));
   txt_on(404, 76, &f_23, 3, ON(), A(C_TA), AL_CENTER, "BANDS");
@@ -898,9 +902,9 @@ static void bands_draw(void) {
   for (int i = 0; i < nbands(); i++) {
     int col = i % 4, row = i / 4, x = 100 + col * 93, y = 120 + row * 112;
     const band_t *bd = band(i);
-    uint16_t c = A(roles[row]);
+    uint16_t c = A(roles[row % 4]);
     gfx_rbox(x, y, 85, 104, 0, 0, 20, 0, c);
-    if (i == cfg.ham_band % nbands()) gfx_rframe(x, y, 85, 104, 0, 0, 20, 0, 4, T->outline ? LINE() : RGB(255, 255, 255));
+    if (!ham_custom && i == cfg.ham_band % nbands()) gfx_rframe(x, y, 85, 104, 0, 0, 20, 0, 4, T->outline ? LINE() : RGB(255, 255, 255));
     txt_on(x + 77, y + 50, &f_27, 1, ON(), c, AL_RIGHT, bd->name);
     fmt_mhz(b, bd->lo, bd->lo >= 1000000000u ? 0 : 3);
     txt_on(x + 8, y + 10, &f_14, 0, ON(), c, AL_LEFT, b);
@@ -969,21 +973,35 @@ static void single_draw_data(bool values) {
   txt(464, 740, &f_20, 1, TX(C_PE), AL_RIGHT, cal_any() ? "CONTINUOUS " S_DOT " CAL ON" : "CONTINUOUS " S_DOT " NO CAL");
 }
 
-/* ================================================================== MULTI: every band from 160 m to 6 m */
-#define MB 11                                     /* 160 80 60 40 30 20 17 15 12 10 6 m: the first 11 in every region */
+/* ================================================================== MULTI: all bands on one screen, HF or VHF/UHF */
+#define MB_MAX 12
 #define MB_PTS 21
-static float mb_swr[MB];
-static uint32_t mb_f[MB];
+static const band_t cb11 = {26965000, 27405000, "11 M"};   /* CB, CEPT channels 1-40 */
+static const band_t *mb_list[MB_MAX];
+static int mb_n;
+static float mb_swr[MB_MAX], mb_shown[MB_MAX];
+static uint32_t mb_f[MB_MAX];
 static int mb_i;
-static void start_multi(void) {
-  for (int i = 0; i < MB; i++) { mb_swr[i] = NAN; mb_f[i] = 0; }
-  mb_i = 0;
-  sweep_pause(false);
-  go(S_MULTI);
+/* HF: the region's bands below 30 MHz with 11 m before 10 m; VHF/UHF: its bands from 6 m up */
+static void multi_list(void) {
+  mb_n = 0;
+  for (int k = 0; k < nbands() && mb_n < MB_MAX; k++) {
+    const band_t *b = band(k);
+    bool hf = b->lo < 30000000u;
+    if (hf != !cfg.multi_vhf) continue;
+    if (hf && b->lo == 28000000u && mb_n < MB_MAX) mb_list[mb_n++] = &cb11;
+    mb_list[mb_n++] = b;
+  }
 }
+static void multi_reset(void) {
+  multi_list();
+  for (int i = 0; i < MB_MAX; i++) { mb_swr[i] = NAN; mb_f[i] = 0; }
+  mb_i = 0;
+}
+static void start_multi(void) { multi_reset(); sweep_pause(false); go(S_MULTI); }
 static void multi_measure(int i) {
   static gam_t g[MB_PTS];
-  const band_t *bd = band(i);
+  const band_t *bd = mb_list[i];
   measure_block(bd->lo, bd->hi, MB_PTS, g);
   int m = 0;
   for (int k = 1; k < MB_PTS; k++) if (g_swr(g[k]) < g_swr(g[m])) m = k;
@@ -991,43 +1009,53 @@ static void multi_measure(int i) {
   uint32_t f = bd->lo + (uint32_t)((uint64_t)(bd->hi - bd->lo) * (uint32_t)m / (MB_PTS - 1));
   if (isnan(mb_swr[i]) || isinf(s) || isinf(mb_swr[i])) mb_swr[i] = s;
   else mb_swr[i] += (s - mb_swr[i]) * 0.4f;
-  if (!mb_f[i] || s < mb_swr[i] * 0.99f || f == mb_f[i]) mb_f[i] = f;
-  else if (fabsf((float)f - (float)mb_f[i]) > (float)(bd->hi - bd->lo) * 0.15f) mb_f[i] = f;
+  if (!mb_f[i] || s < mb_swr[i] * 0.99f || fabsf((float)f - (float)mb_f[i]) > (float)(bd->hi - bd->lo) * 0.15f) mb_f[i] = f;
 }
-static float mb_shown[MB];
+#define MB_Y0 112
+#define MB_DY 50
 static void multi_row(int i, bool full) {
   static const uint8_t roles[4] = {C_OR, C_PE, C_LA, C_BL};
-  int y = 112 + i * 56;
+  int y = MB_Y0 + i * MB_DY;
   char b[24];
   if (full) {
-    uint16_t c = A(roles[i % 4]);
-    gfx_rbox(100, y, 96, 52, 26, 0, 0, 26, c);
-    txt_on(186, y + 14, &f_23, 2, ON(), c, AL_RIGHT, band(i)->name);
-    hit(100, y, 364, 52, H_KEY0 + i);
+    uint16_t c = A(mb_list[i] == &cb11 ? C_TA : roles[i % 4]);
+    gfx_rbox(100, y, 96, 46, 23, 0, 0, 23, c);
+    txt_on(186, y + 12, &f_23, 2, ON(), c, AL_RIGHT, mb_list[i]->name);
+    hit(100, y, 364, 46, H_KEY0 + i);
     mb_shown[i] = NAN;
   }
   float s = mb_swr[i];
   if (!isnan(s)) s = steady(&mb_shown[i], s);
-  fill(204, y, 260, 52, BG());
-  if (isnan(s)) { txt(212, y + 14, &f_23, 1, TX(C_DIM) == BG() ? TX(C_PE) : TX(C_PE), AL_LEFT, "--"); return; }
+  fill(204, y, 260, 46, BG());
+  if (isnan(s)) { txt(212, y + 12, &f_23, 1, TX(C_PE), AL_LEFT, "--"); return; }
   int role = s <= 1.5f ? C_LA : s <= 2 ? C_TA : C_RE;
   fmt_swr(b, s);
-  txt(212, y + 11, &f_34, 1, TX(role), AL_LEFT, b);
-  /* a short bar on the needle's scale */
+  txt(212, y + 8, &f_34, 1, TX(role), AL_LEFT, b);
   float rho = isinf(s) ? 1 : (s - 1) / (s + 1);
   int w = (int)(rho * 96);
-  fill(296, y + 20, w, 12, A(role));
-  fill(296 + w, y + 20, 96 - w, 12, T->outline ? gfx_blend(T->line, T->bg, 3) : gfx_blend(A(role), T->bg, 3));
+  fill(296, y + 17, w, 12, A(role));
+  fill(296 + w, y + 17, 96 - w, 12, T->outline ? gfx_blend(T->line, T->bg, 3) : gfx_blend(A(role), T->bg, 3));
   fmt_mhz(b, mb_f[i], mb_f[i] >= 100000000u ? 1 : 3);
-  txt(464, y + 18, &f_20, 1, TX(C_PE), AL_RIGHT, b);
+  txt(464, y + 15, &f_20, 1, TX(C_PE), AL_RIGHT, b);
 }
 static void multi_draw_full(void) {
   static const side_t side[5] = {{"BACK", C_RE, 0}, {"HOLD", C_BL, 0}, {0, C_PE, 0}, {0, C_PE, 0}, {0, C_PE, 0}};
   frame_role = C_LA;
   char foot[32], *p = sc(foot, "TAP A BAND = HAM " S_DOT " R"); fmt_int(p, cfg.region ? cfg.region : 1);
   frame("MULTI", "ALL BANDS " S_DOT " 01-0011", side, sweep_paused() ? 1 : -1, foot);
-  txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, "160 " S_DASH " 6 M " S_DOT " LOWEST SWR");
-  for (int i = 0; i < MB; i++) multi_row(i, true);
+  if (!mb_n) multi_list();
+  p = sc(foot, mb_list[0]->name); p = sc(p, " " S_DASH " "); p = sc(p, mb_list[mb_n - 1]->name); sc(p, " " S_DOT " LOWEST SWR");
+  txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, foot);
+  for (int i = 0; i < mb_n; i++) multi_row(i, true);
+  /* HF / VHF-UHF */
+  for (int k = 0; k < 2; k++) {
+    int x = k ? 286 : 100, on = k == (cfg.multi_vhf ? 1 : 0);
+    uint16_t bg = on ? A(k ? C_BL : C_OR) : (T->outline ? BG() : A(C_DIM));
+    gfx_rbox(x, 676, 178, 48, k ? 0 : 24, k ? 24 : 0, k ? 24 : 0, k ? 0 : 24, bg);
+    if (!on && T->outline) gfx_rframe(x, 676, 178, 48, k ? 0 : 24, k ? 24 : 0, k ? 24 : 0, k ? 0 : 24, 2, LINE());
+    txt_on(x + 89, 690, &f_23, 2, on ? ON() : TX(C_PE), bg, AL_CENTER, k ? "VHF / UHF" : "HF");
+    hit(x, 676, 178, 48, H_OPT0 + k);
+  }
 }
 
 /* ================================================================== FREE */
@@ -1340,18 +1368,36 @@ static void action(int id, bool hold) {
   case S_MULTI:
     if (id == H_SIDE0) go(S_MAIN);
     else if (id == H_SIDE0 + 1) { sweep_pause(!sweep_paused()); need_full = true; }
-    else if (id >= H_KEY0 && id < H_KEY0 + MB) { cfg.ham_band = (uint8_t)(id - H_KEY0); cfg_save(); start_ham(); }
+    else if (id == H_OPT0 || id == H_OPT1) {
+      if (cfg.multi_vhf != (id == H_OPT1)) { cfg.multi_vhf = id == H_OPT1; cfg_save(); multi_reset(); need_full = true; }
+    } else if (id >= H_KEY0 && id < H_KEY0 + mb_n) {
+      const band_t *bd = mb_list[id - H_KEY0];
+      ham_custom = 0;
+      if (bd == &cb11) ham_custom = bd;
+      else for (int k = 0; k < nbands(); k++) if (band(k) == bd) cfg.ham_band = (uint8_t)k;
+      cfg_save();
+      ham_from_multi = true; ham_range(); sweep_pause(false); go(S_HAM);
+    }
     break;
   case S_BANDS:
     if (id == H_SIDE0) { scr = S_HAM; need_full = true; }
-    else if (id >= H_KEY0 && id < H_KEY0 + nbands()) { cfg.ham_band = (uint8_t)(id - H_KEY0); cfg_save(); ham_range(); scr = S_HAM; need_full = true; }
+    else if (id >= H_KEY0 && id < H_KEY0 + nbands()) { cfg.ham_band = (uint8_t)(id - H_KEY0); ham_custom = 0; cfg_save(); ham_range(); scr = S_HAM; need_full = true; }
     break;
   case S_HAM:
     if (id == H_BANDS) { scr = S_BANDS; need_full = true; break; }
     if (id == H_SWRVAL) { cfg.swr_view = (uint8_t)((cfg.swr_view + 1) % 3); cfg_save(); need_full = true; break; }
-    if (id == H_SIDE0) go(S_MAIN);
-    else if (id == H_SIDE0 + 1) { cfg.ham_band = (uint8_t)((cfg.ham_band + nbands() - 1) % nbands()); ham_range(); need_full = true; }
-    else if (id == H_SIDE0 + 2) { cfg.ham_band = (uint8_t)((cfg.ham_band + 1) % nbands()); ham_range(); need_full = true; }
+    if (id == H_SIDE0) {
+      if (ham_from_multi) { ham_from_multi = false; ham_custom = 0; sweep_pause(false); scr = S_MULTI; need_full = true; }
+      else go(S_MAIN);
+    }
+    else if (id == H_SIDE0 + 1 || id == H_SIDE0 + 2) {
+      bool up = id == H_SIDE0 + 2;
+      if (ham_custom) {                          /* 11 m: its neighbours are 12 m and 10 m */
+        for (int k = 0; k < nbands(); k++) if (band(k)->lo == (up ? 28000000u : 24890000u)) cfg.ham_band = (uint8_t)k;
+        ham_custom = 0;
+      } else cfg.ham_band = (uint8_t)((cfg.ham_band + (up ? 1 : nbands() - 1)) % nbands());
+      ham_range(); need_full = true;
+    }
     else if (id == H_SIDE0 + 3) { ham_zoom ^= 1; ham_range(); need_full = true; }
     else if (id == H_SIDE0 + 4) { sweep_pause(!sweep_paused()); need_full = true; }
     break;
@@ -1487,7 +1533,7 @@ void ui_task(void) {
     if (!sweep_paused()) {
       multi_measure(mb_i);
       multi_row(mb_i, false);
-      mb_i = (mb_i + 1) % MB;
+      mb_i = (mb_i + 1) % (mb_n ? mb_n : 1);
     }
     break;
   }

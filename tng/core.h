@@ -8,7 +8,7 @@
 #include "board/hw.h"
 #include "board/rf.h"
 
-#define TNG_VERSION "0.2.0"
+#define TNG_VERSION "0.2.1"
 #define TNG_VERSION_SHORT "V 0.2"
 
 #define FREQ_MIN 50000u
@@ -27,7 +27,7 @@ typedef struct {
   uint32_t single_f;
   uint32_t multi_f[5];
   uint32_t free_f0, free_f1;
-  uint8_t  touch_ok, swr_view, _s[2];                /* SWR in HAM and SINGLE: 0 digits, 1 needle meter, 2 bar */
+  uint8_t  touch_ok, swr_view, multi_vhf, _s;                /* SWR in HAM and SINGLE: 0 digits, 1 needle meter, 2 bar */
   int32_t  touch[5];
   uint32_t checksum;
 } config_t;

@@ -171,6 +171,10 @@ int main(int argc, char **argv) {
   tap(282, 300); run_ms(1500); shot("single");
   side(0);
   tile(1); run_ms(6000); shot("multi");
+  tap(375, 700); run_ms(4000); shot("multi_vhf");
+  tap(188, 700); run_ms(500);
+  tap(250, 112 + 9 * 50 + 20); run_ms(2500); shot("multi_to_ham_11m");
+  side(0); run_ms(300); shot("multi_back");
   side(0);
   side(1); run_ms(200); shot("main_tools");
   tile(0); run_ms(200); shot("cal_start");
