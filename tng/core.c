@@ -283,7 +283,10 @@ static gam_t apply_terms(gam_t m, float c[3][2]) {
 
 /* ------------------------------------------------------------------ the receiver */
 #define NSAMP_SWEEP 900u
-#define NSAMP_CAL   3000u
+#define CAL_AVG     3u   /* calibration: 3 readings with exactly the sweep's timing, averaged. Reference and
+                            port are read one after the other, so a few hertz between the 150 kHz IF and
+                            the ADC clock turn the phase by an amount that grows with the reading length;
+                            with the same length in calibration and measurement it cancels out. */
 static gam_t raw_point(uint32_t f, uint32_t nsamp) {
   rf_set_freq(f);
   cf_t g;
@@ -382,7 +385,7 @@ int s21_normalise(int which, uint32_t f0, uint32_t f1, void (*progress)(int pct)
   for (int i = 0; i < w.n; i++) {
     uint32_t f = w.f0 + (uint32_t)((uint64_t)(w.f1 - w.f0) * (uint32_t)i / (uint32_t)(w.n - 1));
     gam_t s = {0, 0};
-    for (int k = 0; k < 2; k++) { gam_t g = s21_raw(f, NSAMP_CAL); s.re += g.re / 2; s.im += g.im / 2; }
+    for (unsigned k = 0; k < CAL_AVG; k++) { gam_t g = s21_raw(f, NSAMP_SWEEP); s.re += g.re / CAL_AVG; s.im += g.im / CAL_AVG; }
     if (which == 0) { w.thru[i][0] = s.re; w.thru[i][1] = s.im; } else { w.iso[i][0] = s.re; w.iso[i][1] = s.im; }
     if (progress && (i % 10) == 0) progress(i * 100 / w.n);
     idle_hook();
@@ -461,7 +464,8 @@ void cal_measure(int std, void (*progress)(int pct)) {
   for (int s = 0; s < CAL_SLOTS; s++)
     for (int i = 0; i < POINTS_MAX; i++) {
       uint32_t f = cal_lo[s] + (uint32_t)((uint64_t)(cal_hi[s] - cal_lo[s]) * (uint32_t)i / (POINTS_MAX - 1));
-      gam_t g = raw_point(f, NSAMP_CAL);
+      gam_t g = {0, 0};
+      for (unsigned k = 0; k < CAL_AVG; k++) { gam_t r = raw_point(f, NSAMP_SWEEP); g.re += r.re / CAL_AVG; g.im += r.im / CAL_AVG; }
       cal_raw[std][s][i][0] = g.re; cal_raw[std][s][i][1] = g.im;
       idle_hook();
       if (progress && (++done % 20) == 0) progress(done * 100 / total);
