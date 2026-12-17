@@ -57,7 +57,7 @@ static uint32_t toast_until;
 static char toast_txt[40];
 
 void ui_request_redraw(void) { need_full = true; }
-static void go(int s) { if (s != scr) { scr_prev = scr; scr = s; alarm_stop(); } need_full = true; }
+static void go(int s) { if (s != scr) { scr_prev = scr; scr = s; alarm_leave(); } need_full = true; }
 
 /* ------------------------------------------------------------------ text helpers */
 static char *sc(char *d, const char *s) { while (*s) *d++ = *s++; *d = 0; return d; }
@@ -610,6 +610,7 @@ static void setup_draw(void) {
     char n[24]; char *p = sc(b, S_STAR " "); sc(p, cfg.fav ? fav_name(n) : "NONE");
     option_row(100, 220, 364, 84, C_TA, b, cfg.fav ? "TAP TO CLEAR" : "HOLD A TILE 2 S TO SET", H_OPT1);
     option_row(100, 316, 364, 84, C_LA, "ASK AT START", "FORGET CALLSIGN / SKIP", H_OPT2);
+    option_row(100, 412, 364, 84, C_BL, start_sound_on() ? "START SOUND ON" : "START SOUND OFF", "THE FANFARE AT SWITCH-ON " S_DOT " TAP TO CHANGE", H_OPT3);
   } else {
     txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "INFO");
     int y = 124;
@@ -1935,6 +1936,7 @@ void ui_init(void) {
   sweep_set(1000000, 30000000, 101);
   sweep_pause(true);
   ui_t0 = now_ms();
+  if (start_sound_on()) start_fanfare();
   if (cfg.splash) { scr = S_SPLASH; splash_t0 = now_ms(); }
   else after_splash();
   need_full = true;
@@ -2024,6 +2026,7 @@ static void action(int id, bool hold) {
       if (id == H_OPT0) cfg.splash ^= 1;
       else if (id == H_OPT1) cfg.fav = FAV_NONE;
       else if (id == H_OPT2) { cfg.call[0] = 0; asked_this_boot = false; }
+      else if (id == H_OPT3) { start_sound_toggle(); if (start_sound_on()) start_fanfare(); need_full = true; break; }
       cfg_save(); need_full = true;
     }
     break;

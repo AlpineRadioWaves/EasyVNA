@@ -106,7 +106,7 @@ int calage_temp_delta(void) {
 /* Settings in their own sector, so nothing else changes layout: which modes beep (stored as "off"
    flags, so an empty record means all on) and the SWR limit (stored + 1, 0 = 3.0). */
 #define PREFS_ADDR (FLASH2_BASE + 0xA000u)
-typedef struct { uint32_t magic; uint8_t alarm_off[3], limit; uint32_t checksum; } prefs_t;
+typedef struct { uint32_t magic; uint8_t alarm_off[3], limit, start_off, _r[3]; uint32_t checksum; } prefs_t;
 static prefs_t prefs;
 const float alarm_limits[ALARM_LIMITS] = {1.5f, 2.0f, 2.5f, 3.0f, 4.0f};
 static void prefs_save(void) {
@@ -125,6 +125,20 @@ void alarm_toggle(int mode) {
   prefs.alarm_off[mode] ^= 1; prefs_save();
   if (!alarm_on(mode)) alarm_stop();
 }
+bool start_sound_on(void) { return !prefs.start_off; }
+void start_sound_toggle(void) { prefs.start_off ^= 1; prefs_save(); }
+/* the start-up fanfare (EasyVNA's own): three rising notes, a short step, then a long last note
+   that shimmers a little (alternating a few hertz apart) */
+void start_fanfare(void) {
+  static const uint16_t f[] = {
+    1319, 110, 0, 30,                  /* E6 */
+    1760, 110, 0, 30,                  /* A6 */
+    2349, 170, 0, 50,                  /* D7 */
+    2093, 90, 0, 20,                   /* C7, a short step back */
+    2637, 70, 2600, 70, 2637, 70, 2600, 70, 2637, 70, 2600, 70, 2637, 140   /* E7, long */
+  };
+  alarm_play(f, (int)(sizeof f / sizeof f[0] / 2));
+}
 int alarm_limit_idx(void) { return prefs.limit ? (prefs.limit - 1) % ALARM_LIMITS : 3; }
 float alarm_limit(void) { return alarm_limits[alarm_limit_idx()]; }
 void alarm_set_limit_idx(int i) { prefs.limit = (uint8_t)(i % ALARM_LIMITS + 1); prefs_save(); }
@@ -132,19 +146,21 @@ void alarm_set_limit_idx(int i) { prefs.limit = (uint8_t)(i % ALARM_LIMITS + 1);
 /* the beeper: a short beep every second while the fed SWR is above the limit; higher pitch the
    worse it is. A tune (a few tones) plays once. */
 typedef struct { uint16_t hz, ms; } tone_t;
-static tone_t tune[8];
+static tone_t tune[24];
 static int tune_n, tune_i;
 static uint32_t tune_t, al_seen, al_next;
 static float al_swr;
 static int al_mode = -1;
 void alarm_play(const uint16_t *hz_ms, int n) {
-  if (n > 8) n = 8;
+  if (n > 24) n = 24;
   for (int i = 0; i < n; i++) { tune[i].hz = hz_ms[2 * i]; tune[i].ms = hz_ms[2 * i + 1]; }
   tune_n = n; tune_i = 0; tune_t = now_ms() + tune[0].ms;
   buzzer_tone(tune[0].hz);
 }
 void alarm_feed(int mode, float swr) { al_mode = mode; al_swr = swr; al_seen = now_ms(); }
 void alarm_stop(void) { al_seen = 0; al_mode = -1; tune_n = 0; buzzer_tone(0); }
+/* leaving a screen: the SWR beeping ends, a tune (the fanfare) plays on */
+void alarm_leave(void) { al_seen = 0; al_mode = -1; if (!tune_n) buzzer_tone(0); }
 void alarm_tick(void) {
   uint32_t now = now_ms();
   if (tune_n) {

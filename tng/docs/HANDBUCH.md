@@ -1,6 +1,6 @@
 # EasyVNA TNG – Handbuch
 
-**Version 0.4.0** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
+**Version 0.4.1** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG macht aus dem NanoVNA-F V2 einen einfach bedienbaren Antennenanalysator mit
@@ -8,9 +8,9 @@ einer Oberfläche im LCARS-Stil: Hochformat 480 × 800, große Werte, Kacheln st
 verschachtelter Menüs, bedienbar per Touch oder mit den drei Tasten. EasyVNA TNG steht unter
 der GNU GPL v3.
 
-> **Version 0.4.0.** Version 0.3.1 wurde auf einem echten NanoVNA-F V2 Rev.D getestet, auch die S21-Messung
+> **Version 0.4.1.** Version 0.3.1 wurde auf einem echten NanoVNA-F V2 Rev.D getestet, auch die S21-Messung
 > und die Erinnerung ans Kalibrieren (nur der Bildschirm-Spiegel der Web App ist noch in Arbeit).
-> Neu in 0.4.0 ist der SWR-Warnton – am Gerät noch nicht geprüft. Der
+> Neu in 0.4.x sind der SWR-Warnton und eine Start-Fanfare – am Gerät noch nicht geprüft. Der
 > Test-Build für Rev.C ist weiterhin ungetestet. Der Bootloader wird nie verändert –
 > mit der Original-Firmware (`update.bin` von SYSJOINT) kommst du jederzeit zurück.
 
@@ -77,7 +77,7 @@ Datei `update.bin` übernimmt. **Der Bootloader selbst wird nie verändert.**
 
 ### Von Hand
 
-1. `EasyVNA-TNG-FV2-0.4.0.bin` herunterladen und in **`update.bin`** umbenennen
+1. `EasyVNA-TNG-FV2-0.4.1.bin` herunterladen und in **`update.bin`** umbenennen
    (unter Windows zuerst die Dateiendungen einblenden, sonst entsteht `update.bin.bin`).
 2. Mittlere Taste halten, USB anstecken, einschalten.
 3. `update.bin` auf das Laufwerk kopieren, auswerfen, aus- und einschalten.
@@ -405,7 +405,7 @@ Erlaubt sind 50 kHz bis 3000 MHz.
 | **IARU** | IARU-Region 1, 2 oder 3 (Bandgrenzen in HAM) |
 | **SCREEN** | Farbschema · **ROTATE 180°** (Bild und Touch drehen) · **TOUCH** (Touch neu kalibrieren, 3 Ziele) · **SWR ALARM ABOVE** (Grenze für den Warnton) |
 | **INFO** | Version, Gerät, Display-ID, Akku, Kalibrierstatus, USB, Lizenzen |
-| **BOOT** | Splash ein/aus · Favorit (antippen löscht) · ASK AT START (Rufzeichen vergessen, beim nächsten Start neu fragen) |
+| **BOOT** | Splash ein/aus · Favorit (antippen löscht) · ASK AT START (Rufzeichen vergessen, beim nächsten Start neu fragen) · **START SOUND** (eigene kurze Fanfare beim Einschalten, ein/aus) |
 
 **INFO** (SETUP → INFO, unterster Knopf der Seitenleiste): Version, Gerät, Display-ID, Akku, Kalibrierstatus, USB.
 
