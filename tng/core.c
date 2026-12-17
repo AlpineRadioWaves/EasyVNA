@@ -29,7 +29,11 @@ static inline const void *fptr(uint32_t a) { return (const void *)(uintptr_t)a; 
 #define SLOT_ADDR(i) (FLASH2_BASE + 0x1000u + (uint32_t)(i) * 0x2000u)
 
 config_t cfg;
+#ifdef DT_FV2_REVC
+const uint16_t points_list[3] = {51, 76, 101};
+#else
 const uint16_t points_list[3] = {51, 101, 201};
+#endif
 
 static uint32_t checksum(const void *p, uint32_t len) {
   const uint32_t *w = (const uint32_t *)p;

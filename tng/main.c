@@ -22,6 +22,11 @@ static void stop(const char *a, const char *b) {
   for (;;) delay_ms(100);
 }
 
+#ifdef DT_FV2_REVC
+/* Rev.C test build: a crash shows a screen instead of hanging (startup.c jumps here) */
+void fault_show(void) { stop("FIRMWARE FAULT", "REV.C TEST BUILD " S_DASH " PLEASE REPORT WHAT YOU DID"); }
+#endif
+
 int main(void) {
   __asm volatile ("cpsid i");
   for (int n = 0; n < 3; n++) { NVIC_ICER(n) = 0xFFFFFFFF; NVIC_ICPR(n) = 0xFFFFFFFF; }

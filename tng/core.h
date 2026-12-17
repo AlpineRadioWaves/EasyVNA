@@ -13,7 +13,11 @@
 
 #define FREQ_MIN 50000u
 #define FREQ_MAX 3000000000u
+#ifdef DT_FV2_REVC
+#define POINTS_MAX 101                   /* Rev.C has 64 KB of RAM */
+#else
 #define POINTS_MAX 201
+#endif
 
 /* ---- settings ---- */
 enum { FAV_NONE = 0, FAV_SINGLE, FAV_MULTI, FAV_HAM, FAV_FREE, FAV_CAL, FAV_ASSIST };

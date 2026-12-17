@@ -255,7 +255,11 @@ static void tiles_for(int page, tile_t t[4]) {
   char *p = fmt_int(pts, points_list[cfg.points % 3]); sc(p, " PTS");
   sc(thm, cfg.theme == 0 ? "LCARS COLOR" : cfg.theme == 1 ? "BLACK/WHITE" : "WHITE/BLACK");
   sc(spl, cfg.splash ? "ON" : "OFF");
+#ifdef DT_FV2_REVC
+  sc(usb, "NOT IN REV.C TEST");
+#else
   sc(usb, usb_configured() ? "CONNECTED" : "NO HOST");
+#endif
   static char nb[24];
   { char *q = fmt_int(nb, nbands()); q = sc(q, " BANDS " S_DOT " R"); fmt_int(q, cfg.region ? cfg.region : 1); }
   const tile_t swr[4] = {{"01-01", "1 FREQUENCY", "SINGLE", C_OR, FAV_SINGLE}, {"01-02", "ALL BANDS", "MULTI", C_LA, FAV_MULTI},
@@ -593,7 +597,11 @@ static void setup_draw(void) {
     int y = 124;
     txt(100, y, &f_34, 3, TX(C_OR), AL_LEFT, "EASYVNA-TNG " TNG_VERSION); y += 50;
     txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, "FIRMWARE BY OE4JHW"); y += 30;
+#ifdef DT_FV2_REVC
+    txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, "NANOVNA-F V2 REV.C " S_DOT " GD32F103 " S_DOT " TEST BUILD"); y += 30;
+#else
     txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, "NANOVNA-F V2 " S_DOT " AT32F403A " S_DOT " 480 X 800"); y += 30;
+#endif
     char *p = sc(b, "SCREEN ID ");
     p = fmt_hex(p, lcd_id[0], 2); *p++ = ' '; p = fmt_hex(p, lcd_id[1], 2); *p++ = ' '; fmt_hex(p, lcd_id[2], 2);
     txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, b); y += 30;
@@ -603,7 +611,11 @@ static void setup_draw(void) {
     p = sc(b, "CAL  FULL "); p = sc(p, ca & 1 ? "OK" : "--"); p = sc(p, "  HF "); p = sc(p, ca & 2 ? "OK" : "--");
     p = sc(p, "  VHF/UHF "); sc(p, ca & 4 ? "OK" : "--");
     txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, b); y += 30;
+#ifdef DT_FV2_REVC
+    txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, "USB " S_DASH " NOT IN THE REV.C TEST BUILD"); y += 44;
+#else
     txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, usb_configured() ? "USB CONNECTED" : "USB " S_DASH " NO HOST"); y += 44;
+#endif
     txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "CAL MATHS: NANOVNA-D BY DISLORD, EDY555"); y += 28;
     txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "FONT: ANTONIO (SIL OFL 1.1)"); y += 28;
     txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "LICENSE: GPL V3 OR LATER");
@@ -1265,7 +1277,7 @@ static const struct { uint8_t vf; const char *name; } vfs[] = {
   {66, "RG58 " S_DOT " RG213 " S_DOT " RG174"}, {79, "H155 " S_DOT " RG8X"}, {83, "AIRCELL 7 " S_DOT " H2000"},
   {85, "LMR400 " S_DOT " AIRCOM"}, {86, "ECOFLEX 10 / 15"}, {100, "AIR " S_DOT " ELECTRICAL LENGTH"}};
 #define NVF ((int)(sizeof vfs / sizeof vfs[0]))
-#define CB_N 201
+#define CB_N POINTS_MAX
 #define DTF_N 241
 static int cb_mode, cb_state;                /* mode 0 length, 1 loss, 2 Z0, 3 faults */
 static bool cb_busy;

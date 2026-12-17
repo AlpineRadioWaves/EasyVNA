@@ -192,11 +192,24 @@ int gfx_text_w(const dt_font_t *f, int sp, const char *s) {
   return n ? w - sp : 0;
 }
 
-/* one band of alpha values, so neighbouring letters can overlap */
+/* one band of alpha values, so neighbouring letters can overlap (Rev.C, short of RAM: two a byte) */
 #define ABUF (LCD_W * 72)
+#ifdef DT_FV2_REVC
+static uint8_t abuf[ABUF / 2];
+static inline int ab_get(int i) { return (abuf[i >> 1] >> ((i & 1) * 4)) & 15; }
+static inline void ab_max(int i, int a) {
+  if (a > ab_get(i)) abuf[i >> 1] = (uint8_t)(i & 1 ? (abuf[i >> 1] & 0x0F) | (a << 4) : (abuf[i >> 1] & 0xF0) | a);
+}
+#define AB_CLEAR(n) memset(abuf, 0, (size_t)((n) + 1) / 2)
+#else
 static uint8_t abuf[ABUF];
+static inline int ab_get(int i) { return abuf[i]; }
+static inline void ab_max(int i, int a) { if (a > abuf[i]) abuf[i] = (uint8_t)a; }
+#define AB_CLEAR(n) memset(abuf, 0, (size_t)(n))
+#endif
 
-static void glyph_alpha(const dt_font_t *f, const dt_glyph_t *g, uint8_t *dst, int stride) {
+/* one glyph into a plain byte buffer (letters on a circle) */
+static void glyph_bytes(const dt_font_t *f, const dt_glyph_t *g, uint8_t *dst, int stride) {
   const uint8_t *d = f->bits + g->off;
   int n = g->w * g->h;
   for (int pos = 0; pos < n;) {
@@ -206,6 +219,15 @@ static void glyph_alpha(const dt_font_t *f, const dt_glyph_t *g, uint8_t *dst, i
       uint8_t *t = &dst[(pos / g->w) * stride + pos % g->w];
       if (a > *t) *t = (uint8_t)a;
     }
+  }
+}
+static void glyph_alpha(const dt_font_t *f, const dt_glyph_t *g, int base, int stride) {
+  const uint8_t *d = f->bits + g->off;
+  int n = g->w * g->h;
+  for (int pos = 0; pos < n;) {
+    uint8_t v = *d++;
+    int a = v >> 4, run = (v & 15) + 1;
+    for (int k = 0; k < run && pos < n; k++, pos++) ab_max(base + (pos / g->w) * stride + pos % g->w, a);
   }
 }
 
@@ -227,12 +249,12 @@ void gfx_text(int x, int y, const dt_font_t *f, int sp, uint16_t fg, uint16_t bg
   if (rgt <= lft || bot <= top) return;
   int bw = rgt - lft, bh = bot - top;
   if (bw * bh > ABUF) return;
-  memset(abuf, 0, (size_t)(bw * bh));
+  AB_CLEAR(bw * bh);
   cx = x;
   for (; *s; s++) {
     const dt_glyph_t *g = glyph(f, (uint8_t)*s);
     if (!g) continue;
-    if (g->w && g->h) glyph_alpha(f, g, &abuf[(y + g->yo - top) * bw + (cx + g->xo - lft)], bw);
+    if (g->w && g->h) glyph_alpha(f, g, (y + g->yo - top) * bw + (cx + g->xo - lft), bw);
     cx += g->adv + sp;
   }
   uint16_t ramp[16];
@@ -243,7 +265,7 @@ void gfx_text(int x, int y, const dt_font_t *f, int sp, uint16_t fg, uint16_t bg
   if (x1 <= x0 || y1 <= y0) return;
   static uint16_t row[LCD_W];
   for (int yy = y0; yy < y1; yy++) {
-    for (int xx = x0; xx < x1; xx++) row[xx - x0] = ramp[abuf[yy * bw + xx]];
+    for (int xx = x0; xx < x1; xx++) row[xx - x0] = ramp[ab_get(yy * bw + xx)];
     lcd_blit(lft + x0, top + yy, x1 - x0, 1, row);
   }
 }
@@ -271,7 +293,7 @@ void gfx_text_arc(int cx, int cy, int r, float a0, const dt_font_t *f, int sp, u
     float rot = bottom ? t + 3.14159265f : t;         /* letters upright when read from the centre outward */
     float rs = sinf(rot), rc = cosf(rot);
     memset(gb, 0, (size_t)(g->w * g->h));
-    glyph_alpha(f, g, gb, g->w);
+    glyph_bytes(f, g, gb, g->w);
     /* glyph pixel (u, v) relative to the cell centre: u = xo + gx - adv/2, v = yo + gy - caps/2 */
     float ox = g->xo - g->adv / 2.0f, oy = g->yo - f->height / 2.0f;
     int rad_box = (int)(sqrtf((float)(g->w * g->w + g->h * g->h)) / 2 + fabsf(ox) + fabsf(oy) + 2);

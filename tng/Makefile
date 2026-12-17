@@ -15,11 +15,23 @@ SRCS    = main.c core.c gfx.c ui.c usb.c shell.c fonts.c board/hw.c board/rf.c b
 HDRS    = core.h gfx.h ui.h usb.h dt_fonts.h board/hw.h board/rf.h
 OUT     = build/EasyVNA-TNG-FV2-$(VERSION)
 
+OUTC    = build/EasyVNA-TNG-FV2-RevC-$(VERSION)
+CFLAGSC = -mcpu=cortex-m3 -mthumb -mfloat-abi=soft -Os -ffunction-sections -fdata-sections -fno-strict-aliasing \
+          -Wall -Wextra -Wno-unused-parameter -std=gnu11 -I. -Iboard -DDT_FV2_REVC
+
 all: $(OUT).bin
 $(OUT).elf: $(SRCS) $(HDRS) board/link.ld
 	@mkdir -p build
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(SRCS) -lm
 $(OUT).bin: $(OUT).elf
+	$(OBJCOPY) -O binary $< $@
+	$(SIZE) $<
+# Rev.C (GigaDevice GD32F103, 64 KB RAM): a test build, no USB
+revc: $(OUTC).bin
+$(OUTC).elf: $(SRCS) $(HDRS) board/link_revc.ld
+	@mkdir -p build
+	$(CC) $(CFLAGSC) -T board/link_revc.ld -nostartfiles -Wl,--gc-sections -specs=nano.specs -specs=nosys.specs -o $@ $(SRCS) -lm
+$(OUTC).bin: $(OUTC).elf
 	$(OBJCOPY) -O binary $< $@
 	$(SIZE) $<
 fonts:
@@ -30,4 +42,4 @@ build/sim: $(SRCS) $(HDRS) sim/sim.c
 	cc -O1 -g -DTNG_SIM -I. -Iboard -o $@ sim/sim.c core.c gfx.c ui.c shell.c fonts.c -lm
 clean:
 	rm -rf build
-.PHONY: all fonts sim clean
+.PHONY: all revc fonts sim clean

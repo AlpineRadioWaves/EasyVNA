@@ -165,7 +165,11 @@ static void cmd_ecapb(int argc, char *argv[]) {
 
 static void cmd_info(void) {
   out("EasyVNA-TNG " TNG_VERSION "\r\n");
+#ifdef DT_FV2_REVC
+  out("Board: NanoVNA-F V2 Rev.C (GD32F103)\r\n");
+#else
   out("Board: NanoVNA-F V2 (AT32F403A)\r\n");
+#endif
   out("Firmware by OE4JHW, GPL v3\r\n");
   out("Calibration slots: ");
   for (int i = 0; i < CAL_SLOTS; i++) out(cal_valid(i) ? "1" : "0");

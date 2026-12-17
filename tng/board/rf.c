@@ -440,12 +440,13 @@ int rf_measure_s21_raw(cf_t *ref, cf_t *p2, uint32_t n, int gain) {
   adc_dead = 0;
   sw_bridge(SW_REF); rd = adc_wr();
   adc_skip(SETTLE); adc_acc(n, ref, 0, 0);
+  uint32_t keep = G_ODR(GPIOC) & (3u << 1);         /* the gain the source switch chose (Rev.C uses it) */
   PIN_LO(GPIOC, 3); PIN_LO(GPIOC, 4);                /* bridge to the test port: the signal goes out on port 1 */
   PIN_SET(GPIOC, 1, gain & 1); PIN_SET(GPIOC, 2, (gain >> 1) & 1);
   PIN_LO(GPIOA, 5); PIN_HI(GPIOB, 0);                /* receiver: port 2 */
   adc_skip(SETTLE * 2); adc_acc(n, p2, 0, 0);
-  PIN_LO(GPIOB, 0); PIN_HI(GPIOA, 5);                /* back to the bridge, lowest gain */
-  PIN_LO(GPIOC, 1); PIN_LO(GPIOC, 2);
+  PIN_LO(GPIOB, 0); PIN_HI(GPIOA, 5);                /* back to the bridge and the gain from before */
+  PIN_SET(GPIOC, 1, keep & 2); PIN_SET(GPIOC, 2, keep & 4);
   return !adc_dead;
 }
 int rf_measure_s21(cf_t *g, uint32_t n, int gain) {

@@ -9,6 +9,17 @@
  * VID/PID 0483:5740 like every NanoVNA, so PC programs find it.
  * NOT YET TRIED ON A REAL UNIT. GPL v3 or later.
  */
+#ifdef DT_FV2_REVC
+/* Rev.C runs at 84 MHz (the clock plan of the Rev.C hardware notes); its USB needs 48 MHz, which no
+   divider gives from 84 MHz. This test build has no USB: the device works on its own. */
+#include "usb.h"
+void usb_init(void) {}
+void usb_poll(void) {}
+bool usb_configured(void) { return false; }
+int usb_read(uint8_t *b, int m) { (void)b; (void)m; return 0; }
+int usb_write(const void *b, int l) { (void)b; (void)l; return 0; }
+void usb_puts(const char *s) { (void)s; }
+#else
 #include <string.h>
 #include "usb.h"
 #include "board/hw.h"
@@ -304,3 +315,4 @@ int usb_write(const void *buf, int len) {
   return 1;
 }
 void usb_puts(const char *s) { usb_write(s, (int)strlen(s)); }
+#endif
