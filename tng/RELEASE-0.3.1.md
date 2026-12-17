@@ -1,6 +1,6 @@
 **EasyVNA TNG 0.3.1 for the NanoVNA-F V2 (Rev.D, AT32F403A)**
 
-> Version 0.2.9 was tested on a real NanoVNA-F V2 Rev.D, S21 included (the Web App screen mirror is still being worked on). New in 0.3.x: the calibration reminder, not yet fully checked on a real unit. The bootloader is never changed; SYSJOINT's stock `update.bin` always gets you back.
+> Version 0.3.1 was tested on a real NanoVNA-F V2 Rev.D, S21 and the calibration reminder included (the Web App screen mirror is still being worked on). The Rev.C test build (`EasyVNA-TNG-FV2-RevC-0.3.1-test.bin`) is still UNTESTED: no USB, at most 101 points. The bootloader is never changed; SYSJOINT's stock `update.bin` always gets you back.
 
 **Install:** in the Web Flasher (https://alpineradiowaves.github.io/EasyVNA/#flasher, choose "NanoVNA-F V2"), or rename the .bin to `update.bin`, hold the middle key while switching on, copy it to the drive that appears, eject, power-cycle.
 

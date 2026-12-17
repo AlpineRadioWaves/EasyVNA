@@ -4,7 +4,7 @@ An LCARS-style firmware for the **SYSJOINT NanoVNA-F V2** (4.3" touch screen, 48
 
 **Manual:** [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md) · PDF: [English](docs/EasyVNA_TNG_MANUAL_v0.3.1.pdf) · [Deutsch](docs/EasyVNA_TNG_HANDBUCH_v0.3.1.pdf)
 
-> **Version 0.3.1.** Version 0.2.9 was tested on a real NanoVNA-F V2 Rev.D, S21 included (only the Web App screen mirror is still being worked on); 0.3.1 adds the calibration reminder, not yet checked on a real unit. The bootloader is never changed; SYSJOINT's stock firmware (`update.bin`) always gets you back.
+> **Version 0.3.1**, tested on a real NanoVNA-F V2 Rev.D, S21 and the calibration reminder included (only the Web App screen mirror is still being worked on). The Rev.C test build is still untested. The bootloader is never changed; SYSJOINT's stock firmware (`update.bin`) always gets you back.
 
 ![Screens of EasyVNA-TNG, drawn by the PC simulator](docs/screens.png)
 

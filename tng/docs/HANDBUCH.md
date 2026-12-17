@@ -8,9 +8,9 @@ einer Oberfläche im LCARS-Stil: Hochformat 480 × 800, große Werte, Kacheln st
 verschachtelter Menüs, bedienbar per Touch oder mit den drei Tasten. EasyVNA TNG steht unter
 der GNU GPL v3.
 
-> **Version 0.3.1.** Version 0.2.9 wurde auf einem echten NanoVNA-F V2 Rev.D getestet, auch die S21-Messung (nur der
-> Bildschirm-Spiegel der Web App ist noch in Arbeit). Neu in 0.3.1 ist die Erinnerung ans Kalibrieren –
-> sie ist am Gerät noch nicht geprüft. Der Bootloader wird nie verändert –
+> **Version 0.3.1**, getestet auf einem echten NanoVNA-F V2 Rev.D, auch die S21-Messung und die
+> Erinnerung ans Kalibrieren (nur der Bildschirm-Spiegel der Web App ist noch in Arbeit). Der
+> Test-Build für Rev.C ist weiterhin ungetestet. Der Bootloader wird nie verändert –
 > mit der Original-Firmware (`update.bin` von SYSJOINT) kommst du jederzeit zurück.
 
 > English version: [MANUAL.md](MANUAL.md) · Für NanoVNA-H und H4 gibt es
