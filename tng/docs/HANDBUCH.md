@@ -1,6 +1,6 @@
 # EasyVNA TNG – Handbuch
 
-**Version 0.3.3** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
+**Version 0.3.2** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG macht aus dem NanoVNA-F V2 einen einfach bedienbaren Antennenanalysator mit
@@ -8,9 +8,9 @@ einer Oberfläche im LCARS-Stil: Hochformat 480 × 800, große Werte, Kacheln st
 verschachtelter Menüs, bedienbar per Touch oder mit den drei Tasten. EasyVNA TNG steht unter
 der GNU GPL v3.
 
-> **Version 0.3.3.** Version 0.3.1 wurde auf einem echten NanoVNA-F V2 Rev.D getestet, auch die S21-Messung
+> **Version 0.3.2.** Version 0.3.1 wurde auf einem echten NanoVNA-F V2 Rev.D getestet, auch die S21-Messung
 > und die Erinnerung ans Kalibrieren (nur der Bildschirm-Spiegel der Web App ist noch in Arbeit).
-> Neu in 0.3.2/0.3.3 ist die einstellbare Helligkeit – am Gerät noch nicht funktionsfähig, 0.3.3 probiert einen zweiten Weg. Der
+> Neu in 0.3.2 ist die einstellbare Helligkeit – am Gerät noch nicht geprüft. Der
 > Test-Build für Rev.C ist weiterhin ungetestet. Der Bootloader wird nie verändert –
 > mit der Original-Firmware (`update.bin` von SYSJOINT) kommst du jederzeit zurück.
 
@@ -77,7 +77,7 @@ Datei `update.bin` übernimmt. **Der Bootloader selbst wird nie verändert.**
 
 ### Von Hand
 
-1. `EasyVNA-TNG-FV2-0.3.3.bin` herunterladen und in **`update.bin`** umbenennen
+1. `EasyVNA-TNG-FV2-0.3.2.bin` herunterladen und in **`update.bin`** umbenennen
    (unter Windows zuerst die Dateiendungen einblenden, sonst entsteht `update.bin.bin`).
 2. Mittlere Taste halten, USB anstecken, einschalten.
 3. `update.bin` auf das Laufwerk kopieren, auswerfen, aus- und einschalten.
@@ -437,7 +437,6 @@ einer Befehlszeile im NanoVNA-Stil (Prompt `ch> `):
 | `ekey left\|mid\|right\|long` | Taste drücken (`long` = mittlere Taste lang) |
 | `s21test` | Pegel von Referenz und Port 2 bei 9 Frequenzen und 4 Verstärkungen |
 | `bright 1…100` | Hintergrundbeleuchtung in % zum Ausprobieren (nicht gespeichert) |
-| `bl pin 0\|1` · `bl hz N` · `bl mode 1\|2\|3` | Fehlersuche Helligkeit: Beleuchtungs-Pin aus/ein, PWM-Frequenz, Verfahren (1 PWM, 2 Display-Register, 3 beides) |
 | `s21gain [0…3]` | Empfänger-Verstärkung für Port 2 lesen / setzen |
 | `lcdtest` | prüft, wie das Display Pixel zurückliefert (Fehlersuche Bildschirmkopie) |
 | `touchcal`, `reset` | Touch-Kalibrierung / Neustart |

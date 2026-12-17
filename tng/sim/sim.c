@@ -33,9 +33,6 @@ void lcd_set_flip(int on) { flipped = on; }
 static uint16_t get(int x, int y) { if (flipped) { x = LCD_W - 1 - x; y = LCD_H - 1 - y; } return fb[y][x]; }
 static int sim_bright = 100;
 void lcd_backlight(int pct) { sim_bright = pct; }
-int bl_mode = 3; uint32_t bl_hz = 1000;
-void lcd_backlight_pin(int on) { (void)on; }
-void lcd_backlight_again(void) {}
 int lcd_read(int x, int y, int w, int h, uint16_t *px) {
   if (lcd_read_fmt < 0) return 0;
   for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) *px++ = get(x + i, y + j);

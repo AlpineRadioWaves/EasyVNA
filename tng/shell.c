@@ -287,15 +287,6 @@ static void run(char *argv[], int argc) {
     /* backlight in % for trying out (the steps in the menu are 20 .. 100 %) */
     if (argc > 1) lcd_backlight(atoi(argv[1]));
     out("ok\r\n");
-  } else if (!strcmp(c, "bl")) {
-    /* finding out how this board dims: bl pin 0|1, bl hz N, bl mode 1|2|3 (1 PWM, 2 panel, 3 both) */
-    const char *k = argc > 1 ? argv[1] : "";
-    int v = argc > 2 ? atoi(argv[2]) : -1;
-    if (!strcmp(k, "pin") && v >= 0) lcd_backlight_pin(v);
-    else if (!strcmp(k, "hz") && v >= 50 && v <= 100000) { bl_hz = (uint32_t)v; lcd_backlight_again(); }
-    else if (!strcmp(k, "mode") && v >= 0 && v <= 3) { bl_mode = v; lcd_backlight_again(); }
-    char b[12];
-    out("mode "); fmt_int(b, bl_mode); out(b); out(" hz "); fmt_int(b, (int32_t)bl_hz); out(b); out("\r\n");
   } else if (!strcmp(c, "s21test")) {
     cmd_s21test();
   } else if (!strcmp(c, "s21gain")) {
