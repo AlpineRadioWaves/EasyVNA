@@ -1,14 +1,14 @@
 # EasyVNA TNG – Manual
 
-**Version 0.3.0** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
+**Version 0.3.1** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG turns the NanoVNA-F V2 into an easy antenna analyzer with an LCARS-style interface:
 portrait 480 × 800, big values, tiles instead of nested menus, operated by touch or with the three
 keys. EasyVNA TNG is licensed under the GNU GPL v3.
 
-> **Version 0.3.0.** Version 0.2.9 was tested on a real NanoVNA-F V2 Rev.D, S21 included (only the Web App screen
-> mirror is still being worked on). New in 0.3.0 is the calibration reminder – not yet checked on a
+> **Version 0.3.1.** Version 0.2.9 was tested on a real NanoVNA-F V2 Rev.D, S21 included (only the Web App screen
+> mirror is still being worked on). New in 0.3.1 is the calibration reminder – not yet checked on a
 > real unit. The bootloader is never changed – the stock firmware
 > (`update.bin` from SYSJOINT) always gets you back.
 
@@ -75,7 +75,7 @@ The NanoVNA-F V2 has its own bootloader: it appears on the PC as a USB drive and
 
 ### By hand
 
-1. Download `EasyVNA-TNG-FV2-0.3.0.bin` and rename it to **`update.bin`**
+1. Download `EasyVNA-TNG-FV2-0.3.1.bin` and rename it to **`update.bin`**
    (on Windows, turn on file extensions first, otherwise you get `update.bin.bin`).
 2. Hold the middle key, connect USB, switch on.
 3. Copy `update.bin` to the drive, eject it, switch off and on.
@@ -355,8 +355,8 @@ Calibrate at the end of the cable that the antenna will be connected to.
 A calibration does not last for ever: **temperature**, **another cable or adapter** and **worn
 plugs** shift the readings over time. So EasyVNA TNG reminds you:
 
-- **After 20 starts** since the last calibration, "TIME TO CALIBRATE" appears after the boot
-  screen (also when it was never calibrated).
+- **From the 10th start** since the last calibration, "TIME TO CALIBRATE" appears after the boot
+  screen. If the unit is **not calibrated at all**, the note comes at every start.
 - When the **temperature** inside the unit has changed by **10 °C or more** since calibrating –
   e.g. calibrated indoors, measuring outdoors in winter. The unit checks this in the main menu
   every 30 seconds (from 90 seconds after switching on); the note comes once per power-on. It uses

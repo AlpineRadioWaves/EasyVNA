@@ -1888,7 +1888,8 @@ static void open_fav_or_main(void) {
 static void after_splash(void) {
   if (!cfg.region && !region_asked_this_boot) { region_asked_this_boot = true; main_page = 0; go(S_REGION); return; }
   if (!cfg.call[0] && !asked_this_boot) { asked_this_boot = true; main_page = 0; go(S_FIRST); return; }
-  if (!calhint_done && calage_starts() > CALAGE_STARTS && cfg.fav != FAV_CAL) {
+  /* not calibrated at all: at every start; else from the 10th start since calibrating */
+  if (!calhint_done && (!cal_any() || calage_starts() >= CALAGE_STARTS) && cfg.fav != FAV_CAL) {
     calhint_done = true; calhint_reason = 0; main_page = 0; go(S_CALHINT); return;
   }
   open_fav_or_main();

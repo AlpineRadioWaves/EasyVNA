@@ -1,11 +1,11 @@
-**EasyVNA TNG 0.3.0 for the NanoVNA-F V2 (Rev.D, AT32F403A)**
+**EasyVNA TNG 0.3.1 for the NanoVNA-F V2 (Rev.D, AT32F403A)**
 
-> Version 0.2.9 was tested on a real NanoVNA-F V2 Rev.D, S21 included (the Web App screen mirror is still being worked on). New in 0.3.0: the calibration reminder, not yet checked on a real unit. The bootloader is never changed; SYSJOINT's stock `update.bin` always gets you back.
+> Version 0.2.9 was tested on a real NanoVNA-F V2 Rev.D, S21 included (the Web App screen mirror is still being worked on). New in 0.3.x: the calibration reminder, not yet fully checked on a real unit. The bootloader is never changed; SYSJOINT's stock `update.bin` always gets you back.
 
 **Install:** in the Web Flasher (https://alpineradiowaves.github.io/EasyVNA/#flasher, choose "NanoVNA-F V2"), or rename the .bin to `update.bin`, hold the middle key while switching on, copy it to the drive that appears, eject, power-cycle.
 
-**New in 0.3.0**
-- **Calibration reminder**: "TIME TO CALIBRATE" after the boot screen after 20 starts since the last calibration (or when never calibrated), and in the main menu when the processor's temperature has changed by 10 °C or more since calibrating (once per power-on); CALIBRATE NOW or LATER. SETUP → INFO shows the calibration age (starts, temperature change)
+**New in 0.3.x**
+- **Calibration reminder**: "TIME TO CALIBRATE" after the boot screen from the 10th start since the last calibration, and at every start when the unit is not calibrated at all, and in the main menu when the processor's temperature has changed by 10 °C or more since calibrating (once per power-on); CALIBRATE NOW or LATER. SETUP → INFO shows the calibration age (starts, temperature change)
 - The calibration page shows THRU as "IN S21"
 - Rev.C test build (untested, no USB) built from the same source: `make revc`
 
@@ -18,7 +18,7 @@
 - **Larger readouts**: Z, |Z|, RL, L/C and phase in SINGLE, FREE and HAM in a bigger font
 - **HAM**: BANDS button opens a band picker; 33 cm in IARU region 2
 - **Menus**: SWR · TOOLS (CALIB, ASSIST, CABLE, points per sweep) · EXTRA (S21, USB) · SETUP (CALL, IARU, SCREEN with theme, rotate 180° and touch calibration, BOOT, INFO)
-- The full firmware version (e.g. V 0.3.0) in the bottom bar and on the boot screen
+- The full firmware version (e.g. V 0.3.1) in the bottom bar and on the boot screen
 - USB for the Web App: `easy`, `ecap`, `ecapb`, `etap`, `ekey`, `lcdtest`; `capture` now big endian like other NanoVNAs (the screen mirror itself is still being worked on)
 
 **Everything else**

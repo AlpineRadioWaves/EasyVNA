@@ -1,6 +1,6 @@
 # EasyVNA TNG – Handbuch
 
-**Version 0.3.0** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
+**Version 0.3.1** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG macht aus dem NanoVNA-F V2 einen einfach bedienbaren Antennenanalysator mit
@@ -8,8 +8,8 @@ einer Oberfläche im LCARS-Stil: Hochformat 480 × 800, große Werte, Kacheln st
 verschachtelter Menüs, bedienbar per Touch oder mit den drei Tasten. EasyVNA TNG steht unter
 der GNU GPL v3.
 
-> **Version 0.3.0.** Version 0.2.9 wurde auf einem echten NanoVNA-F V2 Rev.D getestet, auch die S21-Messung (nur der
-> Bildschirm-Spiegel der Web App ist noch in Arbeit). Neu in 0.3.0 ist die Erinnerung ans Kalibrieren –
+> **Version 0.3.1.** Version 0.2.9 wurde auf einem echten NanoVNA-F V2 Rev.D getestet, auch die S21-Messung (nur der
+> Bildschirm-Spiegel der Web App ist noch in Arbeit). Neu in 0.3.1 ist die Erinnerung ans Kalibrieren –
 > sie ist am Gerät noch nicht geprüft. Der Bootloader wird nie verändert –
 > mit der Original-Firmware (`update.bin` von SYSJOINT) kommst du jederzeit zurück.
 
@@ -76,7 +76,7 @@ Datei `update.bin` übernimmt. **Der Bootloader selbst wird nie verändert.**
 
 ### Von Hand
 
-1. `EasyVNA-TNG-FV2-0.3.0.bin` herunterladen und in **`update.bin`** umbenennen
+1. `EasyVNA-TNG-FV2-0.3.1.bin` herunterladen und in **`update.bin`** umbenennen
    (unter Windows zuerst die Dateiendungen einblenden, sonst entsteht `update.bin.bin`).
 2. Mittlere Taste halten, USB anstecken, einschalten.
 3. `update.bin` auf das Laufwerk kopieren, auswerfen, aus- und einschalten.
@@ -359,8 +359,9 @@ Am besten direkt am Ende des Kabels kalibrieren, an dem später die Antenne hän
 Eine Kalibrierung gilt nicht ewig: **Temperatur**, ein **anderes Kabel oder ein Adapter** und
 **abgenutzte Stecker** verschieben die Werte mit der Zeit. Deshalb erinnert EasyVNA TNG daran:
 
-- **Nach 20 Starts** seit der letzten Kalibrierung erscheint nach dem Boot-Screen
-  „TIME TO CALIBRATE“ (auch, wenn noch nie kalibriert wurde).
+- **Ab dem 10. Start** seit der letzten Kalibrierung erscheint nach dem Boot-Screen
+  „TIME TO CALIBRATE“. Ist das Gerät **noch gar nicht kalibriert**, kommt der Hinweis bei jedem
+  Start.
 - Wenn sich die **Temperatur** im Gerät seit der Kalibrierung um **10 °C oder mehr** geändert hat –
   z. B. drinnen kalibriert, draußen im Winter gemessen. Das prüft das Gerät im Hauptmenü alle
   30 Sekunden (ab 90 Sekunden nach dem Einschalten), der Hinweis kommt einmal pro Einschalten.

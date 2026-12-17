@@ -232,7 +232,7 @@ int main(int argc, char **argv) {
   /* touch "calibration" that maps 1:1 */
   cfg.touch_ok = 1; cfg.touch[0] = 0; cfg.touch[1] = 60; cfg.touch[2] = 360; cfg.touch[3] = 150; cfg.touch[4] = 500;
   cfg_save();
-  for (int i = 0; i < CALAGE_STARTS + 2; i++) calage_boot();   /* 22 starts without calibration */
+  for (int i = 0; i < CALAGE_STARTS + 2; i++) calage_boot();   /* starts without calibration */
   input_init();
   ui_init();
   run_ms(1500); shot("splash");
