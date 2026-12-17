@@ -382,9 +382,14 @@ void lcd_blit(int x, int y, int w, int h, const uint16_t *px) {
 }
 /* EasyVNA-TNG: picture turned by 180 degrees (both mirror bits of the memory access register) */
 void lcd_set_flip(int on) { lcd_reg(0x3600, on ? 0xC0 : 0x00); }
-/* EasyVNA-TNG: backlight brightness. PA10 is timer 1 channel 3 (no remap); the timer makes a 20 kHz
-   PWM on its own (no interrupts, inaudible, no flicker). Timer 1's clock is the core clock on both
-   Rev.D (APB2 /2, doubled for the timers) and Rev.C (APB2 /1). */
+/* EasyVNA-TNG: backlight brightness, two ways at once because it is not known yet which one the
+   board listens to:
+   - PWM on PA10 (timer 1 channel 3, no remap), the pin the start-up switches the backlight on with;
+     made by the timer on its own (no interrupts). Timer 1's clock is the core clock on Rev.D (APB2 /2,
+     doubled for the timers) and on Rev.C (APB2 /1).
+   - the panel's own brightness register (0x5100, with 0x5300 = brightness control on), which works
+     when the panel's LEDPWM output drives the backlight.
+   bl_mode / bl_hz can be changed over USB ("bl ...") for finding out. */
 #define TIM1_BASE  0x40012C00u
 #define TIM1_CR1   REG(TIM1_BASE + 0x00)
 #define TIM1_EGR   REG(TIM1_BASE + 0x14)
@@ -394,31 +399,47 @@ void lcd_set_flip(int on) { lcd_reg(0x3600, on ? 0xC0 : 0x00); }
 #define TIM1_ARR   REG(TIM1_BASE + 0x2C)
 #define TIM1_CCR3  REG(TIM1_BASE + 0x3C)
 #define TIM1_BDTR  REG(TIM1_BASE + 0x44)
+int bl_mode = 3;                                   /* bit 0: PWM on PA10, bit 1: panel register */
+uint32_t bl_hz = 1000;
+static int bl_pct = 100;
+static void bl_pwm(int pct) {
+  uint32_t psc = 0, arr = cpu_hz / bl_hz - 1;
+  while (arr > 0xFFFF) { psc++; arr = cpu_hz / (psc + 1) / bl_hz - 1; }
+  RCC_APB2ENR |= 1u << 11;                         /* timer 1 */
+  TIM1_CR1 = 0;
+  TIM1_PSC = psc;
+  TIM1_ARR = arr;
+  TIM1_CCR3 = pct >= 100 ? arr + 1 : (arr + 1) * (uint32_t)pct / 100u;
+  TIM1_CCMR2 = (6u << 4) | (1u << 3);              /* channel 3: PWM mode 1, preload */
+  TIM1_CCER = 1u << 8;                             /* channel 3 output on, active high */
+  TIM1_BDTR = 1u << 15;                            /* main output on (advanced timer) */
+  TIM1_EGR = 1;
+  TIM1_CR1 = (1u << 7) | 1u;
+  pin_mode(GPIOA, 10, PM_AF50);
+}
 void lcd_backlight(int pct) {
 #if defined(DT_F1) || defined(DT_FV3)
   (void)pct;                                       /* other pin there: left as it is */
 #else
-  static int on;
   if (pct < 1) pct = 1;
   if (pct > 100) pct = 100;
-  uint32_t arr = cpu_hz / 20000u - 1;
-  if (!on) {
-    RCC_APB2ENR |= 1u << 11;                       /* timer 1 */
-    TIM1_CR1 = 0;
-    TIM1_PSC = 0;
-    TIM1_ARR = arr;
-    TIM1_CCR3 = arr + 1;
-    TIM1_CCMR2 = (6u << 4) | (1u << 3);            /* channel 3: PWM mode 1, preload */
-    TIM1_CCER = 1u << 8;                           /* channel 3 output on, active high */
-    TIM1_BDTR = 1u << 15;                          /* main output on (advanced timer) */
-    TIM1_EGR = 1;
-    TIM1_CR1 = (1u << 7) | 1u;                     /* auto-reload preload, counting */
-    pin_mode(GPIOA, 10, PM_AF50);
-    on = 1;
-  }
-  TIM1_CCR3 = pct >= 100 ? arr + 1 : (arr + 1) * (uint32_t)pct / 100u;
+  bl_pct = pct;
+  if (bl_mode & 1) bl_pwm(pct);
+  else { TIM1_CR1 = 0; PIN_HI(GPIOA, 10); pin_mode(GPIOA, 10, PM_OUT50); }
+  if (bl_mode & 2) {
+    lcd_reg(0x5300, 0x2C);                         /* brightness control, display dimming, backlight on */
+    lcd_reg(0x5500, 0x00);                         /* content-adaptive dimming off */
+    lcd_reg(0x5100, (uint16_t)(pct * 255 / 100));
+  } else lcd_reg(0x5100, 0xFF);
 #endif
 }
+/* for the USB test: the backlight pin as a plain output, 0 or 1 */
+void lcd_backlight_pin(int on) {
+  TIM1_CR1 = 0;
+  if (on) PIN_HI(GPIOA, 10); else PIN_LO(GPIOA, 10);
+  pin_mode(GPIOA, 10, PM_OUT50);
+}
+void lcd_backlight_again(void) { lcd_backlight(bl_pct); }
 /* EasyVNA-TNG: read back pixels for the USB screen copy. Panels hand them back in different ways
    (OTM8009A / NT35510 at 16 bits per pixel: R G B bytes packed two pixels to three words; others one
    word per pixel, or two words per pixel), so shell.c tries which one gives back what it drew and
