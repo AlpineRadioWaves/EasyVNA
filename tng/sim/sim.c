@@ -212,7 +212,7 @@ static void hold(int x, int y, uint32_t ms) { tx = x; ty = y; run_ms(ms); }
 static void release(void) { tx = ty = -1; run_ms(60); }
 static void press(int k) { keys = k; run_ms(40); keys = 0; run_ms(40); }
 static void side(int i) { tap(38, 150 + 88 * i); }
-static void sside(int i) { tap(38, 110 + 73 * i + 33); }      /* SETUP has six side buttons */
+static void sside(int i) { tap(38, 110 + 63 * i + 28); }      /* SETUP has seven side buttons */
 static void tile(int i) { tap(188 + (i & 1) * 188, 204 + (i >> 1) * 188); }
 
 int main(int argc, char **argv) {
@@ -327,8 +327,9 @@ int main(int argc, char **argv) {
   side(3); run_ms(200); shot("setup_call_page");
   sside(2); run_ms(200); shot("setup_iaru");
   sside(3); run_ms(200); shot("setup_screen");
-  sside(4); run_ms(200); shot("setup_boot");
-  sside(5); run_ms(200); shot("info");
+  sside(4); run_ms(200); shot("setup_sound");
+  sside(5); run_ms(200); shot("setup_boot");
+  sside(6); run_ms(200); shot("info");
   sside(0);
   tile(0); run_ms(500); side(4); run_ms(200); shot("keypad");
   return 0;

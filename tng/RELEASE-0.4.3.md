@@ -1,13 +1,14 @@
-**EasyVNA TNG 0.4.2 for the NanoVNA-F V2 (Rev.D, AT32F403A)**
+**EasyVNA TNG 0.4.3 for the NanoVNA-F V2 (Rev.D, AT32F403A)**
 
-> Version 0.3.1 was tested on a real NanoVNA-F V2 Rev.D, S21 and the calibration reminder included (the Web App screen mirror is still being worked on). New in 0.4.x: the SWR alarm tone and a start-up fanfare, not yet checked on a real unit. The Rev.C test build (`EasyVNA-TNG-FV2-RevC-0.4.2-test.bin`) is still UNTESTED: no USB, at most 101 points. The bootloader is never changed; SYSJOINT's stock `update.bin` always gets you back.
+> Version 0.3.1 was tested on a real NanoVNA-F V2 Rev.D, S21 and the calibration reminder included (the Web App screen mirror is still being worked on). New in 0.4.x: the SWR alarm tone and a start-up fanfare, not yet checked on a real unit. The Rev.C test build (`EasyVNA-TNG-FV2-RevC-0.4.3-test.bin`) is still UNTESTED: no USB, at most 101 points. The bootloader is never changed; SYSJOINT's stock `update.bin` always gets you back.
 
 **Install:** in the Web Flasher (https://alpineradiowaves.github.io/EasyVNA/#flasher, choose "NanoVNA-F V2"), or rename the .bin to `update.bin`, hold the middle key while switching on, copy it to the drive that appears, eject, power-cycle.
 
 **New in 0.4.x**
+- **SETUP → SOUND**: a page of its own in the SETUP side bar with START SOUND, SWR ALARM ABOVE and the alarm on/off for SINGLE, HAM and ASSIST
 - **Louder tones**: the start fanfare, the SWR alarm and the assistant sounds now sit around 2.9 kHz, where the buzzer is loudest; alarm beeps are longer (200 ms)
-- **Start sound**: a short fanfare of EasyVNA's own at switch-on (three rising notes, a step back, a long shimmering last note, about 1.5 s); SETUP → BOOT → START SOUND on/off
-- **SWR alarm tone** in SINGLE, HAM and ASSIST: a short beep about once a second while the SWR is above the limit, higher the worse it is (HAM: the best SWR in the band); ALARM ON / OFF at the bottom left, per mode and remembered; limit in SETUP → SCREEN → SWR ALARM ABOVE (1.5 / 2.0 / 2.5 / 3.0 / 4.0, default 3.0); ASSIST plays one sound with the result (good / partly / bad)
+- **Start sound**: a short fanfare of EasyVNA's own at switch-on (three rising notes, a step back, a long shimmering last note, about 1.5 s); SETUP → SOUND → START SOUND on/off
+- **SWR alarm tone** in SINGLE, HAM and ASSIST: a short beep about once a second while the SWR is above the limit, higher the worse it is (HAM: the best SWR in the band); ALARM ON / OFF at the bottom left, per mode and remembered; limit in SETUP → SOUND → SWR ALARM ABOVE (1.5 / 2.0 / 2.5 / 3.0 / 4.0, default 3.0); ASSIST plays one sound with the result (good / partly / bad)
 
 **New in 0.3.x**
 - **Calibration reminder**: "TIME TO CALIBRATE" after the boot screen from the 10th start since the last calibration, and at every start when the unit is not calibrated at all, and in the main menu when the processor's temperature has changed by 10 °C or more since calibrating (once per power-on); CALIBRATE NOW or LATER. SETUP → INFO shows the calibration age (starts, temperature change)

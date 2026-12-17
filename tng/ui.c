@@ -48,7 +48,7 @@ enum {
 enum { S_SPLASH, S_FIRST, S_MAIN, S_SETUP, S_SINGLE, S_MULTI, S_HAM, S_FREE, S_CAL, S_THEME, S_ROTATE, S_KEYPAD, S_INFO, S_REGION, S_BANDS, S_ASSIST, S_CABLE, S_S21, S_CALHINT };
 static int scr = S_SPLASH, scr_prev = S_MAIN;
 static int main_page;                            /* 0 SWR, 1 TOOLS, 2 EXTRA */
-static int setup_page = 1;                       /* 1 CALL, 2 IARU, 3 SCREEN, 4 BOOT, 5 INFO */
+static int setup_page = 1;                       /* 1 CALL, 2 IARU, 3 SCREEN, 4 SOUND, 5 BOOT, 6 INFO */
 static bool region_asked_this_boot;
 static bool need_full = true, need_data;
 static uint32_t splash_t0;
@@ -95,7 +95,7 @@ static void fmt_freq_auto(char *b, uint32_t hz) {          /* "14.200 MHZ", "475
 typedef struct { const char *label; uint8_t role; uint8_t dark; } side_t;
 static int frame_role = C_OR;                    /* the colour of the top elbow and bar */
 
-static int side_count = 5;                       /* 6 only in SETUP */
+static int side_count = 5;                       /* 7 only in SETUP */
 static void frame(const char *title, const char *sub, const side_t *side, int active, const char *footer) {
   uint16_t top = A(frame_role);
   fill(0, 0, LCD_W, LCD_H, BG());
@@ -107,7 +107,7 @@ static void frame(const char *title, const char *sub, const side_t *side, int ac
   txt(440, 4, &f_27, 1, TX(C_PE), AL_RIGHT, title);
   if (sub) txt(464, 44, &f_20, 1, TX(C_LA), AL_RIGHT, sub);
   /* side buttons */
-  int ns = side_count, pitch = ns == 6 ? 73 : 88, sh = pitch - 6;
+  int ns = side_count, pitch = ns == 7 ? 63 : 88, sh = pitch - 6;
   for (int i = 0; i < ns && side; i++) {
     int y = 110 + pitch * i;
     if (!side[i].label) { fill(0, y, 76, sh, A(side[i].role)); continue; }
@@ -573,10 +573,10 @@ static uint32_t kp_value(int unit_mhz) {
 
 /* ================================================================== SETUP */
 static void setup_draw(void) {
-  static const side_t side[6] = {{"BACK", C_RE, 0}, {"CALL", C_OR, 0}, {"IARU", C_PE, 0}, {"SCREEN", C_LA, 0}, {"BOOT", C_BL, 0}, {"INFO", C_TA, 0}};
+  static const side_t side[7] = {{"BACK", C_RE, 0}, {"CALL", C_OR, 0}, {"IARU", C_PE, 0}, {"SCREEN", C_LA, 0}, {"SOUND", C_OR, 0}, {"BOOT", C_BL, 0}, {"INFO", C_TA, 0}};
   char foot[32]; status_footer(foot);
   frame_role = C_OR;
-  side_count = 6;
+  side_count = 7;
   frame("SETUP", "SETUP " S_DOT " 05-0001", side, setup_page, foot);
   side_count = 5;
   char b[48];
@@ -592,7 +592,7 @@ static void setup_draw(void) {
     }
     txt(100, 430, &f_20, 1, TX(C_LA), AL_LEFT, cfg.region ? "SETS THE BAND EDGES IN HAM." : "NOT CHOSEN YET " S_DASH " HAM USES REGION 1.");
   } else if (setup_page == 3) {
-    txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "SCREEN " S_DOT " SOUND");
+    txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "SCREEN");
     static const char *const name[3] = {"LCARS COLOR", "BLACK / WHITE", "WHITE / BLACK"};
     for (int i = 0; i < 3; i++) {
       option_row(100, 120 + i * 80, 364, 70, i == 0 ? C_OR : i == 1 ? C_PE : C_LA, name[i], i == cfg.theme ? "THEME " S_DOT " ACTIVE" : "THEME", H_OPT0 + i);
@@ -600,18 +600,24 @@ static void setup_draw(void) {
     }
     option_row(100, 368, 364, 70, C_BL, "ROTATE 180" S_DEG, cfg.flip ? "TURNED " S_DOT " TAP TO TURN BACK" : "NORMAL " S_DOT " TAP TO TURN", H_OPT3);
     option_row(100, 448, 364, 70, C_TA, "TOUCH", "CALIBRATE THE TOUCH PANEL (3 TARGETS)", H_OPT4);
+  } else if (setup_page == 4) {
+    txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "SOUND");
+    option_row(100, 124, 364, 84, C_OR, start_sound_on() ? "START SOUND ON" : "START SOUND OFF", "THE FANFARE AT SWITCH-ON " S_DOT " TAP TO CHANGE", H_OPT0);
     {
       char al[32], *q = sc(al, "SWR ALARM ABOVE "); fmt_float(q, alarm_limit(), 1);
-      option_row(100, 528, 364, 70, C_RE, al, "TAP TO CHANGE " S_DOT " 1.5 / 2.0 / 2.5 / 3.0 / 4.0", H_ALARM_LIM);
+      option_row(100, 220, 364, 84, C_RE, al, "TAP TO CHANGE " S_DOT " 1.5 / 2.0 / 2.5 / 3.0 / 4.0", H_ALARM_LIM);
     }
-
-  } else if (setup_page == 4) {
+    static const char *const mname[3] = {"SINGLE", "HAM", "ASSIST"};
+    for (int m = 0; m < 3; m++) {
+      char *q = sc(b, "ALARM IN "); q = sc(q, mname[m]); sc(q, alarm_on(m) ? " ON" : " OFF");
+      option_row(100, 316 + m * 80, 364, 70, alarm_on(m) ? C_TA : C_PE, b, "TAP TO CHANGE " S_DOT " ALSO WITH THE ALARM BUTTON", H_OPT1 + m);
+    }
+  } else if (setup_page == 5) {
     txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "BOOT");
     option_row(100, 124, 364, 84, C_OR, cfg.splash ? "SPLASH ON" : "SPLASH OFF", "TAP TO CHANGE", H_OPT0);
     char n[24]; char *p = sc(b, S_STAR " "); sc(p, cfg.fav ? fav_name(n) : "NONE");
     option_row(100, 220, 364, 84, C_TA, b, cfg.fav ? "TAP TO CLEAR" : "HOLD A TILE 2 S TO SET", H_OPT1);
     option_row(100, 316, 364, 84, C_LA, "ASK AT START", "FORGET CALLSIGN / SKIP", H_OPT2);
-    option_row(100, 412, 364, 84, C_BL, start_sound_on() ? "START SOUND ON" : "START SOUND OFF", "THE FANFARE AT SWITCH-ON " S_DOT " TAP TO CHANGE", H_OPT3);
   } else {
     txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "INFO");
     int y = 124;
@@ -1960,7 +1966,7 @@ static void draw_full(void) {
   case S_THEME: theme_draw(); break;
   case S_ROTATE: rotate_draw(); break;
   case S_KEYPAD: keypad_draw(); break;
-  case S_INFO: setup_page = 5; scr = S_SETUP; setup_draw(); break;
+  case S_INFO: setup_page = 6; scr = S_SETUP; setup_draw(); break;
   case S_REGION: region_draw(); break;
   case S_BANDS: bands_draw(); break;
   case S_ASSIST: assist_draw_full(); break;
@@ -2004,7 +2010,7 @@ static void action(int id, bool hold) {
     break;
   case S_SETUP:
     if (id == H_SIDE0) { go(S_MAIN); break; }
-    if (id > H_SIDE0 && id <= H_SIDE0 + 5) { setup_open(id - H_SIDE0); need_full = true; break; }
+    if (id > H_SIDE0 && id <= H_SIDE0 + 6) { setup_open(id - H_SIDE0); need_full = true; break; }
     if (setup_page == 1) {
       if (id == H_TOGGLE_HAM || id == H_TOGGLE_CB) { kb_mode = id == H_TOGGLE_CB; need_full = true; }
       else if (id == H_SAVE) {
@@ -2017,17 +2023,20 @@ static void action(int id, bool hold) {
       cfg.theme = (uint8_t)(id - H_OPT0); gfx_set_theme(cfg.theme); cfg_save(); need_full = true;
     } else if (setup_page == 3 && id == H_OPT3) {
       cfg.flip ^= 1; lcd_set_flip(cfg.flip); input_set_flip(cfg.flip); cfg_save(); need_full = true;
-    } else if (setup_page == 3 && id == H_ALARM_LIM) {
+    } else if (setup_page == 4 && id == H_ALARM_LIM) {
       alarm_set_limit_idx(alarm_limit_idx() + 1); need_full = true;
       static const uint16_t t[] = {2900, 200};
       alarm_play(t, 1);                            /* a sample of the sound */
     } else if (setup_page == 3 && id == H_OPT4) {
       touch_calibrate(); need_full = true;
     } else if (setup_page == 4) {
+      if (id == H_OPT0) { start_sound_toggle(); if (start_sound_on()) start_fanfare(); }
+      else if (id >= H_OPT1 && id <= H_OPT3) alarm_toggle(id - H_OPT1);
+      need_full = true;
+    } else if (setup_page == 5) {
       if (id == H_OPT0) cfg.splash ^= 1;
       else if (id == H_OPT1) cfg.fav = FAV_NONE;
       else if (id == H_OPT2) { cfg.call[0] = 0; asked_this_boot = false; }
-      else if (id == H_OPT3) { start_sound_toggle(); if (start_sound_on()) start_fanfare(); need_full = true; break; }
       cfg_save(); need_full = true;
     }
     break;

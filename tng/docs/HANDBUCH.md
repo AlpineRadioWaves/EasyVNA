@@ -1,6 +1,6 @@
 # EasyVNA TNG – Handbuch
 
-**Version 0.4.2** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
+**Version 0.4.3** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG macht aus dem NanoVNA-F V2 einen einfach bedienbaren Antennenanalysator mit
@@ -8,7 +8,7 @@ einer Oberfläche im LCARS-Stil: Hochformat 480 × 800, große Werte, Kacheln st
 verschachtelter Menüs, bedienbar per Touch oder mit den drei Tasten. EasyVNA TNG steht unter
 der GNU GPL v3.
 
-> **Version 0.4.2.** Version 0.3.1 wurde auf einem echten NanoVNA-F V2 Rev.D getestet, auch die S21-Messung
+> **Version 0.4.3.** Version 0.3.1 wurde auf einem echten NanoVNA-F V2 Rev.D getestet, auch die S21-Messung
 > und die Erinnerung ans Kalibrieren (nur der Bildschirm-Spiegel der Web App ist noch in Arbeit).
 > Neu in 0.4.x sind der SWR-Warnton und eine Start-Fanfare – am Gerät noch nicht geprüft. Der
 > Test-Build für Rev.C ist weiterhin ungetestet. Der Bootloader wird nie verändert –
@@ -77,7 +77,7 @@ Datei `update.bin` übernimmt. **Der Bootloader selbst wird nie verändert.**
 
 ### Von Hand
 
-1. `EasyVNA-TNG-FV2-0.4.2.bin` herunterladen und in **`update.bin`** umbenennen
+1. `EasyVNA-TNG-FV2-0.4.3.bin` herunterladen und in **`update.bin`** umbenennen
    (unter Windows zuerst die Dateiendungen einblenden, sonst entsteht `update.bin.bin`).
 2. Mittlere Taste halten, USB anstecken, einschalten.
 3. `update.bin` auf das Laufwerk kopieren, auswerfen, aus- und einschalten.
@@ -171,10 +171,11 @@ schlechter das SWR, desto höher der Ton. So hört man beim Abstimmen, ob es bes
 SWR unter die Grenze, ist sofort Ruhe. In **HAM** zählt das beste SWR im Band.
 
 Der Knopf **ALARM ON / ALARM OFF** links unten schaltet den Ton im jeweiligen Mode ein oder aus
-(SINGLE, HAM und ASSIST getrennt, bleibt gespeichert). Die Grenze stellt man unter
-SETUP → SCREEN → **SWR ALARM ABOVE** ein: 1,5 / 2,0 / 2,5 / 3,0 / 4,0. In **ASSIST** kommt statt
-des Dauerpiepsens ein Ton beim Ergebnis: zwei helle bei gut, ein mittlerer bei teilweise gut,
-drei tiefe bei schlecht.
+(SINGLE, HAM und ASSIST getrennt, bleibt gespeichert); dasselbe geht unter SETUP → **SOUND**.
+Die Grenze stellt man unter SETUP → SOUND → **SWR ALARM ABOVE** ein: 1,5 / 2,0 / 2,5 / 3,0 / 4,0.
+In **ASSIST** kommt statt des Dauerpiepsens ein Ton beim Ergebnis: zwei steigende bei gut, ein
+längerer bei teilweise gut, drei kurze bei schlecht. Alle Töne liegen um 2,9 kHz, dort ist der
+Summer am lautesten.
 
 ## 7. MULTI – alle Bänder auf einem Schirm
 
@@ -397,15 +398,16 @@ Erlaubt sind 50 kHz bis 3000 MHz.
 
 ## 16. SETUP
 
-<img src="images/setup_call_page.png" width="200"> <img src="images/setup_iaru.png" width="200"> <img src="images/setup_screen.png" width="200"> <img src="images/setup_boot.png" width="200">
+<img src="images/setup_call_page.png" width="200"> <img src="images/setup_iaru.png" width="200"> <img src="images/setup_screen.png" width="200"> <img src="images/setup_sound.png" width="200"> <img src="images/setup_boot.png" width="200">
 
 | Knopf | Inhalt |
 |---|---|
 | **CALL** | Tastatur für das Rufzeichen; oben umschalten zwischen **HAM CALLSIGN** und **CB SKIP** (bei CB gibt es eine Leertaste statt „/“). Bis zu 10 Zeichen. **SAVE** speichert und zeigt den Boot-Screen zur Kontrolle. |
 | **IARU** | IARU-Region 1, 2 oder 3 (Bandgrenzen in HAM) |
-| **SCREEN** | Farbschema · **ROTATE 180°** (Bild und Touch drehen) · **TOUCH** (Touch neu kalibrieren, 3 Ziele) · **SWR ALARM ABOVE** (Grenze für den Warnton) |
+| **SCREEN** | Farbschema · **ROTATE 180°** (Bild und Touch drehen) · **TOUCH** (Touch neu kalibrieren, 3 Ziele) |
+| **SOUND** | **START SOUND** (eigene kurze Fanfare beim Einschalten, ein/aus) · **SWR ALARM ABOVE** (Grenze für den Warnton) · **ALARM IN SINGLE / HAM / ASSIST** (Warnton je Mode ein/aus) |
 | **INFO** | Version, Gerät, Display-ID, Akku, Kalibrierstatus, USB, Lizenzen |
-| **BOOT** | Splash ein/aus · Favorit (antippen löscht) · ASK AT START (Rufzeichen vergessen, beim nächsten Start neu fragen) · **START SOUND** (eigene kurze Fanfare beim Einschalten, ein/aus) |
+| **BOOT** | Splash ein/aus · Favorit (antippen löscht) · ASK AT START (Rufzeichen vergessen, beim nächsten Start neu fragen) |
 
 **INFO** (SETUP → INFO, unterster Knopf der Seitenleiste): Version, Gerät, Display-ID, Akku, Kalibrierstatus, USB.
 
