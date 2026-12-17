@@ -1,8 +1,11 @@
-**EasyVNA TNG 0.4.8 for the NanoVNA-F V2 (Rev.D, AT32F403A)**
+**EasyVNA TNG 0.4.9 for the NanoVNA-F V2 (Rev.D, AT32F403A)**
 
-> Version 0.4.5 was tested on a real NanoVNA-F V2 Rev.D, with S21, the calibration reminder, the SWR alarm tone and the start-up fanfare (the Web App screen mirror is still being worked on). **Please calibrate again after updating from 0.4.4 or older.** New in 0.4.6: the antenna calculator, not yet checked on a real unit. 0.4.7 (RF CHECK, start fanfare) was checked on Rev.D. 0.4.8: the sign fix was checked on Rev.D (cable length), the battery display not yet. The Rev.C test build (`EasyVNA-TNG-FV2-RevC-0.4.8-test.bin`) is still UNTESTED: no USB, at most 101 points. The bootloader is never changed; SYSJOINT's stock `update.bin` always gets you back.
+> Version 0.4.5 was tested on a real NanoVNA-F V2 Rev.D, with S21, the calibration reminder, the SWR alarm tone and the start-up fanfare (the Web App screen mirror is still being worked on). **Please calibrate again after updating from 0.4.4 or older.** New in 0.4.6: the antenna calculator, not yet checked on a real unit. 0.4.7 (RF CHECK, start fanfare) was checked on Rev.D. 0.4.8: the sign fix was checked on Rev.D (cable length), the battery display not yet. 0.4.9: the SWR alarm in steps, checked on Rev.D. The Rev.C test build (`EasyVNA-TNG-FV2-RevC-0.4.9-test.bin`) is still UNTESTED: no USB, at most 101 points. The bootloader is never changed; SYSJOINT's stock `update.bin` always gets you back.
 
 **Install:** in the Web Flasher (https://alpineradiowaves.github.io/EasyVNA/#flasher, choose "NanoVNA-F V2"), or rename the .bin to `update.bin`, hold the middle key while switching on, copy it to the drive that appears, eject, power-cycle.
+
+**New in 0.4.9**
+- **SWR alarm in steps**: slow beeps from SWR 1.5 (every 1.5 s), faster from 2.0 (every 0.8 s) and 2.5 (every 0.4 s), a steady tone from 3.0; always 2.9 kHz. SETUP → SOUND → SWR ALARM FROM sets the first step: 1.5 / 2.0 / 2.5 / 3.0 (default 1.5; 4.0 is gone)
 
 **New in 0.4.8**
 - **Fix: sign of X and of the phase.** The receiver's LO sits 150 kHz above the signal, so the IF carries the signal's phase with the sign turned and every raw reading was the complex conjugate. Calibration with OPEN/SHORT/LOAD cannot see that, so SWR, |Z|, R, return loss and S21 in dB were right, but X had the wrong sign (inductor and capacitor swapped), the Smith chart turned the wrong way, the S21 phase was mirrored and CABLE → LENGTH showed a **negative** length. The finished results are now conjugated back – existing calibrations stay valid, no need to calibrate again. Rev.D and Rev.C. The simulator now behaves like the hardware.
@@ -20,10 +23,10 @@
 - **More accurate calibration**: the calibration now reads every point exactly like a measurement does (3 readings of the same length, averaged). Before, it used longer readings; since reference and port are read one after the other, a few hertz between the IF and the ADC clock turned the phase differently in calibration and measurement and left a small error (on Rev.C a 50 Ω load read about SWR 1.2). Same for the S21 THRU/ISOLATION normalisation. Calibrate again after updating.
 
 **New in 0.4.x**
-- **SETUP → SOUND**: a page of its own in the SETUP side bar with START SOUND, SWR ALARM ABOVE and the alarm on/off for SINGLE, HAM and ASSIST; the SETUP side buttons are square
+- **SETUP → SOUND**: a page of its own in the SETUP side bar with START SOUND, SWR ALARM FROM and the alarm on/off for SINGLE, HAM and ASSIST; the SETUP side buttons are square
 - **Louder tones**: the start fanfare, the SWR alarm and the assistant sounds now sit around 2.9 kHz, where the buzzer is loudest; alarm beeps are longer (200 ms)
 - **Start sound**: a short fanfare of EasyVNA's own at switch-on (three rising notes, a step back, a long clean last note at 2.9 kHz, about 1.2 s); SETUP → SOUND → START SOUND on/off
-- **SWR alarm tone** in SINGLE, HAM and ASSIST: a short beep about once a second while the SWR is above the limit, higher the worse it is (HAM: the best SWR in the band); ALARM ON / OFF at the bottom left, per mode and remembered; limit in SETUP → SOUND → SWR ALARM ABOVE (1.5 / 2.0 / 2.5 / 3.0 / 4.0, default 3.0); ASSIST plays one sound with the result (good / partly / bad)
+- **SWR alarm tone** in SINGLE, HAM and ASSIST: a short beep about once a second while the SWR is above the limit, higher the worse it is (HAM: the best SWR in the band); ALARM ON / OFF at the bottom left, per mode and remembered; first step in SETUP → SOUND → SWR ALARM FROM (since 0.4.9: steps, see above); ASSIST plays one sound with the result (good / partly / bad)
 
 **New in 0.3.x**
 - **Calibration reminder**: "TIME TO CALIBRATE" after the boot screen from the 10th start since the last calibration, and at every start when the unit is not calibrated at all, and in the main menu when the processor's temperature has changed by 10 °C or more since calibrating (once per power-on); CALIBRATE NOW or LATER. SETUP → INFO shows the calibration age (starts, temperature change)

@@ -634,8 +634,8 @@ static void setup_draw(void) {
     txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "SOUND");
     option_row(100, 124, 364, 84, C_OR, start_sound_on() ? "START SOUND ON" : "START SOUND OFF", "THE FANFARE AT SWITCH-ON " S_DOT " TAP TO CHANGE", H_OPT0);
     {
-      char al[32], *q = sc(al, "SWR ALARM ABOVE "); fmt_float(q, alarm_limit(), 1);
-      option_row(100, 220, 364, 84, C_RE, al, "TAP TO CHANGE " S_DOT " 1.5 / 2.0 / 2.5 / 3.0 / 4.0", H_ALARM_LIM);
+      char al[32], *q = sc(al, "SWR ALARM FROM "); fmt_float(q, alarm_limit(), 1);
+      option_row(100, 220, 364, 84, C_RE, al, "SLOW " S_ARROW " FAST " S_DOT " FROM 3.0 STEADY", H_ALARM_LIM);
     }
     static const char *const mname[3] = {"SINGLE", "HAM", "ASSIST"};
     for (int m = 0; m < 3; m++) {

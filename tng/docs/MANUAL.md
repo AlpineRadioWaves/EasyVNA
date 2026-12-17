@@ -1,18 +1,18 @@
 # EasyVNA TNG – Manual
 
-**Version 0.4.8** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
+**Version 0.4.9** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG turns the NanoVNA-F V2 into an easy antenna analyzer with an LCARS-style interface:
 portrait 480 × 800, big values, tiles instead of nested menus, operated by touch or with the three
 keys. EasyVNA TNG is licensed under the GNU GPL v3.
 
-> **Version 0.4.8.** Version 0.4.5 was tested on a real NanoVNA-F V2 Rev.D, with S21, the calibration
+> **Version 0.4.9.** Version 0.4.5 was tested on a real NanoVNA-F V2 Rev.D, with S21, the calibration
 > reminder, the SWR alarm tone and the start-up fanfare (only the Web App screen mirror is still being
 > worked on). 0.4.5 makes the calibration more accurate: **please calibrate again after the update.** New in 0.4.6
 > is the antenna calculator – not yet checked on a real unit. 0.4.7 (RF CHECK, start fanfare) was checked on Rev.D.
 > 0.4.8 fixes the sign of X and of the phase (cable length checked on Rev.D); the new battery
-> display is not yet checked on a real unit.
+> display is not yet checked on a real unit. 0.4.9: the SWR alarm in steps, checked on Rev.D.
 > The Rev.C test build is still untested. The bootloader is never changed – the stock firmware
 > (`update.bin` from SYSJOINT) always gets you back.
 
@@ -80,7 +80,7 @@ The NanoVNA-F V2 has its own bootloader: it appears on the PC as a USB drive and
 
 ### By hand
 
-1. Download `EasyVNA-TNG-FV2-0.4.8.bin` and rename it to **`update.bin`**
+1. Download `EasyVNA-TNG-FV2-0.4.9.bin` and rename it to **`update.bin`**
    (on Windows, turn on file extensions first, otherwise you get `update.bin.bin`).
 2. Hold the middle key, connect USB, switch on.
 3. Copy `update.bin` to the drive, eject it, switch off and on.
@@ -171,13 +171,22 @@ Tapping the SWR value changes the [display](#9-swr-display-digits-needle-bar): d
 
 <img src="images/single.png" width="200"> <img src="images/single_alarm_off.png" width="200">
 
-When the SWR is above the limit (default **3.0**) the unit beeps briefly about once a second –
-the worse the SWR, the higher the tone. So while tuning you hear whether it gets better. As soon
-as the SWR drops below the limit it is quiet. In **HAM** the best SWR in the band counts.
+From the chosen limit (default **1.5**) the unit beeps – the worse the SWR, the faster. So while
+tuning you hear whether it gets better:
+
+| SWR | Tone |
+|---|---|
+| 1.5 – 2.0 | slow, every 1.5 s |
+| 2.0 – 2.5 | every 0.8 s |
+| 2.5 – 3.0 | every 0.4 s |
+| from 3.0 | steady tone |
+
+As soon as the SWR drops below the limit it is quiet. In **HAM** the best SWR in the band counts.
 
 The **ALARM ON / ALARM OFF** button at the bottom left switches the tone on or off in that mode
 (SINGLE, HAM and ASSIST each on their own, remembered); the same is in SETUP → **SOUND**.
-The limit is set in SETUP → SOUND → **SWR ALARM ABOVE**: 1.5 / 2.0 / 2.5 / 3.0 / 4.0. In **ASSIST**
+From which step it beeps is set in SETUP → SOUND → **SWR ALARM FROM**: 1.5 / 2.0 / 2.5 / 3.0 (3.0: only
+the steady tone). In **ASSIST**
 there is one sound with the result instead: two rising tones when good, one longer tone when partly
 good, three short ones when bad. All tones sit around 2.9 kHz, where the buzzer is loudest.
 
@@ -440,7 +449,7 @@ the entry. **DEL** deletes the last digit, **BACK** cancels. Allowed: 50 kHz to 
 | **CALL** | keyboard for the callsign; switch at the top between **HAM CALLSIGN** and **CB SKIP** (CB has a space key instead of "/"). Up to 10 characters. **SAVE** stores it and shows the boot screen as a check. |
 | **IARU** | IARU region 1, 2 or 3 (band edges in HAM) |
 | **SCREEN** | colour scheme · **ROTATE 180°** (turn picture and touch) · **TOUCH** (calibrate the touch screen again, 3 targets) |
-| **SOUND** | **START SOUND** (a short fanfare of its own at switch-on, on/off) · **SWR ALARM ABOVE** (limit for the alarm tone) · **ALARM IN SINGLE / HAM / ASSIST** (alarm tone per mode on/off) |
+| **SOUND** | **START SOUND** (a short fanfare of its own at switch-on, on/off) · **SWR ALARM FROM** (from which step the alarm sounds: 1.5 / 2.0 / 2.5 / 3.0) · **ALARM IN SINGLE / HAM / ASSIST** (alarm tone per mode on/off) |
 | **INFO** | version, device, display ID, battery, calibration status, USB, licences · **RF CHECK** (receiver test, see below) |
 | **BOOT** | splash on/off · favourite (tap to clear) · ASK AT START (forget the callsign, ask again at the next start) |
 

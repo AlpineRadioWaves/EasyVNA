@@ -8,7 +8,7 @@
 #include "board/hw.h"
 #include "board/rf.h"
 
-#define TNG_VERSION "0.4.8"
+#define TNG_VERSION "0.4.9"
 #define TNG_VERSION_SHORT "V " TNG_VERSION
 
 #define FREQ_MIN 50000u
@@ -42,7 +42,7 @@ void calage_boot(void);
 void calage_calibrated(void);
 int  calage_starts(void);
 /* SWR alarm: modes 0 SINGLE, 1 HAM, 2 ASSIST */
-#define ALARM_LIMITS 5
+#define ALARM_LIMITS 4
 extern const float alarm_limits[ALARM_LIMITS];
 void prefs_load(void);
 bool alarm_on(int mode);

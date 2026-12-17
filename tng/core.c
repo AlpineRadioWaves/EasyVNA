@@ -108,7 +108,7 @@ int calage_temp_delta(void) {
 #define PREFS_ADDR (FLASH2_BASE + 0xA000u)
 typedef struct { uint32_t magic; uint8_t alarm_off[3], limit, start_off, _r[3]; uint32_t checksum; } prefs_t;
 static prefs_t prefs;
-const float alarm_limits[ALARM_LIMITS] = {1.5f, 2.0f, 2.5f, 3.0f, 4.0f};
+const float alarm_limits[ALARM_LIMITS] = {1.5f, 2.0f, 2.5f, 3.0f};
 static void prefs_save(void) {
   prefs.magic = TNG_MAGIC;
   prefs.checksum = checksum(&prefs, offsetof(prefs_t, checksum));
@@ -140,7 +140,7 @@ void start_fanfare(void) {
   };
   alarm_play(f, (int)(sizeof f / sizeof f[0] / 2));
 }
-int alarm_limit_idx(void) { return prefs.limit ? (prefs.limit - 1) % ALARM_LIMITS : 3; }
+int alarm_limit_idx(void) { return prefs.limit ? (prefs.limit - 1) % ALARM_LIMITS : 0; }   /* default: from 1.5 */
 float alarm_limit(void) { return alarm_limits[alarm_limit_idx()]; }
 void alarm_set_limit_idx(int i) { prefs.limit = (uint8_t)(i % ALARM_LIMITS + 1); prefs_save(); }
 
@@ -152,6 +152,7 @@ static int tune_n, tune_i;
 static uint32_t tune_t, al_seen, al_next;
 static float al_swr;
 static int al_mode = -1;
+static bool al_steady;                       /* the steady tone (SWR 3.0 and up) is on */
 void alarm_play(const uint16_t *hz_ms, int n) {
   if (n > 24) n = 24;
   for (int i = 0; i < n; i++) { tune[i].hz = hz_ms[2 * i]; tune[i].ms = hz_ms[2 * i + 1]; }
@@ -159,26 +160,26 @@ void alarm_play(const uint16_t *hz_ms, int n) {
   buzzer_tone(tune[0].hz);
 }
 void alarm_feed(int mode, float swr) { al_mode = mode; al_swr = swr; al_seen = now_ms(); }
-void alarm_stop(void) { al_seen = 0; al_mode = -1; tune_n = 0; buzzer_tone(0); }
+void alarm_stop(void) { al_seen = 0; al_mode = -1; tune_n = 0; al_steady = false; buzzer_tone(0); }
 /* leaving a screen: the SWR beeping ends, a tune (the fanfare) plays on */
-void alarm_leave(void) { al_seen = 0; al_mode = -1; if (!tune_n) buzzer_tone(0); }
+void alarm_leave(void) { al_seen = 0; al_mode = -1; al_steady = false; if (!tune_n) buzzer_tone(0); }
 void alarm_tick(void) {
   uint32_t now = now_ms();
   if (tune_n) {
     if ((int32_t)(now - tune_t) < 0) return;
-    if (++tune_i >= tune_n) { tune_n = 0; buzzer_tone(0); }
+    if (++tune_i >= tune_n) { tune_n = 0; buzzer_tone(0); al_steady = false; }
     else { buzzer_tone(tune[tune_i].hz); tune_t = now + tune[tune_i].ms; }
     return;
   }
-  if (al_mode < 0 || !alarm_on(al_mode) || now - al_seen > 1500) return;
-  float lim = alarm_limit();
-  if (!(al_swr > lim)) return;
-  if ((int32_t)(now - al_next) < 0) return;
-  float r = isinf(al_swr) ? 1 : (al_swr - lim) / lim;
-  if (r > 1) r = 1;
-  uint16_t t[2] = {(uint16_t)(2650 + 500 * r), 200};   /* around 2.9 kHz, where the buzzer is loudest */
+  /* from the chosen limit: slow beeps from 1.5, faster from 2.0 and 2.5, a steady tone from 3.0;
+     always 2.9 kHz, where the buzzer is loudest */
+  bool live = al_mode >= 0 && alarm_on(al_mode) && now - al_seen <= 1500 && al_swr >= alarm_limit();
+  bool steady = live && !(al_swr < 3.0f);
+  if (steady != al_steady) { al_steady = steady; buzzer_tone(steady ? 2900 : 0); if (!steady) al_next = now; }
+  if (!live || steady || (int32_t)(now - al_next) < 0) return;
+  static const uint16_t t[2] = {2900, 150};
   alarm_play(t, 1);
-  al_next = now + 1000;
+  al_next = now + (al_swr < 2.0f ? 1500 : al_swr < 2.5f ? 800 : 400);
 }
 
 /* ------------------------------------------------------------------ time, idle */

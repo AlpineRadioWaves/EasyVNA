@@ -1,6 +1,6 @@
 # EasyVNA TNG – Handbuch
 
-**Version 0.4.8** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
+**Version 0.4.9** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG macht aus dem NanoVNA-F V2 einen einfach bedienbaren Antennenanalysator mit
@@ -8,12 +8,12 @@ einer Oberfläche im LCARS-Stil: Hochformat 480 × 800, große Werte, Kacheln st
 verschachtelter Menüs, bedienbar per Touch oder mit den drei Tasten. EasyVNA TNG steht unter
 der GNU GPL v3.
 
-> **Version 0.4.8.** Version 0.4.5 wurde auf einem echten NanoVNA-F V2 Rev.D getestet, mit S21-Messung,
+> **Version 0.4.9.** Version 0.4.5 wurde auf einem echten NanoVNA-F V2 Rev.D getestet, mit S21-Messung,
 > Erinnerung ans Kalibrieren, SWR-Warnton und Start-Fanfare (nur der Bildschirm-Spiegel der Web App ist
 > noch in Arbeit). 0.4.5 macht die Kalibrierung genauer: **nach dem Update bitte neu kalibrieren.** Neu in 0.4.6
 > ist der Antenna calculator – am Gerät noch nicht geprüft. 0.4.7 (RF CHECK, Start-Fanfare) ist auf Rev.D geprüft.
 > 0.4.8 korrigiert das Vorzeichen von X und der Phase (Kabellänge auf Rev.D geprüft); die neue
-> Akku-Anzeige ist am Gerät noch nicht geprüft. Der
+> Akku-Anzeige ist am Gerät noch nicht geprüft. 0.4.9: neuer SWR-Warnton in Stufen, auf Rev.D geprüft. Der
 > Test-Build für Rev.C ist weiterhin ungetestet. Der Bootloader wird nie verändert –
 > mit der Original-Firmware (`update.bin` von SYSJOINT) kommst du jederzeit zurück.
 
@@ -81,7 +81,7 @@ Datei `update.bin` übernimmt. **Der Bootloader selbst wird nie verändert.**
 
 ### Von Hand
 
-1. `EasyVNA-TNG-FV2-0.4.8.bin` herunterladen und in **`update.bin`** umbenennen
+1. `EasyVNA-TNG-FV2-0.4.9.bin` herunterladen und in **`update.bin`** umbenennen
    (unter Windows zuerst die Dateiendungen einblenden, sonst entsteht `update.bin.bin`).
 2. Mittlere Taste halten, USB anstecken, einschalten.
 3. `update.bin` auf das Laufwerk kopieren, auswerfen, aus- und einschalten.
@@ -173,13 +173,22 @@ Auf den SWR-Wert tippen wechselt die [Anzeige](#9-swr-anzeige-zahl-zeiger-balken
 
 <img src="images/single.png" width="200"> <img src="images/single_alarm_off.png" width="200">
 
-Liegt das SWR über der Grenze (Standard **3,0**), piept das Gerät etwa jede Sekunde kurz – je
-schlechter das SWR, desto höher der Ton. So hört man beim Abstimmen, ob es besser wird. Fällt das
-SWR unter die Grenze, ist sofort Ruhe. In **HAM** zählt das beste SWR im Band.
+Ab der eingestellten Grenze (Standard **1,5**) piept das Gerät – je schlechter das SWR, desto
+schneller. So hört man beim Abstimmen, ob es besser wird:
+
+| SWR | Ton |
+|---|---|
+| 1,5 – 2,0 | langsam, alle 1,5 s |
+| 2,0 – 2,5 | alle 0,8 s |
+| 2,5 – 3,0 | alle 0,4 s |
+| ab 3,0 | Dauerton |
+
+Fällt das SWR unter die Grenze, ist sofort Ruhe. In **HAM** zählt das beste SWR im Band.
 
 Der Knopf **ALARM ON / ALARM OFF** links unten schaltet den Ton im jeweiligen Mode ein oder aus
 (SINGLE, HAM und ASSIST getrennt, bleibt gespeichert); dasselbe geht unter SETUP → **SOUND**.
-Die Grenze stellt man unter SETUP → SOUND → **SWR ALARM ABOVE** ein: 1,5 / 2,0 / 2,5 / 3,0 / 4,0.
+Ab welcher Stufe es piept, stellt man unter SETUP → SOUND → **SWR ALARM FROM** ein: 1,5 / 2,0 / 2,5 / 3,0
+(bei 3,0 kommt nur der Dauerton).
 In **ASSIST** kommt statt des Dauerpiepsens ein Ton beim Ergebnis: zwei steigende bei gut, ein
 längerer bei teilweise gut, drei kurze bei schlecht. Alle Töne liegen um 2,9 kHz, dort ist der
 Summer am lautesten.
@@ -449,7 +458,7 @@ Erlaubt sind 50 kHz bis 3000 MHz.
 | **CALL** | Tastatur für das Rufzeichen; oben umschalten zwischen **HAM CALLSIGN** und **CB SKIP** (bei CB gibt es eine Leertaste statt „/“). Bis zu 10 Zeichen. **SAVE** speichert und zeigt den Boot-Screen zur Kontrolle. |
 | **IARU** | IARU-Region 1, 2 oder 3 (Bandgrenzen in HAM) |
 | **SCREEN** | Farbschema · **ROTATE 180°** (Bild und Touch drehen) · **TOUCH** (Touch neu kalibrieren, 3 Ziele) |
-| **SOUND** | **START SOUND** (eigene kurze Fanfare beim Einschalten, ein/aus) · **SWR ALARM ABOVE** (Grenze für den Warnton) · **ALARM IN SINGLE / HAM / ASSIST** (Warnton je Mode ein/aus) |
+| **SOUND** | **START SOUND** (eigene kurze Fanfare beim Einschalten, ein/aus) · **SWR ALARM FROM** (ab welcher Stufe der Warnton kommt: 1,5 / 2,0 / 2,5 / 3,0) · **ALARM IN SINGLE / HAM / ASSIST** (Warnton je Mode ein/aus) |
 | **INFO** | Version, Gerät, Display-ID, Akku, Kalibrierstatus, USB, Lizenzen · **RF CHECK** (Empfänger-Test, siehe unten) |
 | **BOOT** | Splash ein/aus · Favorit (antippen löscht) · ASK AT START (Rufzeichen vergessen, beim nächsten Start neu fragen) |
 

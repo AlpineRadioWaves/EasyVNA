@@ -274,9 +274,9 @@ int main(int argc, char **argv) {
   tile(0); run_ms(1500); shot("single_analog");
   tap(282, 300); run_ms(1500); shot("single_bar");
   sim_beeps = 0; tap(282, 300); run_ms(3200); shot("single");
-  printf("beeps in SINGLE (SWR high): %d\n", sim_beeps);
+  printf("SINGLE (SWR 7.7): tone %d Hz (steady)\n", sim_last_hz);
   tap(148, 747); sim_beeps = 0; run_ms(3000); shot("single_alarm_off");
-  printf("beeps with ALARM OFF: %d\n", sim_beeps);
+  printf("ALARM OFF: beeps %d, tone %d Hz\n", sim_beeps, sim_last_hz);
   tap(148, 747); run_ms(300);
   side(0);
   tile(1); run_ms(500); shot("multi_hint"); run_ms(5500); shot("multi");
