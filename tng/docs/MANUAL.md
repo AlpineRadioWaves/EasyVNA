@@ -1,15 +1,16 @@
 # EasyVNA TNG – Manual
 
-**Version 0.4.5** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
+**Version 0.4.6** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG turns the NanoVNA-F V2 into an easy antenna analyzer with an LCARS-style interface:
 portrait 480 × 800, big values, tiles instead of nested menus, operated by touch or with the three
 keys. EasyVNA TNG is licensed under the GNU GPL v3.
 
-> **Version 0.4.5.** Version 0.4.5 was tested on a real NanoVNA-F V2 Rev.D, with S21, the calibration
+> **Version 0.4.6.** Version 0.4.5 was tested on a real NanoVNA-F V2 Rev.D, with S21, the calibration
 > reminder, the SWR alarm tone and the start-up fanfare (only the Web App screen mirror is still being
-> worked on). 0.4.5 makes the calibration more accurate: **please calibrate again after the update.**
+> worked on). 0.4.5 makes the calibration more accurate: **please calibrate again after the update.** New in 0.4.6
+> is the antenna calculator – not yet checked on a real unit.
 > The Rev.C test build is still untested. The bootloader is never changed – the stock firmware
 > (`update.bin` from SYSJOINT) always gets you back.
 
@@ -35,12 +36,13 @@ keys. EasyVNA TNG is licensed under the GNU GPL v3.
 11. [ASSIST – SWR check for everyone](#11-assist--swr-check-for-everyone)
 12. [CABLE – measuring cables](#12-cable--measuring-cables)
 13. [S21 – transmission](#13-s21--transmission)
-14. [Calibration](#14-calibration)
-15. [Entering a frequency](#15-entering-a-frequency)
-16. [SETUP](#16-setup)
-17. [Themes and rotation](#17-themes-and-rotation)
-18. [USB](#18-usb)
-19. [Troubleshooting](#19-troubleshooting)
+14. [ANTENNA CALCULATOR – working out antennas](#14-antenna-calculator--working-out-antennas)
+15. [Calibration](#15-calibration)
+16. [Entering a frequency](#16-entering-a-frequency)
+17. [SETUP](#17-setup)
+18. [Themes and rotation](#18-themes-and-rotation)
+19. [USB](#19-usb)
+20. [Troubleshooting](#20-troubleshooting)
 
 ---
 
@@ -76,7 +78,7 @@ The NanoVNA-F V2 has its own bootloader: it appears on the PC as a USB drive and
 
 ### By hand
 
-1. Download `EasyVNA-TNG-FV2-0.4.5.bin` and rename it to **`update.bin`**
+1. Download `EasyVNA-TNG-FV2-0.4.6.bin` and rename it to **`update.bin`**
    (on Windows, turn on file extensions first, otherwise you get `update.bin.bin`).
 2. Hold the middle key, connect USB, switch on.
 3. Copy `update.bin` to the drive, eject it, switch off and on.
@@ -98,9 +100,9 @@ memory area of its own, away from the stock firmware.
 <img src="images/splash_callsign.png" width="200"> <img src="images/region.png" width="200"> <img src="images/first_start.png" width="200">
 
 Both questions have **LATER**: the same question then comes back at the next start; until then
-HAM uses region 1. Both can be changed at any time in [SETUP](#16-setup).
+HAM uses region 1. Both can be changed at any time in [SETUP](#17-setup).
 
-Next: **calibrate** (TOOLS → CALIB, see [chapter 14](#14-calibration)).
+Next: **calibrate** (TOOLS → CALIB, see [chapter 15](#15-calibration)).
 
 ## 4. Operation
 
@@ -129,8 +131,8 @@ The side bar chooses the page:
 |---|---|
 | **SWR** | SINGLE · MULTI · HAM · FREE |
 | **TOOLS** | CALIB (calibration assistant) · [ASSIST](#11-assist--swr-check-for-everyone) (SWR check step by step) · [CABLE](#12-cable--measuring-cables) (length, loss, Z0, fault distance) · points per sweep (51/101/201, tap to change) |
-| **EXTRA** | [S21](#13-s21--transmission) (transmission port 1 → port 2) · USB status |
-| **SETUP** | opens [SETUP](#16-setup) |
+| **EXTRA** | [S21](#13-s21--transmission) (transmission port 1 → port 2) · USB status · [ANTENNA](#14-antenna-calculator--working-out-antennas) (antenna calculator) |
+| **SETUP** | opens [SETUP](#17-setup) |
 
 Below the tiles: the device's sweep range and the calibration status (which ranges are
 calibrated); at the very bottom USB and battery voltage.
@@ -299,7 +301,7 @@ short note on what the numbers mean. **AGAIN** measures again (e.g. after trimmi
 **OTHER BAND** picks another band, **BACK** goes one step back, **EXIT** (bottom button of the side bar, from the second screen on) straight to the main menu.
 
 Without calibration the first screen reminds you; for exact values
-[calibrate](#14-calibration) first. The cm figure is a guide – better trim in small steps and
+[calibrate](#15-calibration) first. The cm figure is a guide – better trim in small steps and
 measure again.
 
 ## 12. CABLE – measuring cables
@@ -319,7 +321,7 @@ Ecoflex 10/15 (0.86) and air (1.00 = electrical length).
 | **Z0** | characteristic impedance: first measure with the end **open**, then with the end **shorted** (inner to shield). Z0 = √(Z open · Z short) over many frequencies, the median; plus "looks like a 50 Ω cable". |
 | **FAULT** | fault location: how much comes back from which distance. **RANGE** 15 / 50 / 150 m (shorter = finer). The open end is the biggest peak; plugs, kinks or wet spots before it show as smaller peaks. With a 50 Ω load at the end only the faults show. The list gives the peaks in order. |
 
-For exact values [calibrate](#14-calibration) first, over the whole range (FULL).
+For exact values [calibrate](#15-calibration) first, over the whole range (FULL).
 
 ## 13. S21 – transmission
 
@@ -345,7 +347,43 @@ Over USB, `data 1` and `scan … 4` now give real S21 values (e.g. for NanoVNA-S
 prints the levels of the reference and of port 2 at all four receiver gains, `s21gain 0…3` sets
 the gain (default 0; a THRU only counts for the gain it was taken with).
 
-## 14. Calibration
+## 14. ANTENNA CALCULATOR – working out antennas
+
+<img src="images/ant_dipole.png" width="200"> <img src="images/ant_invv.png" width="200"> <img src="images/ant_vertical.png" width="200"> <img src="images/ant_efhw.png" width="200">
+<img src="images/ant_tune_ready.png" width="200"> <img src="images/ant_tune_result.png" width="200">
+
+EXTRA → **ANTENNA** works out the start lengths of simple wire antennas and then helps tuning
+them. New in 0.4.6.
+
+At the top choose the **band** (tap, or ◀ ▶ = next band, middle of the band) or type the
+**frequency**. The **WIRE** switch picks bare wire (factor 0.95) or insulated wire (0.93; the
+insulation slows the wave on the wire a little).
+
+| Antenna | shows |
+|---|---|
+| **DIPOLE** | total length, each leg, feed impedance (50–75 Ω, depending on height), half a wavelength in air |
+| **INV-V** | inverted V with an apex of 90° or 120° (tap): total, each leg, how far the ends hang below the top |
+| **VERT** | λ/4 vertical: radiator, 2–4 radials; radials 45° down (about 50 Ω) or flat (about 36 Ω) |
+| **EFHW** | end-fed half wave with a 49:1 transformer: wire, counterpoise, the other bands the same wire works on |
+
+The formulas give a **start value**. Height, wire, trees and roofs move the resonance, so cut a bit
+long and then tune with **TUNE**.
+
+**TUNE** (or **TUNE THIS ANTENNA**) takes the antenna and the target frequency:
+
+1. Calibrate first (TOOLS → CALIB).
+2. The antenna, built with the calculator's lengths, to port 1 → **MEASURE**.
+3. The unit measures from −20 % to +20 % around the target and looks for the SWR minimum, the real
+   resonance.
+4. It shows how much to cut from (or add to) **each leg** (vertical: the radiator, EFHW: the wire),
+   in cm and in per cent, with the SWR curve, resonance (red) and target (blue). The per cent figure
+   holds even if the antenna was built to another length.
+5. Cut a little less, then **MEASURE AGAIN**. Within 0.5 % of the target it shows **OK**.
+
+If there is no clear SWR dip in the range (check the connection, or the antenna is far off), it says
+"NO CLEAR SWR DIP". FREE with a wider range helps then.
+
+## 15. Calibration
 
 <img src="images/cal_start.png" width="200"> <img src="images/cal_after_open.png" width="200">
 
@@ -381,14 +419,14 @@ plugs** shift the readings over time. So EasyVNA TNG reminds you:
 starts comes back at the next start). SETUP → INFO shows under **CAL AGE** how many starts old the
 calibration is and how the temperature has changed since.
 
-## 15. Entering a frequency
+## 16. Entering a frequency
 
 <img src="images/keypad.png" width="200">
 
 Type the number (with a point for decimals), then the unit **KHZ** or **MHZ** – that completes
 the entry. **DEL** deletes the last digit, **BACK** cancels. Allowed: 50 kHz to 3000 MHz.
 
-## 16. SETUP
+## 17. SETUP
 
 <img src="images/setup_call_page.png" width="200"> <img src="images/setup_iaru.png" width="200"> <img src="images/setup_screen.png" width="200"> <img src="images/setup_sound.png" width="200"> <img src="images/setup_boot.png" width="200">
 
@@ -405,7 +443,7 @@ the entry. **DEL** deletes the last digit, **BACK** cancels. Allowed: 50 kHz to 
 
 <img src="images/info.png" width="200">
 
-## 17. Themes and rotation
+## 18. Themes and rotation
 
 <img src="images/theme_dialog.png" width="200"> <img src="images/main_bw.png" width="200"> <img src="images/main_wb.png" width="200">
 
@@ -419,7 +457,7 @@ or SETUP → SCREEN.
 the left and right keys swap too – handy when the connectors should point up. Tapping it again
 turns it back.
 
-## 18. USB
+## 19. USB
 
 On the PC, EasyVNA TNG appears as a serial port (VID/PID 0483:5740, like every NanoVNA) with a
 NanoVNA-style command line (prompt `ch> `):
@@ -460,7 +498,7 @@ If the picture in the Web App stays black, please send the answer to `lcdtest`.
 
 The USB part is the least tried part of this version.
 
-## 19. Troubleshooting
+## 20. Troubleshooting
 
 | Problem | Solution |
 |---|---|

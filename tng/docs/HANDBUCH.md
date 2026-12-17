@@ -1,6 +1,6 @@
 # EasyVNA TNG – Handbuch
 
-**Version 0.4.5** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
+**Version 0.4.6** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG macht aus dem NanoVNA-F V2 einen einfach bedienbaren Antennenanalysator mit
@@ -8,9 +8,10 @@ einer Oberfläche im LCARS-Stil: Hochformat 480 × 800, große Werte, Kacheln st
 verschachtelter Menüs, bedienbar per Touch oder mit den drei Tasten. EasyVNA TNG steht unter
 der GNU GPL v3.
 
-> **Version 0.4.5.** Version 0.4.5 wurde auf einem echten NanoVNA-F V2 Rev.D getestet, mit S21-Messung,
+> **Version 0.4.6.** Version 0.4.5 wurde auf einem echten NanoVNA-F V2 Rev.D getestet, mit S21-Messung,
 > Erinnerung ans Kalibrieren, SWR-Warnton und Start-Fanfare (nur der Bildschirm-Spiegel der Web App ist
-> noch in Arbeit). 0.4.5 macht die Kalibrierung genauer: **nach dem Update bitte neu kalibrieren.** Der
+> noch in Arbeit). 0.4.5 macht die Kalibrierung genauer: **nach dem Update bitte neu kalibrieren.** Neu in 0.4.6
+> ist der Antenna calculator – am Gerät noch nicht geprüft. Der
 > Test-Build für Rev.C ist weiterhin ungetestet. Der Bootloader wird nie verändert –
 > mit der Original-Firmware (`update.bin` von SYSJOINT) kommst du jederzeit zurück.
 
@@ -36,12 +37,13 @@ der GNU GPL v3.
 11. [ASSIST – SWR-Prüfung für alle](#11-assist--swr-prüfung-für-alle)
 12. [CABLE – Kabel messen](#12-cable--kabel-messen)
 13. [S21 – Durchgang messen](#13-s21--durchgang-messen)
-14. [Kalibrieren](#14-kalibrieren)
-15. [Frequenz eingeben](#15-frequenz-eingeben)
-16. [SETUP](#16-setup)
-17. [Themes und Drehen](#17-themes-und-drehen)
-18. [USB](#18-usb)
-19. [Fehlersuche](#19-fehlersuche)
+14. [ANTENNA CALCULATOR – Antennen berechnen](#14-antenna-calculator--antennen-berechnen)
+15. [Kalibrieren](#15-kalibrieren)
+16. [Frequenz eingeben](#16-frequenz-eingeben)
+17. [SETUP](#17-setup)
+18. [Themes und Drehen](#18-themes-und-drehen)
+19. [USB](#19-usb)
+20. [Fehlersuche](#20-fehlersuche)
 
 ---
 
@@ -77,7 +79,7 @@ Datei `update.bin` übernimmt. **Der Bootloader selbst wird nie verändert.**
 
 ### Von Hand
 
-1. `EasyVNA-TNG-FV2-0.4.5.bin` herunterladen und in **`update.bin`** umbenennen
+1. `EasyVNA-TNG-FV2-0.4.6.bin` herunterladen und in **`update.bin`** umbenennen
    (unter Windows zuerst die Dateiendungen einblenden, sonst entsteht `update.bin.bin`).
 2. Mittlere Taste halten, USB anstecken, einschalten.
 3. `update.bin` auf das Laufwerk kopieren, auswerfen, aus- und einschalten.
@@ -100,9 +102,9 @@ liegen in einem eigenen Speicherbereich und stören die Original-Firmware nicht.
 
 Bei Region und Rufzeichen gibt es jeweils **LATER**. Dann kommt genau diese Frage beim nächsten
 Einschalten wieder; bis dahin rechnet HAM mit Region 1. Beides lässt sich jederzeit im
-[SETUP](#16-setup) ändern.
+[SETUP](#17-setup) ändern.
 
-Danach: **Kalibrieren** (TOOLS → CALIB, siehe [Kapitel 14](#14-kalibrieren)).
+Danach: **Kalibrieren** (TOOLS → CALIB, siehe [Kapitel 15](#15-kalibrieren)).
 
 ## 4. Bedienung
 
@@ -131,8 +133,8 @@ Die Seitenleiste wählt die Seite:
 |---|---|
 | **SWR** | SINGLE · MULTI · HAM · FREE |
 | **TOOLS** | CALIB (Kalibrier-Assistent) · [ASSIST](#11-assist--swr-prüfung-für-alle) (SWR-Prüfung Schritt für Schritt) · [CABLE](#12-cable--kabel-messen) (Länge, Dämpfung, Z0, Fehlerort) · Punkte pro Sweep (51/101/201, antippen wechselt) |
-| **EXTRA** | [S21](#13-s21--durchgang-messen) (Durchgang Port 1 → Port 2) · USB-Status |
-| **SETUP** | öffnet das [SETUP](#16-setup) |
+| **EXTRA** | [S21](#13-s21--durchgang-messen) (Durchgang Port 1 → Port 2) · USB-Status · [ANTENNA](#14-antenna-calculator--antennen-berechnen) (Antennen-Rechner) |
+| **SETUP** | öffnet das [SETUP](#17-setup) |
 
 Unter den Kacheln: Sweep-Bereich des Geräts und Kalibrierstatus (welche Bereiche kalibriert
 sind), ganz unten USB und Akkuspannung.
@@ -302,7 +304,7 @@ eine kurze Erklärung, was die Zahlen bedeuten. **AGAIN** misst nochmal (z. B. n
 **OTHER BAND** wählt ein anderes Band, **BACK** geht einen Schritt zurück, **EXIT** (unterster Knopf der Seitenleiste, ab dem zweiten Schirm) direkt ins Hauptmenü.
 
 Ohne Kalibrierung erinnert der erste Schirm daran; für genaue Werte vorher
-[kalibrieren](#14-kalibrieren). Die cm-Angabe ist ein Richtwert – lieber in kleinen Schritten
+[kalibrieren](#15-kalibrieren). Die cm-Angabe ist ein Richtwert – lieber in kleinen Schritten
 kürzen und nachmessen.
 
 ## 12. CABLE – Kabel messen
@@ -322,7 +324,7 @@ LMR400/Aircom (0,85), Ecoflex 10/15 (0,86) und Luft (1,00 = elektrische Länge).
 | **Z0** | Wellenwiderstand: erst Ende **offen** messen, dann Ende **kurzgeschlossen** (Innenleiter auf Schirm). Z0 = √(Z offen · Z kurz) über viele Frequenzen, der Median; dazu „sieht aus wie ein 50-Ω-Kabel“. |
 | **FAULT** | Fehlerort: wie stark es aus welcher Entfernung zurückkommt. **RANGE** 15 / 50 / 150 m (je kürzer, desto feiner). Das offene Ende ist die größte Spitze; Stecker, Knicke oder nasse Stellen davor zeigen sich als kleinere Spitzen. Mit 50-Ω-Abschluss am Ende sieht man nur die Fehler. Die Liste nennt die Spitzen der Reihe nach. |
 
-Für genaue Werte vorher [kalibrieren](#14-kalibrieren), über den ganzen Bereich (FULL).
+Für genaue Werte vorher [kalibrieren](#15-kalibrieren), über den ganzen Bereich (FULL).
 
 ## 13. S21 – Durchgang messen
 
@@ -349,7 +351,44 @@ Angezeigt werden die Kurve in dB, der **Marker** (antippen oder ◀ ▶), dort *
 `s21gain 0…3` stellt die Verstärkung ein (Standard 0; ein THRU gilt nur für die Verstärkung, mit
 der er gemessen wurde).
 
-## 14. Kalibrieren
+## 14. ANTENNA CALCULATOR – Antennen berechnen
+
+<img src="images/ant_dipole.png" width="200"> <img src="images/ant_invv.png" width="200"> <img src="images/ant_vertical.png" width="200"> <img src="images/ant_efhw.png" width="200">
+<img src="images/ant_tune_ready.png" width="200"> <img src="images/ant_tune_result.png" width="200">
+
+EXTRA → **ANTENNA** rechnet die Startlängen einfacher Drahtantennen aus und hilft danach beim
+Abstimmen. Neu seit 0.4.6.
+
+Oben wählt man das **Band** (antippen oder ◀ ▶ = nächstes Band, Bandmitte) oder tippt die
+**Frequenz** ein. Der Schalter **WIRE** wählt blanken Draht (Faktor 0,95) oder isolierten Draht
+(0,93, die Isolierung macht die Welle auf dem Draht etwas langsamer).
+
+| Antenne | zeigt |
+|---|---|
+| **DIPOLE** | Gesamtlänge, Länge je Schenkel, Speiseimpedanz (50–75 Ω, je nach Höhe), halbe Wellenlänge in Luft |
+| **INV-V** | Inverted V mit Öffnungswinkel 90° oder 120° (antippen): Gesamtlänge, je Schenkel, wie tief die Enden unter der Spitze hängen |
+| **VERT** | λ/4-Vertikal: Strahler, 2–4 Radiale; Radiale 45° geneigt (etwa 50 Ω) oder flach (etwa 36 Ω) |
+| **EFHW** | endgespeiste Halbwelle mit 49:1-Übertrager: Drahtlänge, Gegengewicht, auf welchen Bändern dieselbe Länge auch geht |
+
+Die Formeln liefern einen **Startwert**. Höhe über Grund, Draht, Bäume und Dach verschieben die
+Resonanz, deshalb lieber etwas länger abschneiden und dann mit **TUNE** abstimmen.
+
+**TUNE** (oder **TUNE THIS ANTENNA**) übernimmt Antenne und Zielfrequenz:
+
+1. Vorher kalibrieren (TOOLS → CALIB).
+2. Die Antenne, gebaut mit den Längen aus dem Rechner, an Port 1 → **MEASURE**.
+3. Das Gerät misst von −20 % bis +20 % um die Zielfrequenz und sucht das SWR-Minimum, also die
+   tatsächliche Resonanz.
+4. Es zeigt, um wie viel **jeder Schenkel** (Vertikal: der Strahler, EFHW: der Draht) gekürzt oder
+   verlängert werden muss, in cm und in Prozent, dazu die SWR-Kurve mit Resonanz (rot) und Ziel
+   (blau). Die Prozentangabe stimmt auch, wenn die Antenne anders lang gebaut wurde.
+5. Lieber etwas weniger abschneiden, dann **MEASURE AGAIN**. Liegt die Resonanz weniger als 0,5 %
+   neben dem Ziel, steht dort **OK**.
+
+Findet das Gerät kein klares SWR-Minimum im Bereich (Verbindung prüfen, oder die Antenne liegt
+weit daneben), steht dort „NO CLEAR SWR DIP“. Dann hilft FREE mit einem breiteren Bereich.
+
+## 15. Kalibrieren
 
 <img src="images/cal_start.png" width="200"> <img src="images/cal_after_open.png" width="200">
 
@@ -388,7 +427,7 @@ Eine Kalibrierung gilt nicht ewig: **Temperatur**, ein **anderes Kabel oder ein 
 nach Starts kommt dann beim nächsten Start wieder). SETUP → INFO zeigt unter **CAL AGE**, wie viele
 Starts die Kalibrierung alt ist und wie sich die Temperatur seither geändert hat.
 
-## 15. Frequenz eingeben
+## 16. Frequenz eingeben
 
 <img src="images/keypad.png" width="200">
 
@@ -396,7 +435,7 @@ Zahl eintippen (mit Punkt für Nachkommastellen), dann die Einheit **KHZ** oder 
 ist die Eingabe fertig. **DEL** löscht die letzte Ziffer, **BACK** bricht ab.
 Erlaubt sind 50 kHz bis 3000 MHz.
 
-## 16. SETUP
+## 17. SETUP
 
 <img src="images/setup_call_page.png" width="200"> <img src="images/setup_iaru.png" width="200"> <img src="images/setup_screen.png" width="200"> <img src="images/setup_sound.png" width="200"> <img src="images/setup_boot.png" width="200">
 
@@ -413,7 +452,7 @@ Erlaubt sind 50 kHz bis 3000 MHz.
 
 <img src="images/info.png" width="200">
 
-## 17. Themes und Drehen
+## 18. Themes und Drehen
 
 <img src="images/theme_dialog.png" width="200"> <img src="images/main_bw.png" width="200"> <img src="images/main_wb.png" width="200">
 
@@ -427,7 +466,7 @@ oder SETUP → SCREEN.
 und rechts der Tasten werden mitgetauscht – praktisch, wenn die Buchsen nach oben zeigen sollen.
 Nochmals antippen dreht zurück.
 
-## 18. USB
+## 19. USB
 
 Am PC meldet sich EasyVNA TNG als serieller Port (VID/PID 0483:5740, wie jeder NanoVNA) mit
 einer Befehlszeile im NanoVNA-Stil (Prompt `ch> `):
@@ -468,7 +507,7 @@ das Bild in der Web App schwarz, bitte die Antwort auf `lcdtest` schicken.
 
 Der USB-Teil ist der am wenigsten erprobte Teil dieser Version.
 
-## 19. Fehlersuche
+## 20. Fehlersuche
 
 | Problem | Lösung |
 |---|---|

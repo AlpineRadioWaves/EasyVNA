@@ -45,7 +45,7 @@ enum {
 };
 
 /* ------------------------------------------------------------------ screens */
-enum { S_SPLASH, S_FIRST, S_MAIN, S_SETUP, S_SINGLE, S_MULTI, S_HAM, S_FREE, S_CAL, S_THEME, S_ROTATE, S_KEYPAD, S_INFO, S_REGION, S_BANDS, S_ASSIST, S_CABLE, S_S21, S_CALHINT };
+enum { S_SPLASH, S_FIRST, S_MAIN, S_SETUP, S_SINGLE, S_MULTI, S_HAM, S_FREE, S_CAL, S_THEME, S_ROTATE, S_KEYPAD, S_INFO, S_REGION, S_BANDS, S_ASSIST, S_CABLE, S_S21, S_CALHINT, S_ANT };
 static int scr = S_SPLASH, scr_prev = S_MAIN;
 static int main_page;                            /* 0 SWR, 1 TOOLS, 2 EXTRA */
 static int setup_page = 1;                       /* 1 CALL, 2 IARU, 3 SCREEN, 4 SOUND, 5 BOOT, 6 INFO */
@@ -258,7 +258,7 @@ static void splash_progress(void) {
 /* ================================================================== screens below: forward */
 static void open_fav_or_main(void);
 static void start_ham(void); static void start_free(void); static void start_single(void); static void start_multi(void); static void start_cal(void);
-static void start_assist(void); static void start_cable(void); static void start_s21(void);
+static void start_assist(void); static void start_cable(void); static void start_s21(void); static void start_ant(void);
 
 /* ================================================================== MAIN */
 typedef struct { const char *code, *sub, *name; uint8_t role; uint8_t fav; } tile_t;
@@ -287,7 +287,7 @@ static void tiles_for(int page, tile_t t[4]) {
   }
   if (page == 2) {
     tile_t a[4] = {{"04-01", "PORT 1 " S_ARROW " PORT 2", "S21", C_BL, 0}, {"04-02", usb, "USB", C_LA, 0},
-                   {0, 0, 0, C_PE, 0}, {0, 0, 0, C_PE, 0}};
+                   {"04-03", "CALCULATOR", "ANTENNA", C_OR, 0}, {0, 0, 0, C_PE, 0}};
     memcpy(t, a, sizeof a); return;
   }
   memset(t, 0, sizeof(tile_t) * 4);
@@ -371,6 +371,7 @@ static void main_tile(int i, bool hold) {
     else { cfg.points = (uint8_t)((cfg.points + 1) % 3); cfg_save(); need_full = true; }
   } else if (main_page == 2) {
     if (i == 0) start_s21();
+    else if (i == 2) start_ant();
     else need_full = true;
   }
 }
@@ -1595,6 +1596,297 @@ static void cable_draw_full(void) {
   big_button(100, 640, 364, 60, r, lbl, H_OK);
 }
 
+/* ================================================================== ANTENNA CALCULATOR */
+/* Start lengths for wire antennas from the frequency, and a tune assistant that measures where the
+   antenna really is resonant and says how much to cut. The formulas give a start; height, wire and
+   surroundings move the resonance, which is what TUNE is for. */
+static const side_t ant_side[7] = {{"BACK", C_RE, 0}, {"DIPOLE", C_OR, 0}, {"INV-V", C_PE, 0}, {"VERT", C_LA, 0},
+                                   {"EFHW", C_BL, 0}, {"TUNE", C_TA, 0}, {0, C_PE, 0}};
+static const uint8_t ant_role[5] = {C_OR, C_PE, C_LA, C_BL, C_TA};
+static int ant_mode, ant_last;               /* mode 0 dipole, 1 inverted V, 2 vertical, 3 EFHW, 4 tune; last: 0..3 */
+static uint32_t ant_f = 7100000;
+static uint8_t ant_wire = 1, ant_apex, ant_rad;   /* wire 0 bare, 1 insulated; apex 0 = 90, 1 = 120 deg; radials 0 = 45 deg, 1 = flat */
+static int ant_state;                        /* tune: 0 ready, 1 measuring, 9 result */
+#define ANT_N 101
+static float ant_k(void) { return ant_wire ? 0.93f : 0.95f; }
+static float ant_lambda(void) { return 299.79f / ((float)ant_f / 1e6f); }
+/* the length the antenna is cut at: dipole and inverted V per leg, vertical radiator, EFHW wire */
+static float ant_cut_len(int m) {
+  float h = 0.5f * ant_lambda() * ant_k();
+  if (m == 0) return h / 2;
+  if (m == 1) return h / 2 * (ant_apex ? 0.97f : 0.95f);
+  if (m == 2) return h / 2;
+  return h * 1.02f;
+}
+static const char *ant_cut_what(int m) { return m == 2 ? "RADIATOR" : m == 3 ? "WIRE" : "EACH LEG"; }
+static int ant_band_idx(void) {
+  for (int i = 0; i < nbands(); i++) if (ant_f >= band(i)->lo && ant_f <= band(i)->hi) return i;
+  return -1;
+}
+static void ant_next_band(int dir) {
+  int n = nbands(), i = ant_band_idx();
+  if (i < 0) { i = 0; while (i < n - 1 && band(i)->hi < ant_f) i++; if (dir < 0) i++; }
+  i = (i + dir + n) % n;
+  if (band(i)->lo > 500000000u) i = dir > 0 ? 0 : i;     /* up to 70 cm */
+  while (band(i)->lo > 500000000u) i--;
+  ant_f = (band(i)->lo + band(i)->hi) / 2 / 1000 * 1000;
+  ant_state = 0;
+}
+static void start_ant(void) { sweep_pause(true); ant_state = 0; go(S_ANT); }
+
+/* a length: metres, or centimetres below 1 m */
+static char *ant_fmt(char *b, float m) {
+  if (m < 1) { b = fmt_float(b, m * 100, m < 0.1f ? 1 : 0); return sc(b, " CM"); }
+  return fmt_m(b, m);
+}
+static void ant_big(int y, int role, const char *what, float m) {
+  char b[16];
+  bool cm = m < 1;
+  fmt_float(b, cm ? m * 100 : m, cm ? (m < 0.1f ? 1 : 0) : (m < 100 ? 2 : 1));
+  txt(cm ? 380 : 400, y, &f_huge, 0, TX(role), AL_RIGHT, b);
+  txt(464, y + 68, &f_44, 1, TX(role), AL_RIGHT, cm ? "CM" : "M");
+  txt(100, y + 6, &f_23, 1, TX(C_PE), AL_LEFT, what);
+}
+static void ant_row(int y, const char *a, const char *v, int role) {
+  fill(100, y, 364, 44, T->outline ? BG() : A(C_DIM));
+  txt(112, y + 10, &f_27, 1, TX(C_PE), AL_LEFT, a);
+  txt(452, y + 6, &f_34, 1, TX(role), AL_RIGHT, v);
+}
+static void ant_chip(int x, int y, int w, int role, const char *s, int id) {
+  gfx_rbox(x, y, w, 40, 20, 20, 20, 20, A(role));
+  txt_on(x + w / 2, y + (40 - f_23.height) / 2, &f_23, 2, ON(), A(role), AL_CENTER, s);
+  hit(x - 4, y - 6, w + 8, 52, id);
+}
+static void ant_head(void) {
+  char b[24];
+  int bi = ant_band_idx();
+  gfx_rbox(100, 116, 150, 44, 22, 22, 22, 22, A(C_TA));
+  txt_on(175, 116 + (44 - f_27.height) / 2, &f_27, 2, ON(), A(C_TA), AL_CENTER, bi >= 0 ? band(bi)->name : "OTHER");
+  hit(96, 110, 158, 56, H_OPT0);
+  char *p = fmt_float(b, (float)ant_f / 1e6f, ant_f < 100000000u ? 3 : 2); sc(p, " MHZ");
+  gfx_rbox(262, 116, 202, 44, 22, 22, 22, 22, A(C_BL));
+  txt_on(363, 116 + (44 - f_27.height) / 2, &f_27, 2, ON(), A(C_BL), AL_CENTER, b);
+  hit(258, 110, 210, 56, H_OPT1);
+  txt(100, 166, &f_14, 1, TX(C_PE), AL_LEFT, "TAP: NEXT BAND");
+  txt(464, 166, &f_14, 1, TX(C_PE), AL_RIGHT, "TAP TO TYPE");
+}
+static void ant_wire_chip(int y) {
+  ant_chip(100, y, 364, C_PE, ant_wire ? "WIRE: INSULATED " S_DOT " K 0.93" : "WIRE: BARE " S_DOT " K 0.95", H_OPT2);
+}
+static void ant_feed(int x, int y, int role) { gfx_rbox(x - 12, y - 10, 24, 20, 4, 4, 4, 4, A(role)); }
+
+static void ant_draw_calc(void) {
+  char b[40], c[24], *p;
+  int m = ant_mode, r = ant_role[m];
+  float lam = ant_lambda();
+  static const char *const title[4] = {"DIPOLE", "INVERTED V", "VERTICAL 1/4 WAVE", "END-FED HALF WAVE"};
+  txt(100, 78, &f_27, 3, TX(r), AL_LEFT, title[m]);
+  ant_head();
+  if (m == 0 || m == 1) {
+    float leg = ant_cut_len(m);
+    ant_big(196, r, "TOTAL", 2 * leg);
+    int y = 372;
+    ant_fmt(c, leg);
+    if (m == 0) {
+      gfx_thick_line(110, y, 270, y, 4, A(r)); gfx_thick_line(294, y, 454, y, 4, A(r));
+      gfx_disc(110, y, 6, A(r)); gfx_disc(454, y, 6, A(r));
+      txt(190, y - 34, &f_20, 1, TX(C_PE), AL_CENTER, c); txt(374, y - 34, &f_20, 1, TX(C_PE), AL_CENTER, c);
+    } else {
+      int dy = ant_apex ? 44 : 64;
+      gfx_thick_line(270, y - 20, 130, y - 20 + dy, 4, A(r)); gfx_thick_line(294, y - 20, 434, y - 20 + dy, 4, A(r));
+      gfx_disc(130, y - 20 + dy, 6, A(r)); gfx_disc(434, y - 20 + dy, 6, A(r));
+      txt(160, y - 44, &f_20, 1, TX(C_PE), AL_CENTER, c); txt(404, y - 44, &f_20, 1, TX(C_PE), AL_CENTER, c);
+      y -= 20;
+    }
+    ant_feed(282, y, C_LA);
+    gfx_thick_line(282, y + 10, 282, y + 60, 3, A(C_LA));
+    txt(296, m == 0 ? y + 36 : y + 66, &f_20, 1, TX(C_LA), AL_LEFT, "COAX " S_DOT " 1:1 BALUN");
+    ant_row(468, "EACH LEG", c, r);
+    if (m == 0) {
+      ant_row(520, "FEED IMPEDANCE", "50 - 75 " S_OHM, C_PE);
+      p = ant_fmt(b, 0.5f * lam); (void)p;
+      ant_row(572, "1/2 WAVE IN AIR", b, C_PE);
+    } else {
+      ant_row(520, "FEED IMPEDANCE", "ABOUT 50 " S_OHM, C_PE);
+      /* the ends hang leg x cos(apex/2) below the top */
+      ant_fmt(b, leg * (ant_apex ? 0.5f : 0.707f));
+      ant_row(572, "ENDS BELOW THE TOP", b, C_PE);
+      ant_chip(100, 680, 176, C_PE, ant_apex ? "APEX 120" S_DEG : "APEX 90" S_DEG, H_OPT3);
+      ant_wire_chip(628);
+      big_button(288, 680, 176, 40, C_TA, "TUNE IT", H_OK);
+      return;
+    }
+    ant_wire_chip(628);
+    big_button(100, 680, 364, 44, C_TA, "TUNE THIS ANTENNA", H_OK);
+  } else if (m == 2) {
+    float rad = ant_cut_len(2), radl = rad * 1.03f;
+    ant_big(196, r, "RADIATOR", rad);
+    int cx = 282, top = 360, base = 500;
+    gfx_thick_line(cx, top, cx, base, 4, A(r)); gfx_disc(cx, top, 6, A(r));
+    int d = ant_rad ? 6 : 60;
+    gfx_thick_line(cx, base, cx - 160, base + d, 3, A(C_BL)); gfx_thick_line(cx, base, cx + 160, base + d, 3, A(C_BL));
+    gfx_thick_line(cx, base, cx - 70, base + d + 14, 3, A(C_BL)); gfx_thick_line(cx, base, cx + 70, base + d + 14, 3, A(C_BL));
+    ant_feed(cx, base, C_OR);
+    ant_fmt(c, rad); txt(cx + 16, top + 50, &f_20, 1, TX(C_PE), AL_LEFT, c);
+    p = sc(b, "2 - 4 RADIALS "); ant_fmt(p, radl);
+    txt(100, 590, &f_20, 1, TX(C_BL), AL_LEFT, b);
+    txt(464, 590, &f_20, 1, TX(C_BL), AL_RIGHT, ant_rad ? "FLAT" : "45" S_DEG " DOWN");
+    ant_chip(100, 628, 176, C_BL, ant_rad ? "RADIALS FLAT" : "RADIALS 45" S_DEG, H_OPT3);
+    ant_chip(288, 628, 176, C_PE, ant_rad ? "ABOUT 36 " S_OHM : "ABOUT 50 " S_OHM, H_OPT3);
+    big_button(100, 680, 364, 44, C_TA, "TUNE THIS ANTENNA", H_OK);
+  } else {
+    float w = ant_cut_len(3);
+    ant_big(196, r, "WIRE", w);
+    int y = 372;
+    gfx_rbox(100, y - 14, 34, 28, 4, 4, 4, 4, A(C_OR));
+    txt_on(117, y - 8, &f_14, 1, ON(), A(C_OR), AL_CENTER, "49:1");
+    gfx_thick_line(134, y, 454, y - 40, 4, A(r)); gfx_disc(454, y - 40, 6, A(r));
+    gfx_thick_line(117, y + 14, 117, y + 50, 3, A(C_LA));
+    p = sc(b, "COUNTERPOISE "); ant_fmt(p, 0.05f * lam);
+    txt(130, y + 30, &f_20, 1, TX(C_LA), AL_LEFT, b);
+    ant_fmt(c, w); txt(300, y - 64, &f_20, 1, TX(C_PE), AL_CENTER, c);
+    /* the bands its harmonics fall into */
+    p = b; *p = 0;
+    for (int n = 2; n <= 6; n++) {
+      float h = (float)ant_f * n;
+      for (int i = 0; i < nbands(); i++)
+        if (h >= band(i)->lo * 0.985f && h <= band(i)->hi * 1.015f && p - b < 24) {
+          const char *nm = band(i)->name;               /* "20 M" -> "20" */
+          if (p != b) *p++ = ' ';
+          while (*nm && *nm != ' ') *p++ = *nm++;
+          *p = 0;
+        }
+    }
+    if (p != b) sc(p, " M"); else sc(b, "-");
+    ant_row(468, "ALSO WORKS ON", b, C_TA);
+    ant_row(520, "TRANSFORMER", "49:1", C_PE);
+    ant_row(572, "FEED LINE", "CHOKE ON IT", C_PE);
+    ant_wire_chip(628);
+    big_button(100, 680, 364, 44, C_TA, "TUNE THIS ANTENNA", H_OK);
+  }
+}
+
+static float ant_fr, ant_smin;               /* tune result: resonance, its SWR */
+static uint32_t ant_t0, ant_t1;              /* the range measured */
+static void ant_range(void) {
+  ant_t0 = (uint32_t)(ant_f * 0.8f); ant_t1 = (uint32_t)(ant_f * 1.2f);
+  if (ant_t0 < FREQ_MIN) ant_t0 = FREQ_MIN;
+  if (ant_t1 > FREQ_MAX) ant_t1 = FREQ_MAX;
+}
+static void ant_work(void) {
+  ant_range();
+  measure_block(ant_t0, ant_t1, ANT_N, cb_g);
+  int bi = 0;
+  for (int i = 1; i < ANT_N; i++) if (g_swr(cb_g[i]) < g_swr(cb_g[bi])) bi = i;
+  /* a little finer: a parabola through the three lowest points */
+  float x = (float)bi;
+  if (bi > 0 && bi < ANT_N - 1) {
+    float a = g_swr(cb_g[bi - 1]), m = g_swr(cb_g[bi]), c = g_swr(cb_g[bi + 1]), d = a - 2 * m + c;
+    if (d > 0) x += 0.5f * (a - c) / d;
+  }
+  ant_fr = ant_t0 + (float)(ant_t1 - ant_t0) * x / (ANT_N - 1);
+  ant_smin = g_swr(cb_g[bi]);
+  if (bi < 2 || bi > ANT_N - 3 || ant_smin > 5) ant_fr = 0;      /* no clear dip inside the range */
+  ant_state = 9; need_full = true;
+}
+static void ant_draw_tune(void) {
+  char b[40], *p;
+  static const char *const nm[4] = {"DIPOLE", "INV-V", "VERTICAL", "EFHW"};
+  p = sc(b, "TUNE " S_DOT " "); p = sc(p, nm[ant_last]); p = sc(p, " ");
+  int bi = ant_band_idx();
+  if (bi >= 0) sc(p, band(bi)->name);
+  txt(100, 78, &f_27, 3, TX(C_TA), AL_LEFT, b);
+  if (ant_state == 1) {
+    txt(100, 300, &f_44, 3, TX(C_TA), AL_LEFT, "MEASURING");
+    txt(100, 360, &f_23, 1, TX(C_PE), AL_LEFT, "A FEW SECONDS " S_DOT " HANDS OFF");
+    return;
+  }
+  p = fmt_float(b, (float)ant_f / 1e6f, 3); sc(p, " MHZ");
+  if (ant_state != 9) {
+    ant_row(124, "TARGET", b, C_LA);
+    int y = 200;
+    cb_text(&y, C_PE, "1  CALIBRATE (TOOLS " S_ARROW " CALIB).");
+    cb_text(&y, C_PE, "2  ANTENNA TO PORT 1, BUILT WITH");
+    cb_text(&y, C_PE, "   THE LENGTHS OF THE CALCULATOR.");
+    cb_text(&y, C_PE, "3  MEASURE: THE VNA LOOKS FOR THE");
+    cb_text(&y, C_PE, "   RESONANCE " S_DASH "20 TO +20 %.");
+    y += 16;
+    p = sc(b, ant_cut_what(ant_last)); p = sc(p, " NOW "); ant_fmt(p, ant_cut_len(ant_last));
+    cb_text(&y, C_LA, b);
+    big_button(100, 650, 364, 56, C_OR, "MEASURE", H_OK);
+    return;
+  }
+  /* result */
+  char t[24]; p = fmt_float(t, ant_fr / 1e6f, 3); sc(p, " MHZ");
+  ant_row(124, "RESONANCE NOW", ant_fr > 0 ? t : "NOT FOUND", ant_fr > 0 ? C_RE : C_RE);
+  ant_row(176, "TARGET", b, C_LA);
+  float L = ant_cut_len(ant_last);
+  if (ant_fr <= 0) {
+    int y = 250;
+    cb_text(&y, C_RE, "NO CLEAR SWR DIP IN THIS RANGE.");
+    cb_text(&y, C_PE, "CHECK THE CONNECTION, OR THE");
+    cb_text(&y, C_PE, "ANTENNA IS FAR OFF: SEE FREE.");
+  } else {
+    float ratio = ant_fr / (float)ant_f, d = L - L * ratio;     /* > 0: cut, < 0: add */
+    float pc = (1 - ratio) * 100;
+    bool on = fabsf(pc) < 0.5f;
+    if (on) {
+      txt(100, 244, &f_23, 1, TX(C_PE), AL_LEFT, "RESONANT ON TARGET");
+      txt(464, 236, &f_huge, 0, TX(C_LA), AL_RIGHT, "OK");
+    } else {
+      p = sc(b, d > 0 ? "CUT " : "ADD TO "); sc(p, ant_last == 2 ? "THE RADIATOR" : ant_last == 3 ? "THE WIRE" : "EACH LEG");
+      txt(100, 244, &f_23, 1, TX(C_PE), AL_LEFT, b);
+      float a = fabsf(d);
+      bool m = a >= 1;
+      fmt_float(b, m ? a : a * 100, m ? 2 : (a < 0.1f ? 1 : 0));
+      txt(m ? 400 : 380, 236, &f_huge, 0, TX(C_TA), AL_RIGHT, b);
+      txt(464, 304, &f_44, 1, TX(C_TA), AL_RIGHT, m ? "M" : "CM");
+      p = fmt_float(b, fabsf(pc), 1); sc(p, d > 0 ? " % SHORTER" : " % LONGER");
+      txt(100, 276, &f_23, 1, TX(C_TA), AL_LEFT, b);
+    }
+  }
+  /* SWR curve over the range, 1 .. 4 */
+  int x0 = 100, y0 = 380, w = 364, h = 160;
+  gfx_rframe(x0, y0, w, h, 0, 0, 0, 0, 1, A(C_BL));
+  int px = 0, py = 0;
+  for (int i = 0; i < ANT_N; i++) {
+    float s = g_swr(cb_g[i]); if (s > 4) s = 4;
+    int x = x0 + i * (w - 1) / (ANT_N - 1), y = y0 + h - 4 - (int)((s - 1) / 3 * (h - 8));
+    if (i) gfx_thick_line(px, py, x, y, 2, A(C_OR));
+    px = x; py = y;
+  }
+  int xt = x0 + (int)((float)(ant_f - ant_t0) / (float)(ant_t1 - ant_t0) * (w - 1));
+  gfx_vline(xt, y0, h, A(C_LA));
+  fmt_float(b, (float)ant_f / 1e6f, 3);
+  txt(xt + 4, y0 + h + 6, &f_14, 1, TX(C_LA), AL_LEFT, b);
+  if (ant_fr > 0) {
+    int xr = x0 + (int)((ant_fr - ant_t0) / (float)(ant_t1 - ant_t0) * (w - 1));
+    gfx_vline(xr, y0, h, A(C_RE));
+    p = sc(b, "SWR "); fmt_float(p, ant_smin, 2);
+    txt(xr + (xr < xt ? -4 : 4), y0 + 6, &f_14, 1, TX(C_RE), xr < xt ? AL_RIGHT : AL_LEFT, b);
+    fmt_float(b, ant_fr / 1e6f, 3);
+    txt(xr + (xr < xt ? -4 : 4), y0 + h + 6, &f_14, 1, TX(C_RE), xr < xt ? AL_RIGHT : AL_LEFT, b);
+    float ratio = ant_fr / (float)ant_f;
+    if (fabsf(1 - ratio) >= 0.005f) {
+      p = sc(b, ant_cut_what(ant_last)); p = sc(p, " "); p = ant_fmt(p, L); p = sc(p, " " S_ARROW " "); ant_fmt(p, L * ratio);
+      txt(100, 576, &f_20, 1, TX(C_PE), AL_LEFT, b);
+      txt(100, 604, &f_20, 1, TX(C_LA), AL_LEFT, ratio < 1 ? "CUT A LITTLE LESS, MEASURE AGAIN." : "THEN MEASURE AGAIN.");
+    }
+  }
+  big_button(100, 650, 364, 56, C_OR, "MEASURE AGAIN", H_OK);
+}
+static void ant_draw_full(void) {
+  frame_role = C_OR;
+  side_count = 7;
+  char foot[24];
+  if (ant_mode == 4) sc(foot, cal_any() ? "CAL ON" : "NO CAL " S_DASH " CALIBRATE FIRST");
+  else sc(foot, "START LENGTHS " S_DOT " THEN TUNE");
+  frame("ANTENNA", "ANTENNA CALCULATOR " S_DOT " 04-0373", ant_side, ant_mode + 1, foot);
+  side_count = 5;
+  if (ant_mode == 4) ant_draw_tune(); else ant_draw_calc();
+}
+static void ant_measure(void) { if (ant_state != 1) { ant_state = 1; need_full = true; } }
+
 /* ================================================================== S21: transmission, port 1 -> port 2 */
 /* Filters, attenuators, amplifiers, cables: what comes through from port 1 to port 2, in dB, over a
    range. THRU (both ports joined by a cable) sets 0 dB; ISOLATION (loads on both ports) takes away
@@ -1972,6 +2264,7 @@ static void draw_full(void) {
   case S_BANDS: bands_draw(); break;
   case S_ASSIST: assist_draw_full(); break;
   case S_CABLE: cable_draw_full(); break;
+  case S_ANT: ant_draw_full(); break;
   case S_S21: s21_draw_full(); break;
   case S_CALHINT: calhint_draw(); break;
   }
@@ -2111,6 +2404,23 @@ static void action(int id, bool hold) {
       need_full = true;
     } else if (id == H_SIDE0 + 4) { s21_hold = !s21_hold; need_full = true; }
     break;
+  case S_ANT:
+    if (ant_state == 1) break;
+    if (id == H_SIDE0) go(S_MAIN);
+    else if (id > H_SIDE0 && id <= H_SIDE0 + 5) {
+      ant_mode = id - H_SIDE0 - 1;
+      if (ant_mode < 4) ant_last = ant_mode;
+      ant_state = 0; need_full = true;
+    }
+    else if (id == H_OPT0) { ant_next_band(1); need_full = true; }
+    else if (id == H_OPT1) keypad_open(&ant_f, "FREQUENCY", S_ANT);
+    else if (id == H_OPT2) { ant_wire ^= 1; need_full = true; }
+    else if (id == H_OPT3) { if (ant_mode == 1) ant_apex ^= 1; else ant_rad ^= 1; need_full = true; }
+    else if (id == H_OK) {
+      if (ant_mode < 4) { ant_mode = 4; ant_state = 0; need_full = true; }
+      else ant_measure();
+    }
+    break;
   case S_CABLE:
     if (cb_busy) break;
     if (id == H_SIDE0) go(S_MAIN);
@@ -2194,6 +2504,11 @@ static void key(int k) {
     break;
   case S_CABLE:
     if (k == EV_KEY_MID) cable_measure();
+    break;
+  case S_ANT:
+    if (ant_state == 1) break;
+    if (ant_mode == 4) { if (k == EV_KEY_MID) ant_measure(); }
+    else if (k == EV_KEY_LEFT || k == EV_KEY_RIGHT) { ant_next_band(k == EV_KEY_RIGHT ? 1 : -1); need_full = true; }
     break;
   case S_S21:
     if (s21_state) break;
@@ -2296,6 +2611,9 @@ void ui_task(void) {
     break;
   case S_CABLE:
     if (cb_busy && !need_full) cable_work();
+    break;
+  case S_ANT:
+    if (ant_state == 1 && !need_full) ant_work();
     break;
   case S_S21:
     if (s21_state >= 13 && !need_full) {

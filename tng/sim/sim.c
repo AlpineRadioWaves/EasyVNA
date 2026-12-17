@@ -316,6 +316,20 @@ int main(int argc, char **argv) {
   sim_s21 = 0; tap(376, 670); run_ms(8000); shot("s21_thru_done");
   sim_s21 = 1; run_ms(4000); tap(282, 300); run_ms(300); shot("s21_filter");
   sim_s21 = 0; side(0); run_ms(200);
+  /* Antenna calculator: the four antennas, then TUNE against the sim's dipole (resonant at 7.08 MHz) */
+  side(2); run_ms(200); shot("main_extra_ant");
+  tile(2); run_ms(200); shot("ant_dipole");
+  sside(2); run_ms(200); shot("ant_invv");
+  sside(3); run_ms(200); shot("ant_vertical");
+  sside(4); run_ms(200); shot("ant_efhw");
+  sside(1); run_ms(100);
+  tap(363, 138); run_ms(200);                       /* frequency: 7.25 MHz */
+  { static const int k[4] = {0, 9, 7, 4};
+    for (int i = 0; i < 4; i++) tap(100 + (k[i] % 3) * 124 + 58, 200 + (k[i] / 3) * 84 + 38); }
+  tap(376, 588); run_ms(200); shot("ant_dipole_725");
+  tap(282, 702); run_ms(200); shot("ant_tune_ready");
+  tap(282, 678); run_ms(6000); shot("ant_tune_result");
+  sside(0); run_ms(200);
   tap(30, 700); run_ms(200); shot("theme_dialog");
   tap(250, 360); run_ms(200); shot("main_bw");
   tap(30, 700); tap(250, 456); run_ms(200); shot("main_wb");

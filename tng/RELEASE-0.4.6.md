@@ -1,8 +1,11 @@
-**EasyVNA TNG 0.4.5 for the NanoVNA-F V2 (Rev.D, AT32F403A)**
+**EasyVNA TNG 0.4.6 for the NanoVNA-F V2 (Rev.D, AT32F403A)**
 
-> Version 0.4.5 was tested on a real NanoVNA-F V2 Rev.D, with S21, the calibration reminder, the SWR alarm tone and the start-up fanfare (the Web App screen mirror is still being worked on). **Please calibrate again after updating.** The Rev.C test build (`EasyVNA-TNG-FV2-RevC-0.4.5-test.bin`) is still UNTESTED: no USB, at most 101 points. The bootloader is never changed; SYSJOINT's stock `update.bin` always gets you back.
+> Version 0.4.5 was tested on a real NanoVNA-F V2 Rev.D, with S21, the calibration reminder, the SWR alarm tone and the start-up fanfare (the Web App screen mirror is still being worked on). **Please calibrate again after updating from 0.4.4 or older.** New in 0.4.6: the antenna calculator, not yet checked on a real unit. The Rev.C test build (`EasyVNA-TNG-FV2-RevC-0.4.6-test.bin`) is still UNTESTED: no USB, at most 101 points. The bootloader is never changed; SYSJOINT's stock `update.bin` always gets you back.
 
 **Install:** in the Web Flasher (https://alpineradiowaves.github.io/EasyVNA/#flasher, choose "NanoVNA-F V2"), or rename the .bin to `update.bin`, hold the middle key while switching on, copy it to the drive that appears, eject, power-cycle.
+
+**New in 0.4.6**
+- **Antenna calculator** (EXTRA → ANTENNA): start lengths for DIPOLE, INV-V (apex 90° or 120°, how far the ends hang below the top), VERT (λ/4 with 2–4 radials, 45° or flat) and EFHW (49:1, counterpoise, the other bands the wire works on); band by tap or ◀ ▶, or a typed frequency; bare or insulated wire. **TUNE** measures −20 % … +20 % around the target, finds the real resonance and says how much to cut from or add to each leg (radiator, wire), in cm and per cent, with the SWR curve
 
 **New in 0.4.5**
 - **More accurate calibration**: the calibration now reads every point exactly like a measurement does (3 readings of the same length, averaged). Before, it used longer readings; since reference and port are read one after the other, a few hertz between the IF and the ADC clock turned the phase differently in calibration and measurement and left a small error (on Rev.C a 50 Ω load read about SWR 1.2). Same for the S21 THRU/ISOLATION normalisation. Calibrate again after updating.
