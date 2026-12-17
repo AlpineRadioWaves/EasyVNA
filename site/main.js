@@ -41,6 +41,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) sche
 
 applyLang();
 flasherInit();
+$("tng-revc-jump").onclick = () => $("tng-revc").scrollIntoView({behavior: "smooth", block: "start"});
 $("tng-to-flasher").onclick = () => { document.querySelector("input[name=dev][value=tng]").checked = true; flasherDevice(); };
 appInit();
 showTab();
