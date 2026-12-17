@@ -1,8 +1,12 @@
-**EasyVNA TNG 0.4.7 for the NanoVNA-F V2 (Rev.D, AT32F403A)**
+**EasyVNA TNG 0.4.8 for the NanoVNA-F V2 (Rev.D, AT32F403A)**
 
-> Version 0.4.5 was tested on a real NanoVNA-F V2 Rev.D, with S21, the calibration reminder, the SWR alarm tone and the start-up fanfare (the Web App screen mirror is still being worked on). **Please calibrate again after updating from 0.4.4 or older.** New in 0.4.6: the antenna calculator, not yet checked on a real unit. 0.4.7 (RF CHECK, start fanfare) was checked on Rev.D. The Rev.C test build (`EasyVNA-TNG-FV2-RevC-0.4.7-test.bin`) is still UNTESTED: no USB, at most 101 points. The bootloader is never changed; SYSJOINT's stock `update.bin` always gets you back.
+> Version 0.4.5 was tested on a real NanoVNA-F V2 Rev.D, with S21, the calibration reminder, the SWR alarm tone and the start-up fanfare (the Web App screen mirror is still being worked on). **Please calibrate again after updating from 0.4.4 or older.** New in 0.4.6: the antenna calculator, not yet checked on a real unit. 0.4.7 (RF CHECK, start fanfare) was checked on Rev.D. 0.4.8: the sign fix was checked on Rev.D (cable length), the battery display not yet. The Rev.C test build (`EasyVNA-TNG-FV2-RevC-0.4.8-test.bin`) is still UNTESTED: no USB, at most 101 points. The bootloader is never changed; SYSJOINT's stock `update.bin` always gets you back.
 
 **Install:** in the Web Flasher (https://alpineradiowaves.github.io/EasyVNA/#flasher, choose "NanoVNA-F V2"), or rename the .bin to `update.bin`, hold the middle key while switching on, copy it to the drive that appears, eject, power-cycle.
+
+**New in 0.4.8**
+- **Fix: sign of X and of the phase.** The receiver's LO sits 150 kHz above the signal, so the IF carries the signal's phase with the sign turned and every raw reading was the complex conjugate. Calibration with OPEN/SHORT/LOAD cannot see that, so SWR, |Z|, R, return loss and S21 in dB were right, but X had the wrong sign (inductor and capacitor swapped), the Smith chart turned the wrong way, the S21 phase was mirrored and CABLE → LENGTH showed a **negative** length. The finished results are now conjugated back – existing calibrations stay valid, no need to calibrate again. Rev.D and Rev.C. The simulator now behaves like the hardware.
+- **Battery** in the footer of the main menu and SETUP: symbol with a bar, per cent (from a typical Li-ion discharge curve) and voltage with two decimals; blue above 50 %, yellow from 20 %, red below; on USB "USB" with a striped symbol instead of per cent
 
 **New in 0.4.7**
 - **RF CHECK** (SETUP → INFO): receiver test with a 50 Ω load on port 1 at 3.6 / 14.2 / 50 / 145 MHz – raw reference and port level at the ADC, scatter of 16 readings, and the IF offset from the ADC clock (a Rev.D unit shows about −7 Hz at all frequencies, noise 0.000–0.001)

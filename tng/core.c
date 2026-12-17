@@ -287,6 +287,12 @@ static gam_t apply_terms(gam_t m, float c[3][2]) {
                             port are read one after the other, so a few hertz between the 150 kHz IF and
                             the ADC clock turn the phase by an amount that grows with the reading length;
                             with the same length in calibration and measurement it cancels out. */
+/* The receiver's IF is LO - signal (the LO sits 150 kHz above), so its phase is the signal's phase
+   with the sign turned: every raw reading is the complex conjugate. Calibration with the real-valued
+   standards keeps that, so the finished results are conjugated back here (cj), after the error terms.
+   This way calibrations made before stay valid. Without it X had the wrong sign and a cable came out
+   with a negative length. */
+static inline gam_t cj(gam_t g) { g.im = -g.im; return g; }
 static gam_t raw_point(uint32_t f, uint32_t nsamp) {
   rf_set_freq(f);
   cf_t g;
@@ -312,7 +318,7 @@ gam_t measure_point(uint32_t f, int avg) {
   s.re /= avg; s.im /= avg;
   int sl = slot_for(f, f);
   if (sl >= 0) { float c[3][2]; cal_terms(slot_ptr(sl), f, c); s = apply_terms(s, c); }
-  return s;
+  return cj(s);
 }
 void measure_block(uint32_t f0, uint32_t f1, int n, gam_t *out) {
   int sl = slot_for(f0, f1);
@@ -320,7 +326,7 @@ void measure_block(uint32_t f0, uint32_t f1, int n, gam_t *out) {
     uint32_t f = n > 1 ? f0 + (uint32_t)((uint64_t)(f1 - f0) * (uint32_t)i / (uint32_t)(n - 1)) : f0;
     gam_t g = raw_point(f, NSAMP_SWEEP);
     if (sl >= 0) { float c[3][2]; cal_terms(slot_ptr(sl), f, c); g = apply_terms(g, c); }
-    out[i] = g;
+    out[i] = cj(g);
     idle_hook();
   }
 }
@@ -370,12 +376,12 @@ gam_t s21_raw(uint32_t f, uint32_t nsamp) {
 }
 gam_t s21_point(uint32_t f, bool norm) {
   gam_t m = s21_raw(f, NSAMP_SWEEP);
-  if (!norm) return m;
+  if (!norm) return cj(m);
   float t[2], i2[2]; s21_terms(f, t, i2);
   float mr = m.re - i2[0], mi = m.im - i2[1], tr = t[0] - i2[0], ti = t[1] - i2[1], d = tr * tr + ti * ti;
-  if (d <= 0) return m;
+  if (d <= 0) return cj(m);
   gam_t a = {(mr * tr + mi * ti) / d, (mi * tr - mr * ti) / d};
-  return a;
+  return cj(a);
 }
 void measure_s21_block(uint32_t f0, uint32_t f1, int n, gam_t *out) {
   bool norm = s21_norm_valid(f0, f1);
@@ -446,6 +452,7 @@ int sweep_step(void) {
     else cal_terms(p, f, c);
     g = apply_terms(g, c);
   }
+  g = cj(g);
   if (sw_count > 0 && sw_alpha < 1) {             /* average over the sweeps: calmer numbers and curves */
     sw_g[sw_i].re += (g.re - sw_g[sw_i].re) * sw_alpha;
     sw_g[sw_i].im += (g.im - sw_g[sw_i].im) * sw_alpha;

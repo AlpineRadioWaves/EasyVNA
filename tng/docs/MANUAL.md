@@ -1,16 +1,18 @@
 # EasyVNA TNG – Manual
 
-**Version 0.4.7** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
+**Version 0.4.8** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG turns the NanoVNA-F V2 into an easy antenna analyzer with an LCARS-style interface:
 portrait 480 × 800, big values, tiles instead of nested menus, operated by touch or with the three
 keys. EasyVNA TNG is licensed under the GNU GPL v3.
 
-> **Version 0.4.7.** Version 0.4.5 was tested on a real NanoVNA-F V2 Rev.D, with S21, the calibration
+> **Version 0.4.8.** Version 0.4.5 was tested on a real NanoVNA-F V2 Rev.D, with S21, the calibration
 > reminder, the SWR alarm tone and the start-up fanfare (only the Web App screen mirror is still being
 > worked on). 0.4.5 makes the calibration more accurate: **please calibrate again after the update.** New in 0.4.6
 > is the antenna calculator – not yet checked on a real unit. 0.4.7 (RF CHECK, start fanfare) was checked on Rev.D.
+> 0.4.8 fixes the sign of X and of the phase (cable length checked on Rev.D); the new battery
+> display is not yet checked on a real unit.
 > The Rev.C test build is still untested. The bootloader is never changed – the stock firmware
 > (`update.bin` from SYSJOINT) always gets you back.
 
@@ -78,7 +80,7 @@ The NanoVNA-F V2 has its own bootloader: it appears on the PC as a USB drive and
 
 ### By hand
 
-1. Download `EasyVNA-TNG-FV2-0.4.7.bin` and rename it to **`update.bin`**
+1. Download `EasyVNA-TNG-FV2-0.4.8.bin` and rename it to **`update.bin`**
    (on Windows, turn on file extensions first, otherwise you get `update.bin.bin`).
 2. Hold the middle key, connect USB, switch on.
 3. Copy `update.bin` to the drive, eject it, switch off and on.
@@ -135,7 +137,10 @@ The side bar chooses the page:
 | **SETUP** | opens [SETUP](#17-setup) |
 
 Below the tiles: the device's sweep range and the calibration status (which ranges are
-calibrated); at the very bottom USB and battery voltage.
+calibrated). At the very bottom (also in SETUP) the **battery**: a symbol with a bar, the charge in per cent and the
+voltage. Blue above 50 %, yellow from 20 %, red below. The per cent figure comes from a typical Li-ion
+discharge curve (4.2 V = 100 %, 3.3 V = 0 %), a guide only. On USB it shows "USB" and a striped symbol
+instead of per cent, as the voltage reads higher than the charge while charging.
 
 ### Favourite
 

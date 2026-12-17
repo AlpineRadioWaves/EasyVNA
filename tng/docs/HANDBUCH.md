@@ -1,6 +1,6 @@
 # EasyVNA TNG – Handbuch
 
-**Version 0.4.7** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
+**Version 0.4.8** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG macht aus dem NanoVNA-F V2 einen einfach bedienbaren Antennenanalysator mit
@@ -8,10 +8,12 @@ einer Oberfläche im LCARS-Stil: Hochformat 480 × 800, große Werte, Kacheln st
 verschachtelter Menüs, bedienbar per Touch oder mit den drei Tasten. EasyVNA TNG steht unter
 der GNU GPL v3.
 
-> **Version 0.4.7.** Version 0.4.5 wurde auf einem echten NanoVNA-F V2 Rev.D getestet, mit S21-Messung,
+> **Version 0.4.8.** Version 0.4.5 wurde auf einem echten NanoVNA-F V2 Rev.D getestet, mit S21-Messung,
 > Erinnerung ans Kalibrieren, SWR-Warnton und Start-Fanfare (nur der Bildschirm-Spiegel der Web App ist
 > noch in Arbeit). 0.4.5 macht die Kalibrierung genauer: **nach dem Update bitte neu kalibrieren.** Neu in 0.4.6
-> ist der Antenna calculator – am Gerät noch nicht geprüft. 0.4.7 (RF CHECK, Start-Fanfare) ist auf Rev.D geprüft. Der
+> ist der Antenna calculator – am Gerät noch nicht geprüft. 0.4.7 (RF CHECK, Start-Fanfare) ist auf Rev.D geprüft.
+> 0.4.8 korrigiert das Vorzeichen von X und der Phase (Kabellänge auf Rev.D geprüft); die neue
+> Akku-Anzeige ist am Gerät noch nicht geprüft. Der
 > Test-Build für Rev.C ist weiterhin ungetestet. Der Bootloader wird nie verändert –
 > mit der Original-Firmware (`update.bin` von SYSJOINT) kommst du jederzeit zurück.
 
@@ -79,7 +81,7 @@ Datei `update.bin` übernimmt. **Der Bootloader selbst wird nie verändert.**
 
 ### Von Hand
 
-1. `EasyVNA-TNG-FV2-0.4.7.bin` herunterladen und in **`update.bin`** umbenennen
+1. `EasyVNA-TNG-FV2-0.4.8.bin` herunterladen und in **`update.bin`** umbenennen
    (unter Windows zuerst die Dateiendungen einblenden, sonst entsteht `update.bin.bin`).
 2. Mittlere Taste halten, USB anstecken, einschalten.
 3. `update.bin` auf das Laufwerk kopieren, auswerfen, aus- und einschalten.
@@ -137,7 +139,10 @@ Die Seitenleiste wählt die Seite:
 | **SETUP** | öffnet das [SETUP](#17-setup) |
 
 Unter den Kacheln: Sweep-Bereich des Geräts und Kalibrierstatus (welche Bereiche kalibriert
-sind), ganz unten USB und Akkuspannung.
+sind). Ganz unten (auch im SETUP) der **Akku**: Symbol mit Balken, Ladestand in Prozent und
+Spannung. Blau über 50 %, gelb ab 20 %, rot darunter. Der Prozentwert kommt aus einer typischen
+Entladekurve eines Li-Ion-Akkus (4,2 V = 100 %, 3,3 V = 0 %), er ist ein Richtwert. An USB steht statt
+der Prozente „USB“ mit gestreiftem Symbol, weil die Spannung beim Laden höher ist als der Ladestand.
 
 ### Favorit
 

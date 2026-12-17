@@ -147,7 +147,7 @@ static cx s21_dev(double f) {
   cx h = cdiv((cx){0.84, 0}, (cx){1, x});              /* one resonator */
   return cmul(h, h);
 }
-int rf_measure_s21(cf_t *g, uint32_t n, int gain) {
+static int s21_true(cf_t *g, uint32_t n, int gain) {
   double f = cur_f; (void)gain;
   cx unit = {0.3 * cos(-2 * M_PI * f * 4e-9), 0.3 * sin(-2 * M_PI * f * 4e-9)};
   cx r = cmul(unit, s21_dev(f));
@@ -165,7 +165,7 @@ static int sim_temp_mv = 1400;
 int rf_chip_temp_mv(void) { return sim_temp_mv; }
 float rf_level_db(const cf_t *z, uint32_t n) { (void)n; return 20 * log10f(sqrtf(z->re * z->re + z->im * z->im) + 1e-9f) - 80; }
 int rf_diag(uint32_t n, rf_diag_t *d) { (void)n; d->ref_pp = 1800; d->dut_pp = 90; d->if_hz = 2; clk += 1; return 1; }
-int rf_measure_s11(cf_t *g, uint32_t n) {
+static int s11_true(cf_t *g, uint32_t n) {
   if (sim_cable) { clk += n / 1500; return cable_s11(g); }
   double f0 = 7.08e6, R = 46, Q = 12;
   /* odd harmonics resonate too, like a real dipole */
@@ -216,6 +216,9 @@ static void side(int i) { tap(38, 150 + 88 * i); }
 static void sside(int i) { tap(38, 110 + 82 * i + 38); }      /* SETUP has seven square side buttons */
 static void tile(int i) { tap(188 + (i & 1) * 188, 204 + (i >> 1) * 188); }
 
+/* like the hardware: the receiver hands out the complex conjugate (IF = LO - signal) */
+int rf_measure_s11(cf_t *g, uint32_t n) { int r = s11_true(g, n); g->im = -g->im; return r; }
+int rf_measure_s21(cf_t *g, uint32_t n, int gain) { int r = s21_true(g, n, gain); g->im = -g->im; return r; }
 int main(int argc, char **argv) {
   if (argc > 1 && !strcmp(argv[1], "--serve")) {
     /* the USB command line on stdin/stdout, the device running: for testing the Web App */

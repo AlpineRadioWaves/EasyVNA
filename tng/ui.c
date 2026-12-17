@@ -138,12 +138,31 @@ static void frame_corners(void) {
   hit(0, 0, 76, 104, H_DISPLAY); hit(76, 0, 94, 30, H_DISPLAY);
   hit(0, 550, 76, 250, H_THEME); hit(76, 770, 100, 30, H_THEME);
 }
-static void status_footer(char *b) {
-  char *p = b;
-  if (usb_configured()) p = sc(p, "USB " S_DOT " ");
-  p = sc(p, "BAT ");
-  p = fmt_fix(p, (bat_mv() + 50) / 100, 1);
-  sc(p, " V");
+/* battery charge from the cell voltage: a typical Li-ion discharge curve, not a straight line */
+static int bat_pct(int mv) {
+  static const short v[11] = {3300, 3450, 3550, 3650, 3700, 3750, 3800, 3900, 4000, 4100, 4200};
+  static const uint8_t p[11] = {0, 3, 7, 15, 25, 35, 45, 62, 78, 90, 100};
+  if (mv <= v[0]) return 0;
+  for (int i = 1; i < 11; i++) if (mv < v[i]) return p[i - 1] + (p[i] - p[i - 1]) * (mv - v[i - 1]) / (v[i] - v[i - 1]);
+  return 100;
+}
+/* the footer of the main menu and SETUP: battery symbol, per cent and voltage (on USB: no per cent,
+   the voltage reads high while charging) */
+static void status_footer(void) {
+  char b[32], *p = b;
+  int mv = bat_mv(), pc = bat_pct(mv);
+  bool usb = usb_configured();
+  if (usb) p = sc(p, "USB " S_DOT " ");
+  else { p = fmt_int(p, pc); p = sc(p, " % " S_DOT " "); }
+  p = fmt_fix(p, mv / 10, 2); sc(p, " V");
+  int role = usb ? C_OR : pc > 50 ? C_LA : pc > 20 ? C_TA : C_RE;
+  txt(464, 740, &f_20, 1, TX(role == C_LA ? C_PE : role), AL_RIGHT, b);
+  int x = 464 - gfx_text_w(&f_20, 1, b) - 58, y = 741;
+  gfx_rframe(x, y, 42, 20, 3, 3, 3, 3, 2, A(C_PE));
+  fill(x + 42, y + 6, 4, 8, A(C_PE));
+  int w = usb ? 36 : 36 * pc / 100; if (w < 3) w = 3;
+  fill(x + 3, y + 3, w, 14, A(role));
+  if (usb) for (int k = 0; k < 4; k++) fill(x + 6 + k * 9, y + 3, 3, 14, BG());
 }
 
 /* ------------------------------------------------------------------ bands */
@@ -314,10 +333,10 @@ static void tile_hold_bar(int i, int pct) {
 }
 static void main_draw(void) {
   static const side_t side[5] = {{"SWR", C_OR, 0}, {"TOOLS", C_PE, 0}, {"EXTRA", C_BL, 0}, {"SETUP", C_RE, 0}, {0, C_LA, 0}};
-  char foot[32]; status_footer(foot);
   static const char *const subs[3] = {"MAIN " S_DOT " 01-4471", "TOOLS " S_DOT " 02-0815", "EXTRA " S_DOT " 04-1966"};
   frame_role = C_OR;
-  frame("EASYVNA", subs[main_page], side, main_page, foot);
+  frame("EASYVNA", subs[main_page], side, main_page, 0);
+  status_footer();
   frame_corners();
   txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, main_page == 0 ? "MODE SELECT" : main_page == 1 ? "TOOLS" : "EXTRA");
   {
@@ -585,10 +604,10 @@ static void info_rf_check(void) {
 /* ================================================================== SETUP */
 static void setup_draw(void) {
   static const side_t side[7] = {{"BACK", C_RE, 0}, {"CALL", C_OR, 0}, {"IARU", C_PE, 0}, {"SCREEN", C_LA, 0}, {"SOUND", C_OR, 0}, {"BOOT", C_BL, 0}, {"INFO", C_TA, 0}};
-  char foot[32]; status_footer(foot);
   frame_role = C_OR;
   side_count = 7;
-  frame("SETUP", "SETUP " S_DOT " 05-0001", side, setup_page, foot);
+  frame("SETUP", "SETUP " S_DOT " 05-0001", side, setup_page, 0);
+  status_footer();
   side_count = 5;
   char b[48];
   if (setup_page == 1) setup_kb_draw();
