@@ -50,6 +50,6 @@
 - Favourite tile (hold 2 s), three themes, 180° rotation
 - USB serial port with NanoVNA commands
 
-**Not for:** NanoVNA-F V2 Rev.C, NanoVNA-F V3, the first NanoVNA-F.
+**Not for:** NanoVNA-F V3, the first NanoVNA-F. NanoVNA-F V2 Rev.C only with the separate, untested test build.
 
 **Not yet:** brightness, clock.
