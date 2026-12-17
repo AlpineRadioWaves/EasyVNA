@@ -73,7 +73,7 @@ int cfg_save(void) {
 /* Starts since the last calibration and the chip temperature then, in their own flash sector so
    the settings record keeps its layout. */
 #define CALAGE_ADDR (FLASH2_BASE + 0x800u)
-typedef struct { uint32_t magic; uint16_t starts, has_temp; int32_t temp_mv; uint32_t checksum; } calage_t;
+typedef struct { uint32_t magic; uint16_t starts, has_temp; int32_t temp_mv; uint8_t bright, _r[3]; uint32_t checksum; } calage_t;
 static calage_t calage;
 static void calage_save(void) {
   calage.magic = TNG_MAGIC;
@@ -94,6 +94,9 @@ void calage_calibrated(void) {
   calage_save();
 }
 int calage_starts(void) { return calage.starts; }
+/* backlight step 0..4, stored + 1 so that an empty record means full brightness */
+int extra_bright(void) { return calage.bright ? calage.bright - 1 : 4; }
+void extra_set_bright(int b) { calage.bright = (uint8_t)(b + 1); calage_save(); }
 /* degrees since calibration (+ = warmer now); 0 when not known */
 int calage_temp_delta(void) {
   if (!calage.has_temp) return 0;

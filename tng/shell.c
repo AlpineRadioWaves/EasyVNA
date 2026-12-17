@@ -218,7 +218,7 @@ static void cmd_s21test(void) {
 static void run(char *argv[], int argc) {
   const char *c = argv[0];
   if (!strcmp(c, "help")) {
-    out("commands: info version sweep scan data frequencies pause resume callsign capture ecap ecapb easy etap ekey lcdtest s21test s21gain touchcal reset\r\n");
+    out("commands: info version sweep scan data frequencies pause resume callsign capture ecap ecapb easy etap ekey lcdtest s21test s21gain bright touchcal reset\r\n");
   } else if (!strcmp(c, "version")) {
     out(TNG_VERSION "\r\n");
   } else if (!strcmp(c, "info")) {
@@ -283,6 +283,10 @@ static void run(char *argv[], int argc) {
     cmd_ecap(argc, argv);
   } else if (!strcmp(c, "ecapb")) {
     cmd_ecapb(argc, argv);
+  } else if (!strcmp(c, "bright")) {
+    /* backlight in % for trying out (the steps in the menu are 20 .. 100 %) */
+    if (argc > 1) lcd_backlight(atoi(argv[1]));
+    out("ok\r\n");
   } else if (!strcmp(c, "s21test")) {
     cmd_s21test();
   } else if (!strcmp(c, "s21gain")) {

@@ -31,6 +31,8 @@ void lcd_blit_swapped(int x, int y, int w, int h, const uint16_t *px) { for (int
 void lcd_set_flip(int on) { flipped = on; }
 /* the panel's memory as it reads back: the turned picture comes back turned again */
 static uint16_t get(int x, int y) { if (flipped) { x = LCD_W - 1 - x; y = LCD_H - 1 - y; } return fb[y][x]; }
+static int sim_bright = 100;
+void lcd_backlight(int pct) { sim_bright = pct; }
 int lcd_read(int x, int y, int w, int h, uint16_t *px) {
   if (lcd_read_fmt < 0) return 0;
   for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) *px++ = get(x + i, y + j);
@@ -249,6 +251,9 @@ int main(int argc, char **argv) {
   run_ms(2500); shot("calhint_starts");
   tap(282, 674);                        /* LATER */
   run_ms(300); shot("main");
+  tap(332, 785); run_ms(200); tap(332, 785); run_ms(200); shot("main_bright_down");
+  if (sim_bright != 60) { printf("BRIGHTNESS WRONG %d\n", sim_bright); return 1; }
+  tap(426, 785); tap(426, 785); run_ms(200);
   hold(188, 392, 1200); shot("hold_bar");
   hold(188, 392, 1000); release(); shot("favorite_set");
   run_ms(3000);
@@ -320,7 +325,7 @@ int main(int argc, char **argv) {
   tap(LCD_W - 1 - 30, LCD_H - 1 - 40); tap(LCD_W - 1 - 332, LCD_H - 1 - 565); run_ms(200);
   side(3); run_ms(200); shot("setup_call_page");
   sside(2); run_ms(200); shot("setup_iaru");
-  sside(3); run_ms(200); shot("setup_screen");
+  sside(3); run_ms(200); tap(135, 563); run_ms(200); shot("setup_screen");
   sside(4); run_ms(200); shot("setup_boot");
   sside(5); run_ms(200); shot("info");
   sside(0);

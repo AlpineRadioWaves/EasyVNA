@@ -76,6 +76,7 @@ void lcd_blit_swapped(int x, int y, int w, int h, const uint16_t *px);
 /* EasyVNA-TNG additions */
 void lcd_blit(int x, int y, int w, int h, const uint16_t *px);
 void lcd_set_flip(int on);
+void lcd_backlight(int pct);      /* 1..100, PWM on the backlight pin (Rev.D / Rev.C: PA10, timer 1 channel 3) */
 int  lcd_read(int x, int y, int w, int h, uint16_t *px);   /* needs lcd_read_fmt >= 0 */
 int  lcd_read_raw(int x, int y, int w, int h, uint16_t *words, int n);   /* n bus words after the dummy */
 extern int lcd_read_fmt;          /* how the panel hands pixels back: see hw.c; -1 not known yet, -2 none works */

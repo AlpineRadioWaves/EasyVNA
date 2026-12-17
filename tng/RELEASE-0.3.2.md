@@ -1,10 +1,12 @@
-**EasyVNA TNG 0.3.1 for the NanoVNA-F V2 (Rev.D, AT32F403A)**
+**EasyVNA TNG 0.3.2 for the NanoVNA-F V2 (Rev.D, AT32F403A)**
 
-> Version 0.3.1 was tested on a real NanoVNA-F V2 Rev.D, S21 and the calibration reminder included (the Web App screen mirror is still being worked on). The Rev.C test build (`EasyVNA-TNG-FV2-RevC-0.3.1-test.bin`) is still UNTESTED: no USB, at most 101 points. The bootloader is never changed; SYSJOINT's stock `update.bin` always gets you back.
+> Version 0.3.1 was tested on a real NanoVNA-F V2 Rev.D, S21 and the calibration reminder included (the Web App screen mirror is still being worked on). New in 0.3.2: adjustable brightness, not yet checked on a real unit. The Rev.C test build (`EasyVNA-TNG-FV2-RevC-0.3.2-test.bin`) is still UNTESTED: no USB, at most 101 points. The bootloader is never changed; SYSJOINT's stock `update.bin` always gets you back.
 
 **Install:** in the Web Flasher (https://alpineradiowaves.github.io/EasyVNA/#flasher, choose "NanoVNA-F V2"), or rename the .bin to `update.bin`, hold the middle key while switching on, copy it to the drive that appears, eject, power-cycle.
 
 **New in 0.3.x**
+- **Brightness**: DIM / BRIGHT in the bottom bar on every screen and SETUP → SCREEN → BRIGHTNESS, 5 steps from 20 to 100 %, remembered (20 kHz PWM on the backlight); USB `bright 1…100` for trying out
+- Bottom bar: the version field is narrower, the two fields on the right are wider
 - **Calibration reminder**: "TIME TO CALIBRATE" after the boot screen from the 10th start since the last calibration, and at every start when the unit is not calibrated at all, and in the main menu when the processor's temperature has changed by 10 °C or more since calibrating (once per power-on); CALIBRATE NOW or LATER. SETUP → INFO shows the calibration age (starts, temperature change)
 - The calibration page shows THRU as "IN S21"
 - Rev.C test build (untested, no USB) built from the same source: `make revc`
@@ -31,4 +33,4 @@
 
 **Not for:** NanoVNA-F V2 Rev.C, NanoVNA-F V3, the first NanoVNA-F.
 
-**Not yet:** brightness, clock.
+**Not yet:** clock.
