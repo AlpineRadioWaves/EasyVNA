@@ -382,6 +382,44 @@ void lcd_blit(int x, int y, int w, int h, const uint16_t *px) {
 }
 /* EasyVNA-TNG: picture turned by 180 degrees (both mirror bits of the memory access register) */
 void lcd_set_flip(int on) { lcd_reg(0x3600, on ? 0xC0 : 0x00); }
+/* EasyVNA-TNG: tones. PA10, which the start-up sets high, also feeds a passive buzzer: held high it
+   is silent, switched at an audio frequency it sounds at that pitch. Timer 1 channel 3 (no remap)
+   makes the square wave on its own; its clock is the core clock on Rev.D (APB2 /2, doubled for the
+   timers) and on Rev.C (APB2 /1). hz = 0: silent again (pin high, as at start-up). */
+#define TIM1_BASE  0x40012C00u
+#define TIM1_CR1   REG(TIM1_BASE + 0x00)
+#define TIM1_EGR   REG(TIM1_BASE + 0x14)
+#define TIM1_CCMR2 REG(TIM1_BASE + 0x1C)
+#define TIM1_CCER  REG(TIM1_BASE + 0x20)
+#define TIM1_PSC   REG(TIM1_BASE + 0x28)
+#define TIM1_ARR   REG(TIM1_BASE + 0x2C)
+#define TIM1_CCR3  REG(TIM1_BASE + 0x3C)
+#define TIM1_BDTR  REG(TIM1_BASE + 0x44)
+void buzzer_tone(uint32_t hz) {
+#if defined(DT_F1) || defined(DT_FV3)
+  (void)hz;                                        /* PA10 is something else there */
+#else
+  if (!hz) {
+    TIM1_CR1 = 0;
+    PIN_HI(GPIOA, 10); pin_mode(GPIOA, 10, PM_OUT50);
+    return;
+  }
+  if (hz < 100) hz = 100;
+  if (hz > 8000) hz = 8000;
+  uint32_t psc = 15, arr = cpu_hz / 16u / hz - 1;  /* 16 x prescaled: fits 16 bits down to 100 Hz */
+  RCC_APB2ENR |= 1u << 11;
+  TIM1_CR1 = 0;
+  TIM1_PSC = psc;
+  TIM1_ARR = arr;
+  TIM1_CCR3 = (arr + 1) / 2;                       /* square wave */
+  TIM1_CCMR2 = 6u << 4;                            /* channel 3: PWM mode 1 */
+  TIM1_CCER = 1u << 8;
+  TIM1_BDTR = 1u << 15;                            /* main output on (advanced timer) */
+  TIM1_EGR = 1;
+  TIM1_CR1 = 1u;
+  pin_mode(GPIOA, 10, PM_AF50);
+#endif
+}
 /* EasyVNA-TNG: read back pixels for the USB screen copy. Panels hand them back in different ways
    (OTM8009A / NT35510 at 16 bits per pixel: R G B bytes packed two pixels to three words; others one
    word per pixel, or two words per pixel), so shell.c tries which one gives back what it drew and

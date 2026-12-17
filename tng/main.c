@@ -45,6 +45,7 @@ int main(void) {
   if (!(rf & RF_ADC_RUNNING)) stop("RECEIVER SAMPLING DID NOT START", "PLEASE REPORT THIS");
   cfg_load();
   calage_boot();
+  prefs_load();
   usb_init();
   input_init();
   if (!cfg.touch_ok) touch_calibrate();

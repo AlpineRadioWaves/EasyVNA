@@ -31,6 +31,8 @@ void lcd_blit_swapped(int x, int y, int w, int h, const uint16_t *px) { for (int
 void lcd_set_flip(int on) { flipped = on; }
 /* the panel's memory as it reads back: the turned picture comes back turned again */
 static uint16_t get(int x, int y) { if (flipped) { x = LCD_W - 1 - x; y = LCD_H - 1 - y; } return fb[y][x]; }
+static int sim_beeps, sim_last_hz;
+void buzzer_tone(uint32_t hz) { if (hz && !sim_last_hz) sim_beeps++; sim_last_hz = (int)hz; }
 int lcd_read(int x, int y, int w, int h, uint16_t *px) {
   if (lcd_read_fmt < 0) return 0;
   for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) *px++ = get(x + i, y + j);
@@ -267,7 +269,11 @@ int main(int argc, char **argv) {
   side(0);
   tile(0); run_ms(1500); shot("single_analog");
   tap(282, 300); run_ms(1500); shot("single_bar");
-  tap(282, 300); run_ms(1500); shot("single");
+  sim_beeps = 0; tap(282, 300); run_ms(3200); shot("single");
+  printf("beeps in SINGLE (SWR high): %d\n", sim_beeps);
+  tap(148, 747); sim_beeps = 0; run_ms(3000); shot("single_alarm_off");
+  printf("beeps with ALARM OFF: %d\n", sim_beeps);
+  tap(148, 747); run_ms(300);
   side(0);
   tile(1); run_ms(500); shot("multi_hint"); run_ms(5500); shot("multi");
   tap(375, 700); run_ms(4000); shot("multi_vhf");

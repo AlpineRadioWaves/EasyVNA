@@ -38,7 +38,7 @@ static int hit_at(int x, int y) {
   return 0;
 }
 enum {
-  H_NONE = 0, H_SIDE0 = 1, H_SIDE4 = 5, H_DISPLAY = 10, H_THEME, H_TILE0 = 20, H_TILE3 = 23,
+  H_NONE = 0, H_SIDE0 = 1, H_SIDE4 = 5, H_DISPLAY = 10, H_THEME, H_ALARM, H_ALARM_LIM, H_TILE0 = 20, H_TILE3 = 23,
   H_SKIP = 30, H_OK, H_CANCEL, H_LATER, H_HAMCALL, H_CBSKIP, H_OPT0 = 40, H_OPT1, H_OPT2, H_OPT3, H_OPT4,
   H_KEY0 = 50, /* .. 50 + 39 keyboard keys */ H_KEYEND = 95, H_TITLE = 100, H_CHART, H_SWRVAL, H_BANDS, H_ROW0 = 110, H_ROW4 = 114,
   H_TOGGLE_HAM = 120, H_TOGGLE_CB, H_SAVE, H_DEL, H_SPECIAL
@@ -57,12 +57,26 @@ static uint32_t toast_until;
 static char toast_txt[40];
 
 void ui_request_redraw(void) { need_full = true; }
-static void go(int s) { if (s != scr) { scr_prev = scr; scr = s; } need_full = true; }
+static void go(int s) { if (s != scr) { scr_prev = scr; scr = s; alarm_stop(); } need_full = true; }
 
 /* ------------------------------------------------------------------ text helpers */
 static char *sc(char *d, const char *s) { while (*s) *d++ = *s++; *d = 0; return d; }
 static void txt(int x, int y, const dt_font_t *f, int sp, uint16_t fg, int al, const char *s) { gfx_text(x, y, f, sp, fg, BG(), al, s); }
 static void txt_on(int x, int y, const dt_font_t *f, int sp, uint16_t fg, uint16_t bg, int al, const char *s) { gfx_text(x, y, f, sp, fg, bg, al, s); }
+static char *fmt_swr(char *b, float s);
+/* the SWR alarm switch, bottom left above the bar (SINGLE, HAM, ASSIST) */
+static int alarm_mode_of(int s) { return s == S_SINGLE ? 0 : s == S_HAM ? 1 : s == S_ASSIST ? 2 : -1; }
+static void alarm_pill(void) {
+  int m = alarm_mode_of(scr);
+  if (m < 0) return;
+  bool on = alarm_on(m);
+  uint16_t bg = on ? A(C_TA) : (T->outline ? BG() : A(C_DIM));
+  fill(100, 728, 100, 38, BG());
+  gfx_rbox(100, 730, 96, 34, 17, 17, 17, 17, bg);
+  if (!on && T->outline) gfx_rframe(100, 730, 96, 34, 17, 17, 17, 17, 2, LINE());
+  txt_on(148, 738, &f_18b, 1, on ? ON() : TX(C_PE), bg, AL_CENTER, on ? "ALARM ON" : "ALARM OFF");
+  hit(96, 722, 108, 48, H_ALARM);
+}
 static void fmt_mhz(char *b, uint32_t hz, int dec) {      /* "7.095" in MHz */
   uint32_t div = 1; for (int i = 0; i < 6 - dec; i++) div *= 10;
   uint32_t v = (hz + div / 2) / div;
@@ -578,7 +592,7 @@ static void setup_draw(void) {
     }
     txt(100, 430, &f_20, 1, TX(C_LA), AL_LEFT, cfg.region ? "SETS THE BAND EDGES IN HAM." : "NOT CHOSEN YET " S_DASH " HAM USES REGION 1.");
   } else if (setup_page == 3) {
-    txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "SCREEN");
+    txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "SCREEN " S_DOT " SOUND");
     static const char *const name[3] = {"LCARS COLOR", "BLACK / WHITE", "WHITE / BLACK"};
     for (int i = 0; i < 3; i++) {
       option_row(100, 120 + i * 80, 364, 70, i == 0 ? C_OR : i == 1 ? C_PE : C_LA, name[i], i == cfg.theme ? "THEME " S_DOT " ACTIVE" : "THEME", H_OPT0 + i);
@@ -586,6 +600,10 @@ static void setup_draw(void) {
     }
     option_row(100, 368, 364, 70, C_BL, "ROTATE 180" S_DEG, cfg.flip ? "TURNED " S_DOT " TAP TO TURN BACK" : "NORMAL " S_DOT " TAP TO TURN", H_OPT3);
     option_row(100, 448, 364, 70, C_TA, "TOUCH", "CALIBRATE THE TOUCH PANEL (3 TARGETS)", H_OPT4);
+    {
+      char al[32], *q = sc(al, "SWR ALARM ABOVE "); fmt_float(q, alarm_limit(), 1);
+      option_row(100, 528, 364, 70, C_RE, al, "TAP TO CHANGE " S_DOT " 1.5 / 2.0 / 2.5 / 3.0 / 4.0", H_ALARM_LIM);
+    }
   } else if (setup_page == 4) {
     txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "BOOT");
     option_row(100, 124, 364, 84, C_OR, cfg.splash ? "SPLASH ON" : "SPLASH OFF", "TAP TO CHANGE", H_OPT0);
@@ -686,7 +704,7 @@ static void sweep_footer(void) {
   if (!sweep_paused()) { p = fmt_float(p, sweep_rate(), 1); p = sc(p, " / S"); }
   p = sc(p, " " S_DOT " "); p = fmt_int(p, sw_n); p = sc(p, " PTS");
   if (!sweep_cal_applied()) sc(p, " " S_DOT " NO CAL");
-  fill(100, 734, 364, 30, BG());
+  fill(206, 734, 258, 30, BG());
   txt(464, 740, &f_20, 1, TX(C_PE), AL_RIGHT, b);
 }
 
@@ -865,6 +883,7 @@ static void ham_draw_full(void) {
   if (cfg.swr_view == 0) txt(100, 152, &f_23, 1, TX(C_TA), AL_LEFT, "SWR");
   if (cfg.swr_view == 2) { txt(100, 146, &f_23, 1, TX(C_TA), AL_LEFT, "SWR"); swr_bar_scale(100, 232, 52); }
   hit(100, 140, 364, 190, H_SWRVAL);
+  alarm_pill();
   need_data = true;
 }
 static float swr_of(int i) { return sw_swr(i); }
@@ -873,6 +892,7 @@ static void ham_draw_data(void) {
   if (ham_m >= 0 && ham_m < sw_n && sw_swr(ham_m) <= sw_swr(m) * 1.01f + 0.005f) m = ham_m;
   ham_m = m;
   float s = steady(&ham_shown, sw_swr(m));
+  if (!sweep_paused()) alarm_feed(1, s);
   uint32_t fm = sweep_freq(m);
   char b[40], *p;
   if (cfg.swr_view == 2) {
@@ -973,6 +993,7 @@ static void single_draw_data(bool values) {
   }
   gam_t g = single_g;
   float sv = steady(&single_shown, g_swr(g));
+  if (!sweep_paused()) alarm_feed(0, sv);
   if (cfg.swr_view == 2) {
     swr_bar(sv);
     fill(100, 236, 250, 60, BG());
@@ -1003,6 +1024,7 @@ static void single_draw_data(bool values) {
   p = fmt_float(b, atan2f(g.im, g.re) * 57.29578f, 1); sc(p, S_DEG); readout_pill_h(658, 56, C_BL, "PHASE", b);
   fill(100, 734, 364, 30, BG());
   txt(464, 740, &f_20, 1, TX(C_PE), AL_RIGHT, cal_any() ? "CONTINUOUS " S_DOT " CAL ON" : "CONTINUOUS " S_DOT " NO CAL");
+  alarm_pill();
 }
 
 /* ================================================================== MULTI: all bands on one screen, HF or VHF/UHF */
@@ -1104,6 +1126,7 @@ static void multi_draw_full(void) {
 #define AS_WIDE 101                                /* resonance search around the band */
 #define AS_BAND 51                                 /* the band itself */
 static int as_step, as_pass, as_n;
+static bool as_sound;                              /* play the result's sound once */
 static const band_t *as_list[20], *as_b;
 static gam_t as_wg[AS_WIDE], as_bg[AS_BAND], as_tmp[AS_WIDE];
 static uint32_t as_w0, as_w1;
@@ -1137,7 +1160,7 @@ static void assist_work(void) {
   else { measure_block(as_w0, as_w1, AS_WIDE, as_tmp); as_add(as_wg, as_tmp, AS_WIDE, as_pass < 2); }
   as_pass++;
   fill(100, 300, (364 * as_pass) / 4, 30, A(C_TA));
-  if (as_pass >= 4) { as_step = 3; need_full = true; }
+  if (as_pass >= 4) { as_step = 3; as_sound = true; need_full = true; }
 }
 static uint32_t as_wf(int i) { return as_w0 + (uint32_t)((uint64_t)(as_w1 - as_w0) * (uint32_t)i / (AS_WIDE - 1)); }
 static uint32_t as_bf(int i) { return as_b->lo + (uint32_t)((uint64_t)(as_b->hi - as_b->lo) * (uint32_t)i / (AS_BAND - 1)); }
@@ -1204,6 +1227,15 @@ static void assist_result(void) {
     l3 = "PLUGS, RADIALS OR GROUND.";
   }
   /* verdict */
+  if (as_sound) {
+    as_sound = false;
+    if (alarm_on(2)) {
+      static const uint16_t good[] = {2000, 90, 0, 60, 2700, 140};
+      static const uint16_t part[] = {1600, 180};
+      static const uint16_t bad[] = {900, 160, 0, 100, 900, 160, 0, 100, 900, 160};
+      if (role == C_RE) alarm_play(bad, 5); else if (role == C_TA) alarm_play(part, 1); else alarm_play(good, 3);
+    }
+  }
   gfx_rbox(100, 112, 364, 86, 43, 43, 43, 43, A(role));
   txt_on(282, 112 + (86 - f_34.height) / 2, &f_34, 3, ON(), A(role), AL_CENTER, head);
   int y = 216;
@@ -1228,6 +1260,7 @@ static void assist_result(void) {
   txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, "UP TO 2 GOOD " S_DOT " ABOVE 3 DO NOT TRANSMIT");
   big_button(100, 640, 176, 60, C_OR, "AGAIN", H_OPT0);
   big_button(288, 640, 176, 60, C_PE, "OTHER BAND", H_OPT1);
+  alarm_pill();
 }
 static void assist_draw_full(void) {
   static const side_t side[5] = {{"BACK", C_RE, 0}, {0, C_PE, 0}, {0, C_TA, 0}, {0, C_PE, 0}, {0, C_PE, 0}};
@@ -1936,6 +1969,7 @@ static void draw_full(void) {
 }
 
 static void action(int id, bool hold) {
+  if (id == H_ALARM) { alarm_toggle(alarm_mode_of(scr)); alarm_pill(); return; }
   switch (scr) {
   case S_SPLASH: after_splash(); break;
   case S_FIRST:
@@ -1980,6 +2014,10 @@ static void action(int id, bool hold) {
       cfg.theme = (uint8_t)(id - H_OPT0); gfx_set_theme(cfg.theme); cfg_save(); need_full = true;
     } else if (setup_page == 3 && id == H_OPT3) {
       cfg.flip ^= 1; lcd_set_flip(cfg.flip); input_set_flip(cfg.flip); cfg_save(); need_full = true;
+    } else if (setup_page == 3 && id == H_ALARM_LIM) {
+      alarm_set_limit_idx(alarm_limit_idx() + 1); need_full = true;
+      static const uint16_t t[] = {2200, 80};
+      alarm_play(t, 1);                            /* a sample of the sound */
     } else if (setup_page == 3 && id == H_OPT4) {
       touch_calibrate(); need_full = true;
     } else if (setup_page == 4) {

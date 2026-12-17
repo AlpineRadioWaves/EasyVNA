@@ -102,10 +102,73 @@ int calage_temp_delta(void) {
   return (int)((float)(calage.temp_mv - mv) / 4.2f + (calage.temp_mv >= mv ? 0.5f : -0.5f));
 }
 
+/* ------------------------------------------------------------------ SWR alarm */
+/* Settings in their own sector, so nothing else changes layout: which modes beep (stored as "off"
+   flags, so an empty record means all on) and the SWR limit (stored + 1, 0 = 3.0). */
+#define PREFS_ADDR (FLASH2_BASE + 0xA000u)
+typedef struct { uint32_t magic; uint8_t alarm_off[3], limit; uint32_t checksum; } prefs_t;
+static prefs_t prefs;
+const float alarm_limits[ALARM_LIMITS] = {1.5f, 2.0f, 2.5f, 3.0f, 4.0f};
+static void prefs_save(void) {
+  prefs.magic = TNG_MAGIC;
+  prefs.checksum = checksum(&prefs, offsetof(prefs_t, checksum));
+  if (flash2_erase(PREFS_ADDR, FLASH2_SECTOR)) flash2_write(PREFS_ADDR, &prefs, sizeof prefs);
+}
+void prefs_load(void) {
+  const prefs_t *p = (const prefs_t *)fptr(PREFS_ADDR);
+  if (p->magic == TNG_MAGIC && p->checksum == checksum(p, offsetof(prefs_t, checksum))) prefs = *p;
+  else memset(&prefs, 0, sizeof prefs);
+}
+bool alarm_on(int mode) { return mode >= 0 && mode < 3 && !prefs.alarm_off[mode]; }
+void alarm_toggle(int mode) {
+  if (mode < 0 || mode > 2) return;
+  prefs.alarm_off[mode] ^= 1; prefs_save();
+  if (!alarm_on(mode)) alarm_stop();
+}
+int alarm_limit_idx(void) { return prefs.limit ? (prefs.limit - 1) % ALARM_LIMITS : 3; }
+float alarm_limit(void) { return alarm_limits[alarm_limit_idx()]; }
+void alarm_set_limit_idx(int i) { prefs.limit = (uint8_t)(i % ALARM_LIMITS + 1); prefs_save(); }
+
+/* the beeper: a short beep every second while the fed SWR is above the limit; higher pitch the
+   worse it is. A tune (a few tones) plays once. */
+typedef struct { uint16_t hz, ms; } tone_t;
+static tone_t tune[8];
+static int tune_n, tune_i;
+static uint32_t tune_t, al_seen, al_next;
+static float al_swr;
+static int al_mode = -1;
+void alarm_play(const uint16_t *hz_ms, int n) {
+  if (n > 8) n = 8;
+  for (int i = 0; i < n; i++) { tune[i].hz = hz_ms[2 * i]; tune[i].ms = hz_ms[2 * i + 1]; }
+  tune_n = n; tune_i = 0; tune_t = now_ms() + tune[0].ms;
+  buzzer_tone(tune[0].hz);
+}
+void alarm_feed(int mode, float swr) { al_mode = mode; al_swr = swr; al_seen = now_ms(); }
+void alarm_stop(void) { al_seen = 0; al_mode = -1; tune_n = 0; buzzer_tone(0); }
+void alarm_tick(void) {
+  uint32_t now = now_ms();
+  if (tune_n) {
+    if ((int32_t)(now - tune_t) < 0) return;
+    if (++tune_i >= tune_n) { tune_n = 0; buzzer_tone(0); }
+    else { buzzer_tone(tune[tune_i].hz); tune_t = now + tune[tune_i].ms; }
+    return;
+  }
+  if (al_mode < 0 || !alarm_on(al_mode) || now - al_seen > 1500) return;
+  float lim = alarm_limit();
+  if (!(al_swr > lim)) return;
+  if ((int32_t)(now - al_next) < 0) return;
+  float r = isinf(al_swr) ? 1 : (al_swr - lim) / lim;
+  if (r > 1) r = 1;
+  uint16_t t[2] = {(uint16_t)(1500 + 2000 * r), 120};
+  alarm_play(t, 1);
+  al_next = now + 1000;
+}
+
 /* ------------------------------------------------------------------ time, idle */
 uint32_t ms(void) { return now_ms(); }
 void idle_hook(void) {
   usb_poll();
+  alarm_tick();
 #ifndef TNG_SIM
   REG(0x40003000) = 0xAAAA;                      /* feed the watchdog, should the bootloader have started it */
 #endif

@@ -8,7 +8,7 @@
 #include "board/hw.h"
 #include "board/rf.h"
 
-#define TNG_VERSION "0.3.1"
+#define TNG_VERSION "0.4.0"
 #define TNG_VERSION_SHORT "V " TNG_VERSION
 
 #define FREQ_MIN 50000u
@@ -41,6 +41,19 @@ void cfg_defaults(void);
 void calage_boot(void);
 void calage_calibrated(void);
 int  calage_starts(void);
+/* SWR alarm: modes 0 SINGLE, 1 HAM, 2 ASSIST */
+#define ALARM_LIMITS 5
+extern const float alarm_limits[ALARM_LIMITS];
+void prefs_load(void);
+bool alarm_on(int mode);
+void alarm_toggle(int mode);
+int  alarm_limit_idx(void);
+float alarm_limit(void);
+void alarm_set_limit_idx(int i);
+void alarm_feed(int mode, float swr);   /* call with every new reading; beeps while above the limit */
+void alarm_play(const uint16_t *hz_ms, int n);   /* n tones: hz, ms pairs (hz 0 = pause) */
+void alarm_stop(void);
+void alarm_tick(void);
 int  calage_temp_delta(void);                    /* degrees C, + = warmer now; 0 when not known */
 #define CALAGE_STARTS 10                         /* remind from this many starts on */
 #define CALAGE_DEG    10                         /* or after this much temperature change */
