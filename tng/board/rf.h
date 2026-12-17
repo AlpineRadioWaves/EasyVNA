@@ -19,6 +19,8 @@ void rf_set_freq(uint32_t hz);            /* 50 kHz .. 3 GHz; waits for the sour
 void rf_measure(rf_meas_t *m, uint32_t nsamp);   /* nsamp is a multiple of 10 (1500 = 1 ms; Rev.C 750) */
 int  rf_measure_s11(cf_t *g, uint32_t nsamp);    /* raw reflection (test port / reference); 0 if no data */
 float rf_level_db(const cf_t *z, uint32_t nsamp);
+typedef struct { int ref_pp, dut_pp; float if_hz; } rf_diag_t;
+int  rf_diag(uint32_t nsamp, rf_diag_t *d);   /* raw sample ranges, IF offset from the reference phase drift */
 int  rf_chip_temp_mv(void);                                              /* processor temperature sensor, mV */
 int  rf_measure_s21(cf_t *g, uint32_t nsamp, int gain);                  /* port 2 / reference (EasyVNA-TNG) */
 int  rf_measure_s21_raw(cf_t *ref, cf_t *p2, uint32_t nsamp, int gain);   /* both readings, for tests */   /* signal level, dB below full scale */

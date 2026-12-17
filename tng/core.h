@@ -8,7 +8,7 @@
 #include "board/hw.h"
 #include "board/rf.h"
 
-#define TNG_VERSION "0.4.6"
+#define TNG_VERSION "0.4.7"
 #define TNG_VERSION_SHORT "V " TNG_VERSION
 
 #define FREQ_MIN 50000u
@@ -90,6 +90,8 @@ int  sweep_done_count(void);                     /* completed sweeps since sweep
 bool sweep_cal_applied(void);
 float sweep_rate(void);                          /* sweeps per second, last sweep */
 void sweep_smooth(float a);                     /* 0 < a <= 1: weight of each new sweep */
+typedef struct { int ref_pp, dut_pp; float if_hz, noise; } rf_check_t;
+void rf_check(uint32_t f, rf_check_t *r);
 void sweep_pause(bool p);
 bool sweep_paused(void);
 /* one frequency, averaged; uses the calibration */

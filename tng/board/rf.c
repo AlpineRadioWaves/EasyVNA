@@ -445,14 +445,28 @@ void rf_measure(rf_meas_t *m, uint32_t n) {
   m->ok = !adc_dead;
 }
 
-/* Reflection only, for sweeps: reference then test port, back to back */
+/* Reflection only, for sweeps. Rev.D: reference then test port, back to back.
+   Rev.C: reference half, test port, reference half (R-D-R). The receiver hears reference and port one
+   after the other, so any offset between the IF and the ADC clock turns the phase in between; with the
+   reference split around the port reading, both have the same mean time and that turn cancels. */
 int rf_measure_s11(cf_t *g, uint32_t n) {
   cf_t ref, dut;
   adc_dead = 0;
   sw_bridge(SW_REF); rd = adc_wr();
+#ifdef DT_FV2_REVC
+  cf_t r2;
+  uint32_t h = n / 2 / CYCLE * CYCLE;
+  adc_skip(SETTLE); adc_acc(h, &ref, 0, 0);
+  sw_bridge(SW_DUT);
+  adc_skip(SETTLE); adc_acc(2 * h, &dut, 0, 0);
+  sw_bridge(SW_REF);
+  adc_skip(SETTLE); adc_acc(h, &r2, 0, 0);
+  ref.re += r2.re; ref.im += r2.im;
+#else
   adc_skip(SETTLE); adc_acc(n, &ref, 0, 0);
   sw_bridge(SW_DUT);
   adc_skip(SETTLE); adc_acc(n, &dut, 0, 0);
+#endif
   float d = ref.re * ref.re + ref.im * ref.im;
   if (adc_dead || d <= 0) { g->re = g->im = 0; return 0; }
   g->re = (dut.re * ref.re + dut.im * ref.im) / d;
@@ -491,4 +505,28 @@ float rf_level_db(const cf_t *z, uint32_t n) {
   float pk = 2.0f * mag / ((float)n * 32767.0f);     /* peak, in converter counts */
   if (pk < 0.01f) pk = 0.01f;
   return 20.0f * log10f(pk / 2048.0f);
+}
+
+/* EasyVNA-TNG: receiver check. Reference half, port, reference half, with the raw sample ranges.
+   The phase between the two reference halves tells how far the IF is off the ADC clock. */
+int rf_diag(uint32_t n, rf_diag_t *d) {
+  cf_t r1, r2, p;
+  int lo, hi, plo, phi;
+  uint32_t h = n / 2 / CYCLE * CYCLE;
+  adc_dead = 0;
+  sw_bridge(SW_REF); rd = adc_wr();
+  adc_skip(SETTLE); adc_acc(h, &r1, &lo, &hi);
+  sw_bridge(SW_DUT);
+  adc_skip(SETTLE); adc_acc(2 * h, &p, &plo, &phi);
+  sw_bridge(SW_REF);
+  adc_skip(SETTLE); adc_acc(h, &r2, 0, 0);
+  d->ref_pp = hi - lo; d->dut_pp = phi - plo;
+  float a = atan2f(r1.re * r2.im - r1.im * r2.re, r1.re * r2.re + r1.im * r2.im);   /* arg(r2 / r1) */
+#ifdef DT_FV2_REVC
+  float fs = 750000.0f;
+#else
+  float fs = 1500000.0f;
+#endif
+  d->if_hz = a / 6.2831853f / ((float)(2 * SETTLE + 3 * h) / fs);
+  return !adc_dead;
 }

@@ -1,6 +1,6 @@
 # EasyVNA TNG – Handbuch
 
-**Version 0.4.6** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
+**Version 0.4.7** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG macht aus dem NanoVNA-F V2 einen einfach bedienbaren Antennenanalysator mit
@@ -8,10 +8,10 @@ einer Oberfläche im LCARS-Stil: Hochformat 480 × 800, große Werte, Kacheln st
 verschachtelter Menüs, bedienbar per Touch oder mit den drei Tasten. EasyVNA TNG steht unter
 der GNU GPL v3.
 
-> **Version 0.4.6.** Version 0.4.5 wurde auf einem echten NanoVNA-F V2 Rev.D getestet, mit S21-Messung,
+> **Version 0.4.7.** Version 0.4.5 wurde auf einem echten NanoVNA-F V2 Rev.D getestet, mit S21-Messung,
 > Erinnerung ans Kalibrieren, SWR-Warnton und Start-Fanfare (nur der Bildschirm-Spiegel der Web App ist
 > noch in Arbeit). 0.4.5 macht die Kalibrierung genauer: **nach dem Update bitte neu kalibrieren.** Neu in 0.4.6
-> ist der Antenna calculator – am Gerät noch nicht geprüft. Der
+> ist der Antenna calculator – am Gerät noch nicht geprüft. 0.4.7 (RF CHECK, Start-Fanfare) ist auf Rev.D geprüft. Der
 > Test-Build für Rev.C ist weiterhin ungetestet. Der Bootloader wird nie verändert –
 > mit der Original-Firmware (`update.bin` von SYSJOINT) kommst du jederzeit zurück.
 
@@ -79,7 +79,7 @@ Datei `update.bin` übernimmt. **Der Bootloader selbst wird nie verändert.**
 
 ### Von Hand
 
-1. `EasyVNA-TNG-FV2-0.4.6.bin` herunterladen und in **`update.bin`** umbenennen
+1. `EasyVNA-TNG-FV2-0.4.7.bin` herunterladen und in **`update.bin`** umbenennen
    (unter Windows zuerst die Dateiendungen einblenden, sonst entsteht `update.bin.bin`).
 2. Mittlere Taste halten, USB anstecken, einschalten.
 3. `update.bin` auf das Laufwerk kopieren, auswerfen, aus- und einschalten.
@@ -445,12 +445,28 @@ Erlaubt sind 50 kHz bis 3000 MHz.
 | **IARU** | IARU-Region 1, 2 oder 3 (Bandgrenzen in HAM) |
 | **SCREEN** | Farbschema · **ROTATE 180°** (Bild und Touch drehen) · **TOUCH** (Touch neu kalibrieren, 3 Ziele) |
 | **SOUND** | **START SOUND** (eigene kurze Fanfare beim Einschalten, ein/aus) · **SWR ALARM ABOVE** (Grenze für den Warnton) · **ALARM IN SINGLE / HAM / ASSIST** (Warnton je Mode ein/aus) |
-| **INFO** | Version, Gerät, Display-ID, Akku, Kalibrierstatus, USB, Lizenzen |
+| **INFO** | Version, Gerät, Display-ID, Akku, Kalibrierstatus, USB, Lizenzen · **RF CHECK** (Empfänger-Test, siehe unten) |
 | **BOOT** | Splash ein/aus · Favorit (antippen löscht) · ASK AT START (Rufzeichen vergessen, beim nächsten Start neu fragen) |
 
 **INFO** (SETUP → INFO, unterster Knopf der Seitenleiste): Version, Gerät, Display-ID, Akku, Kalibrierstatus, USB.
 
 <img src="images/info.png" width="200">
+
+### RF CHECK (Empfänger-Test)
+
+<img src="images/info_rfcheck.png" width="200">
+
+SETUP → INFO → **RF CHECK** prüft den Empfänger bei 3,6, 14,2, 50 und 145 MHz. Vorher eine
+50-Ω-Dummyload an Port 1 schrauben. Die Tabelle zeigt:
+
+| Spalte | Bedeutung | gutes Gerät (Rev.D) |
+|---|---|---|
+| **REF** | Stärke des Referenzsignals am ADC (Rohwert Spitze–Spitze, Vollausschlag 4095) | etwa 290–570 |
+| **PORT** | was von der Dummyload zurückkommt | klein, etwa 15–70 |
+| **NOISE** | wie stark 16 Messungen hintereinander streuen | 0,000–0,001 |
+| **IF HZ** | wie weit die Zwischenfrequenz neben dem ADC-Takt liegt | fester Wert, z. B. −7, bei allen Frequenzen gleich |
+
+Springen die Messwerte, hilft ein Foto dieser Tabelle bei der Fehlersuche.
 
 ## 18. Themes und Drehen
 
@@ -513,9 +529,9 @@ Der USB-Teil ist der am wenigsten erprobte Teil dieser Version.
 |---|---|
 | Kein Laufwerk beim Update | Ausschalten, mittlere Taste halten und erst dann einschalten; Taste halten, bis das Laufwerk erscheint |
 | Speicherdialog lässt nicht aufs Laufwerk speichern | `update.bin` herunterladen und von Hand aufs Laufwerk kopieren |
-| Touch trifft daneben | SETUP → BOOT → TOUCH (oder TOOLS → TOUCH) |
+| Touch trifft daneben | SETUP → SCREEN → TOUCH |
 | „NO CAL“ unten | TOOLS → CALIB durchführen |
-| Werte springen / unplausibel | neu kalibrieren, Stecker prüfen |
+| Werte springen / unplausibel | neu kalibrieren, Stecker prüfen; SETUP → INFO → RF CHECK mit Dummyload, Foto an OE4JHW |
 | Rote Meldung „RECEIVER …“ oder „CLOCK …“ beim Start | Foto an OE4JHW schicken; zurück zur Original-Firmware siehe [Kapitel 2](#2-installieren) |
 | Bildschirm bleibt schwarz | zurück zur Original-Firmware (Kapitel 2) und Rückmeldung geben |
 

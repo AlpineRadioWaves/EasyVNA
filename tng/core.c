@@ -136,7 +136,7 @@ void start_fanfare(void) {
     1936, 110, 0, 30,
     2583, 170, 0, 50,
     2302, 90, 0, 20,                   /* a short step back */
-    2900, 70, 2860, 70, 2900, 70, 2860, 70, 2900, 70, 2860, 70, 2900, 160   /* long */
+    2900, 450                          /* long, one clean tone */
   };
   alarm_play(f, (int)(sizeof f / sizeof f[0] / 2));
 }
@@ -293,6 +293,17 @@ static gam_t raw_point(uint32_t f, uint32_t nsamp) {
   if (!rf_measure_s11(&g, nsamp)) { gam_t z = {0, 0}; return z; }
   gam_t r = {g.re, g.im};
   return r;
+}
+/* receiver check for SETUP -> INFO: raw levels, IF offset, and the scatter of 16 raw readings */
+void rf_check(uint32_t f, rf_check_t *r) {
+  rf_set_freq(f);
+  rf_diag_t d; rf_diag(NSAMP_SWEEP, &d);
+  r->ref_pp = d.ref_pp; r->dut_pp = d.dut_pp; r->if_hz = d.if_hz;
+  gam_t g[16], m = {0, 0};
+  for (int k = 0; k < 16; k++) { g[k] = raw_point(f, NSAMP_SWEEP); m.re += g[k].re / 16; m.im += g[k].im / 16; }
+  float s = 0;
+  for (int k = 0; k < 16; k++) { float a = g[k].re - m.re, b = g[k].im - m.im; s += a * a + b * b; }
+  r->noise = sqrtf(s / 16);
 }
 gam_t measure_point(uint32_t f, int avg) {
   gam_t s = {0, 0};

@@ -164,6 +164,7 @@ int rf_measure_s21_raw(cf_t *ref, cf_t *p2, uint32_t n, int gain) {
 static int sim_temp_mv = 1400;
 int rf_chip_temp_mv(void) { return sim_temp_mv; }
 float rf_level_db(const cf_t *z, uint32_t n) { (void)n; return 20 * log10f(sqrtf(z->re * z->re + z->im * z->im) + 1e-9f) - 80; }
+int rf_diag(uint32_t n, rf_diag_t *d) { (void)n; d->ref_pp = 1800; d->dut_pp = 90; d->if_hz = 2; clk += 1; return 1; }
 int rf_measure_s11(cf_t *g, uint32_t n) {
   if (sim_cable) { clk += n / 1500; return cable_s11(g); }
   double f0 = 7.08e6, R = 46, Q = 12;
@@ -344,6 +345,7 @@ int main(int argc, char **argv) {
   sside(4); run_ms(200); shot("setup_sound");
   sside(5); run_ms(200); shot("setup_boot");
   sside(6); run_ms(200); shot("info");
+  tap(282, 692); run_ms(300); shot("info_rfcheck");
   sside(0);
   tile(0); run_ms(500); side(4); run_ms(200); shot("keypad");
   return 0;

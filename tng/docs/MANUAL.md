@@ -1,16 +1,16 @@
 # EasyVNA TNG – Manual
 
-**Version 0.4.6** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
+**Version 0.4.7** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG turns the NanoVNA-F V2 into an easy antenna analyzer with an LCARS-style interface:
 portrait 480 × 800, big values, tiles instead of nested menus, operated by touch or with the three
 keys. EasyVNA TNG is licensed under the GNU GPL v3.
 
-> **Version 0.4.6.** Version 0.4.5 was tested on a real NanoVNA-F V2 Rev.D, with S21, the calibration
+> **Version 0.4.7.** Version 0.4.5 was tested on a real NanoVNA-F V2 Rev.D, with S21, the calibration
 > reminder, the SWR alarm tone and the start-up fanfare (only the Web App screen mirror is still being
 > worked on). 0.4.5 makes the calibration more accurate: **please calibrate again after the update.** New in 0.4.6
-> is the antenna calculator – not yet checked on a real unit.
+> is the antenna calculator – not yet checked on a real unit. 0.4.7 (RF CHECK, start fanfare) was checked on Rev.D.
 > The Rev.C test build is still untested. The bootloader is never changed – the stock firmware
 > (`update.bin` from SYSJOINT) always gets you back.
 
@@ -78,7 +78,7 @@ The NanoVNA-F V2 has its own bootloader: it appears on the PC as a USB drive and
 
 ### By hand
 
-1. Download `EasyVNA-TNG-FV2-0.4.6.bin` and rename it to **`update.bin`**
+1. Download `EasyVNA-TNG-FV2-0.4.7.bin` and rename it to **`update.bin`**
    (on Windows, turn on file extensions first, otherwise you get `update.bin.bin`).
 2. Hold the middle key, connect USB, switch on.
 3. Copy `update.bin` to the drive, eject it, switch off and on.
@@ -436,12 +436,28 @@ the entry. **DEL** deletes the last digit, **BACK** cancels. Allowed: 50 kHz to 
 | **IARU** | IARU region 1, 2 or 3 (band edges in HAM) |
 | **SCREEN** | colour scheme · **ROTATE 180°** (turn picture and touch) · **TOUCH** (calibrate the touch screen again, 3 targets) |
 | **SOUND** | **START SOUND** (a short fanfare of its own at switch-on, on/off) · **SWR ALARM ABOVE** (limit for the alarm tone) · **ALARM IN SINGLE / HAM / ASSIST** (alarm tone per mode on/off) |
-| **INFO** | version, device, display ID, battery, calibration status, USB, licences |
+| **INFO** | version, device, display ID, battery, calibration status, USB, licences · **RF CHECK** (receiver test, see below) |
 | **BOOT** | splash on/off · favourite (tap to clear) · ASK AT START (forget the callsign, ask again at the next start) |
 
 **INFO** (SETUP → INFO, bottom button of the side bar): version, device, display ID, battery, calibration status, USB.
 
 <img src="images/info.png" width="200">
+
+### RF CHECK (receiver test)
+
+<img src="images/info_rfcheck.png" width="200">
+
+SETUP → INFO → **RF CHECK** tests the receiver at 3.6, 14.2, 50 and 145 MHz. Put a 50 Ω dummy load
+on port 1 first. The table shows:
+
+| Column | Meaning | good unit (Rev.D) |
+|---|---|---|
+| **REF** | strength of the reference signal at the ADC (raw peak to peak, full scale 4095) | about 290–570 |
+| **PORT** | what comes back from the dummy load | small, about 15–70 |
+| **NOISE** | how much 16 readings in a row scatter | 0.000–0.001 |
+| **IF HZ** | how far the IF is off the ADC clock | a fixed value, e.g. −7, the same at all frequencies |
+
+If readings jump, a photo of this table helps finding out why.
 
 ## 18. Themes and rotation
 
@@ -504,9 +520,9 @@ The USB part is the least tried part of this version.
 |---|---|
 | No drive for the update | switch off, hold the middle key and only then switch on; keep holding until the drive appears |
 | The save dialog does not save to the drive | download `update.bin` and copy it to the drive by hand |
-| Touch misses | SETUP → BOOT → TOUCH (or TOOLS → TOUCH) |
+| Touch misses | SETUP → SCREEN → TOUCH |
 | "NO CAL" at the bottom | run TOOLS → CALIB |
-| Values jump / look wrong | calibrate again, check the connectors |
+| Values jump / look wrong | calibrate again, check the connectors; SETUP → INFO → RF CHECK with a dummy load, photo to OE4JHW |
 | Red message "RECEIVER …" or "CLOCK …" at start | send a photo to OE4JHW; back to the stock firmware: see [chapter 2](#2-installing) |
 | Screen stays black | back to the stock firmware (chapter 2), and please report it |
 

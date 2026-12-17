@@ -573,6 +573,15 @@ static uint32_t kp_value(int unit_mhz) {
   return (uint32_t)(v + 0.5);
 }
 
+static bool info_rf;                         /* SETUP -> INFO: receiver check done */
+static rf_check_t info_rc[4];
+static void info_rf_check(void) {
+  static const uint32_t f[4] = {3600000, 14200000, 50000000, 145000000};
+  bool p = sweep_paused(); sweep_pause(true);
+  for (int i = 0; i < 4; i++) rf_check(f[i], &info_rc[i]);
+  sweep_pause(p);
+  info_rf = true; need_full = true;
+}
 /* ================================================================== SETUP */
 static void setup_draw(void) {
   static const side_t side[7] = {{"BACK", C_RE, 0}, {"CALL", C_OR, 0}, {"IARU", C_PE, 0}, {"SCREEN", C_LA, 0}, {"SOUND", C_OR, 0}, {"BOOT", C_BL, 0}, {"INFO", C_TA, 0}};
@@ -651,9 +660,27 @@ static void setup_draw(void) {
 #else
     txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, usb_configured() ? "USB CONNECTED" : "USB " S_DASH " NO HOST"); y += 44;
 #endif
-    txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "CAL MATHS: NANOVNA-D BY DISLORD, EDY555"); y += 28;
-    txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "FONT: ANTONIO (SIL OFL 1.1)"); y += 28;
-    txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "LICENSE: GPL V3 OR LATER");
+    if (!info_rf) {
+      txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "CAL MATHS: NANOVNA-D BY DISLORD, EDY555"); y += 28;
+      txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "FONT: ANTONIO (SIL OFL 1.1)"); y += 28;
+      txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "LICENSE: GPL V3 OR LATER");
+    } else {
+      static const short cx[5] = {100, 240, 310, 390, 464};
+      static const char *const hd[5] = {"MHZ", "REF", "PORT", "NOISE", "IF HZ"};
+      for (int c = 0; c < 5; c++) txt(cx[c], y, &f_20, 1, TX(C_OR), c ? AL_RIGHT : AL_LEFT, hd[c]);
+      y += 28;
+      static const char *const fn[4] = {"3.6", "14.2", "50", "145"};
+      for (int i = 0; i < 4; i++) {
+        txt(cx[0], y, &f_20, 1, TX(C_LA), AL_LEFT, fn[i]);
+        fmt_int(b, info_rc[i].ref_pp); txt(cx[1], y, &f_20, 1, TX(C_LA), AL_RIGHT, b);
+        fmt_int(b, info_rc[i].dut_pp); txt(cx[2], y, &f_20, 1, TX(C_LA), AL_RIGHT, b);
+        fmt_float(b, info_rc[i].noise, 3); txt(cx[3], y, &f_20, 1, TX(C_LA), AL_RIGHT, b);
+        p = b; if (info_rc[i].if_hz >= 0) *p++ = '+';
+        fmt_float(p, info_rc[i].if_hz, 0); txt(cx[4], y, &f_20, 1, TX(C_LA), AL_RIGHT, b);
+        y += 28;
+      }
+    }
+    big_button(100, 668, 364, 48, C_TA, info_rf ? "RF CHECK AGAIN" : "RF CHECK " S_DOT " LOAD ON PORT 1", H_OPT0);
   }
 }
 static void setup_open(int page) {
@@ -2327,6 +2354,8 @@ static void action(int id, bool hold) {
       if (id == H_OPT0) { start_sound_toggle(); if (start_sound_on()) start_fanfare(); }
       else if (id >= H_OPT1 && id <= H_OPT3) alarm_toggle(id - H_OPT1);
       need_full = true;
+    } else if (setup_page == 6) {
+      if (id == H_OPT0) info_rf_check();
     } else if (setup_page == 5) {
       if (id == H_OPT0) cfg.splash ^= 1;
       else if (id == H_OPT1) cfg.fav = FAV_NONE;

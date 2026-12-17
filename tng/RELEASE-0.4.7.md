@@ -1,8 +1,13 @@
-**EasyVNA TNG 0.4.6 for the NanoVNA-F V2 (Rev.D, AT32F403A)**
+**EasyVNA TNG 0.4.7 for the NanoVNA-F V2 (Rev.D, AT32F403A)**
 
-> Version 0.4.5 was tested on a real NanoVNA-F V2 Rev.D, with S21, the calibration reminder, the SWR alarm tone and the start-up fanfare (the Web App screen mirror is still being worked on). **Please calibrate again after updating from 0.4.4 or older.** New in 0.4.6: the antenna calculator, not yet checked on a real unit. The Rev.C test build (`EasyVNA-TNG-FV2-RevC-0.4.6-test.bin`) is still UNTESTED: no USB, at most 101 points. The bootloader is never changed; SYSJOINT's stock `update.bin` always gets you back.
+> Version 0.4.5 was tested on a real NanoVNA-F V2 Rev.D, with S21, the calibration reminder, the SWR alarm tone and the start-up fanfare (the Web App screen mirror is still being worked on). **Please calibrate again after updating from 0.4.4 or older.** New in 0.4.6: the antenna calculator, not yet checked on a real unit. 0.4.7 (RF CHECK, start fanfare) was checked on Rev.D. The Rev.C test build (`EasyVNA-TNG-FV2-RevC-0.4.7-test.bin`) is still UNTESTED: no USB, at most 101 points. The bootloader is never changed; SYSJOINT's stock `update.bin` always gets you back.
 
 **Install:** in the Web Flasher (https://alpineradiowaves.github.io/EasyVNA/#flasher, choose "NanoVNA-F V2"), or rename the .bin to `update.bin`, hold the middle key while switching on, copy it to the drive that appears, eject, power-cycle.
+
+**New in 0.4.7**
+- **RF CHECK** (SETUP → INFO): receiver test with a 50 Ω load on port 1 at 3.6 / 14.2 / 50 / 145 MHz – raw reference and port level at the ADC, scatter of 16 readings, and the IF offset from the ADC clock (a Rev.D unit shows about −7 Hz at all frequencies, noise 0.000–0.001)
+- Start fanfare: the last note is one clean 2.9 kHz tone (the warble sounded harsh on the buzzer)
+- Rev.C test build: each reflection point is read reference half – port – reference half, so a drifting IF cancels (a Rev.C unit showed jumpy readings in HAM). Still UNTESTED.
 
 **New in 0.4.6**
 - **Antenna calculator** (EXTRA → ANTENNA): start lengths for DIPOLE, INV-V (apex 90° or 120°, how far the ends hang below the top), VERT (λ/4 with 2–4 radials, 45° or flat) and EFHW (49:1, counterpoise, the other bands the wire works on); band by tap or ◀ ▶, or a typed frequency; bare or insulated wire. **TUNE** measures −20 % … +20 % around the target, finds the real resonance and says how much to cut from or add to each leg (radiator, wire), in cm and per cent, with the SWR curve
@@ -13,7 +18,7 @@
 **New in 0.4.x**
 - **SETUP → SOUND**: a page of its own in the SETUP side bar with START SOUND, SWR ALARM ABOVE and the alarm on/off for SINGLE, HAM and ASSIST; the SETUP side buttons are square
 - **Louder tones**: the start fanfare, the SWR alarm and the assistant sounds now sit around 2.9 kHz, where the buzzer is loudest; alarm beeps are longer (200 ms)
-- **Start sound**: a short fanfare of EasyVNA's own at switch-on (three rising notes, a step back, a long shimmering last note, about 1.5 s); SETUP → SOUND → START SOUND on/off
+- **Start sound**: a short fanfare of EasyVNA's own at switch-on (three rising notes, a step back, a long clean last note at 2.9 kHz, about 1.2 s); SETUP → SOUND → START SOUND on/off
 - **SWR alarm tone** in SINGLE, HAM and ASSIST: a short beep about once a second while the SWR is above the limit, higher the worse it is (HAM: the best SWR in the band); ALARM ON / OFF at the bottom left, per mode and remembered; limit in SETUP → SOUND → SWR ALARM ABOVE (1.5 / 2.0 / 2.5 / 3.0 / 4.0, default 3.0); ASSIST plays one sound with the result (good / partly / bad)
 
 **New in 0.3.x**
