@@ -131,11 +131,12 @@ void start_sound_toggle(void) { prefs.start_off ^= 1; prefs_save(); }
    that shimmers a little (alternating a few hertz apart) */
 void start_fanfare(void) {
   static const uint16_t f[] = {
-    1319, 110, 0, 30,                  /* E6 */
-    1760, 110, 0, 30,                  /* A6 */
-    2349, 170, 0, 50,                  /* D7 */
-    2093, 90, 0, 20,                   /* C7, a short step back */
-    2637, 70, 2600, 70, 2637, 70, 2600, 70, 2637, 70, 2600, 70, 2637, 140   /* E7, long */
+    /* pitched so the long last note sits at 2.9 kHz, where the buzzer is loudest */
+    1450, 110, 0, 30,
+    1936, 110, 0, 30,
+    2583, 170, 0, 50,
+    2302, 90, 0, 20,                   /* a short step back */
+    2900, 70, 2860, 70, 2900, 70, 2860, 70, 2900, 70, 2860, 70, 2900, 160   /* long */
   };
   alarm_play(f, (int)(sizeof f / sizeof f[0] / 2));
 }
@@ -175,7 +176,7 @@ void alarm_tick(void) {
   if ((int32_t)(now - al_next) < 0) return;
   float r = isinf(al_swr) ? 1 : (al_swr - lim) / lim;
   if (r > 1) r = 1;
-  uint16_t t[2] = {(uint16_t)(1500 + 2000 * r), 120};
+  uint16_t t[2] = {(uint16_t)(2650 + 500 * r), 200};   /* around 2.9 kHz, where the buzzer is loudest */
   alarm_play(t, 1);
   al_next = now + 1000;
 }

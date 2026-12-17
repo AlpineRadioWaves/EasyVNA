@@ -604,6 +604,7 @@ static void setup_draw(void) {
       char al[32], *q = sc(al, "SWR ALARM ABOVE "); fmt_float(q, alarm_limit(), 1);
       option_row(100, 528, 364, 70, C_RE, al, "TAP TO CHANGE " S_DOT " 1.5 / 2.0 / 2.5 / 3.0 / 4.0", H_ALARM_LIM);
     }
+
   } else if (setup_page == 4) {
     txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "BOOT");
     option_row(100, 124, 364, 84, C_OR, cfg.splash ? "SPLASH ON" : "SPLASH OFF", "TAP TO CHANGE", H_OPT0);
@@ -1231,9 +1232,9 @@ static void assist_result(void) {
   if (as_sound) {
     as_sound = false;
     if (alarm_on(2)) {
-      static const uint16_t good[] = {2000, 90, 0, 60, 2700, 140};
-      static const uint16_t part[] = {1600, 180};
-      static const uint16_t bad[] = {900, 160, 0, 100, 900, 160, 0, 100, 900, 160};
+      static const uint16_t good[] = {2300, 100, 0, 60, 2900, 220};                 /* rising */
+      static const uint16_t part[] = {2600, 300};                                  /* one tone */
+      static const uint16_t bad[] = {2900, 200, 0, 120, 2900, 200, 0, 120, 2900, 200}; /* three */
       if (role == C_RE) alarm_play(bad, 5); else if (role == C_TA) alarm_play(part, 1); else alarm_play(good, 3);
     }
   }
@@ -2018,7 +2019,7 @@ static void action(int id, bool hold) {
       cfg.flip ^= 1; lcd_set_flip(cfg.flip); input_set_flip(cfg.flip); cfg_save(); need_full = true;
     } else if (setup_page == 3 && id == H_ALARM_LIM) {
       alarm_set_limit_idx(alarm_limit_idx() + 1); need_full = true;
-      static const uint16_t t[] = {2200, 80};
+      static const uint16_t t[] = {2900, 200};
       alarm_play(t, 1);                            /* a sample of the sound */
     } else if (setup_page == 3 && id == H_OPT4) {
       touch_calibrate(); need_full = true;

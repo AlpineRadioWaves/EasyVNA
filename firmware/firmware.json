@@ -14,10 +14,10 @@
       "name": "NanoVNA-H4"
     },
     "TNG": {
-      "file": "EasyVNA-TNG-FV2-0.4.1.bin",
+      "file": "EasyVNA-TNG-FV2-0.4.2.bin",
       "cpu": "AT32F403A",
       "name": "NanoVNA-F V2",
-      "version": "0.4.1"
+      "version": "0.4.2"
     }
   }
 }
