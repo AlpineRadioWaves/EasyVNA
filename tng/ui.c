@@ -45,7 +45,7 @@ enum {
 };
 
 /* ------------------------------------------------------------------ screens */
-enum { S_SPLASH, S_FIRST, S_MAIN, S_SETUP, S_SINGLE, S_MULTI, S_HAM, S_FREE, S_CAL, S_THEME, S_ROTATE, S_KEYPAD, S_INFO, S_REGION, S_BANDS, S_ASSIST, S_CABLE, S_S21 };
+enum { S_SPLASH, S_FIRST, S_MAIN, S_SETUP, S_SINGLE, S_MULTI, S_HAM, S_FREE, S_CAL, S_THEME, S_ROTATE, S_KEYPAD, S_INFO, S_REGION, S_BANDS, S_ASSIST, S_CABLE, S_S21, S_CALHINT };
 static int scr = S_SPLASH, scr_prev = S_MAIN;
 static int main_page;                            /* 0 SWR, 1 TOOLS, 2 EXTRA */
 static int setup_page = 1;                       /* 1 CALL, 2 IARU, 3 SCREEN, 4 BOOT, 5 INFO */
@@ -611,6 +611,13 @@ static void setup_draw(void) {
     p = sc(b, "CAL  FULL "); p = sc(p, ca & 1 ? "OK" : "--"); p = sc(p, "  HF "); p = sc(p, ca & 2 ? "OK" : "--");
     p = sc(p, "  VHF/UHF "); sc(p, ca & 4 ? "OK" : "--");
     txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, b); y += 30;
+    if (ca) {
+      int d = calage_temp_delta();
+      p = sc(b, "CAL AGE "); p = fmt_int(p, calage_starts()); p = sc(p, " STARTS " S_DOT " TEMP ");
+      if (d > 0) *p++ = '+';
+      p = fmt_int(p, d); sc(p, " " S_DEG "C");
+      txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, b); y += 30;
+    }
 #ifdef DT_FV2_REVC
     txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, "USB " S_DASH " NOT IN THE REV.C TEST BUILD"); y += 44;
 #else
@@ -1784,7 +1791,7 @@ static void cal_draw(void) {
   for (int i = 0; i < 4; i++) {
     int y = 256 + i * 64;
     bool done = i < 3 && cal_have(i), now = i == cal_step;
-    const char *st = i == 3 ? "PORT 1 ONLY" : done ? "DONE" : now ? "NOW" : "NEXT";
+    const char *st = i == 3 ? "IN S21" : done ? "DONE" : now ? "NOW" : "NEXT";
     if (done || (now && i < 3)) {
       uint16_t c = A(now ? C_OR : roles[i]);
       gfx_rbox(100, y, 364, 54, 0, 27, 27, 0, c);
@@ -1826,6 +1833,46 @@ static void cal_ok(void) {
   need_full = true;
 }
 
+/* ================================================================== calibration reminder */
+/* After CALAGE_STARTS starts since the last calibration (shown once, right after the boot screen),
+   or when the processor's temperature has moved CALAGE_DEG or more since then (checked every 30 s
+   in the main menu, shown once per power-on). */
+static int calhint_reason;                         /* 0 starts, 1 temperature */
+static bool calhint_done, temphint_done;
+static uint32_t ui_t0, temp_check_t;
+static void calhint_draw(void) {
+  static const side_t side[5] = {{0, C_TA, 0}, {0, C_PE, 0}, {0, C_TA, 0}, {0, C_PE, 0}, {0, C_PE, 0}};
+  frame_role = C_TA;
+  char b[48], *p;
+  frame("CALIBRATION", "REMINDER " S_DOT " 02-0002", side, -1, cal_any() ? "CAL ON" : "NO CAL");
+  txt(100, 120, &f_44, 3, TX(C_TA), AL_LEFT, "TIME TO");
+  txt(100, 176, &f_44, 3, TX(C_TA), AL_LEFT, "CALIBRATE");
+  int y = 260;
+  if (!cal_any()) { txt(100, y, &f_23, 1, TX(C_PE), AL_LEFT, "THIS UNIT IS NOT CALIBRATED YET."); y += 34; }
+  else if (calhint_reason == 0) {
+    p = sc(b, "CALIBRATED "); p = fmt_int(p, calage_starts()); sc(p, " STARTS AGO.");
+    txt(100, y, &f_23, 1, TX(C_PE), AL_LEFT, b); y += 34;
+  } else {
+    int d = calage_temp_delta();
+    p = sc(b, "TEMPERATURE CHANGED BY ABOUT "); if (d > 0) *p++ = '+'; p = fmt_int(p, d); sc(p, " " S_DEG "C");
+    txt(100, y, &f_23, 1, TX(C_PE), AL_LEFT, b); y += 34;
+    txt(100, y, &f_23, 1, TX(C_PE), AL_LEFT, "SINCE THE LAST CALIBRATION."); y += 34;
+  }
+  y += 16;
+  static const char *const why[] = {"CALIBRATION KEEPS THE READINGS RIGHT.", "TEMPERATURE, CABLES, ADAPTERS AND",
+                                    "WORN PLUGS SHIFT THEM OVER TIME.", "ABOUT A MINUTE: OPEN, SHORT, LOAD."};
+  for (int i = 0; i < 4; i++) { txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, why[i]); y += 30; }
+  big_button(100, 560, 364, 70, C_TA, "CALIBRATE NOW", H_OK);
+  big_button(100, 646, 364, 56, C_PE, "LATER", H_LATER);
+}
+static void calhint_check_temp(void) {
+  uint32_t now = now_ms();
+  if (temphint_done || !cal_any() || now - ui_t0 < 90000 || now - temp_check_t < 30000) return;
+  temp_check_t = now;
+  int d = calage_temp_delta();
+  if (d >= CALAGE_DEG || d <= -CALAGE_DEG) { temphint_done = true; calhint_reason = 1; go(S_CALHINT); }
+}
+
 /* ================================================================== start-up */
 static void open_fav_or_main(void) {
   switch (cfg.fav) {
@@ -1841,6 +1888,9 @@ static void open_fav_or_main(void) {
 static void after_splash(void) {
   if (!cfg.region && !region_asked_this_boot) { region_asked_this_boot = true; main_page = 0; go(S_REGION); return; }
   if (!cfg.call[0] && !asked_this_boot) { asked_this_boot = true; main_page = 0; go(S_FIRST); return; }
+  if (!calhint_done && calage_starts() > CALAGE_STARTS && cfg.fav != FAV_CAL) {
+    calhint_done = true; calhint_reason = 0; main_page = 0; go(S_CALHINT); return;
+  }
   open_fav_or_main();
 }
 
@@ -1850,6 +1900,7 @@ void ui_init(void) {
   input_set_flip(cfg.flip);
   sweep_set(1000000, 30000000, 101);
   sweep_pause(true);
+  ui_t0 = now_ms();
   if (cfg.splash) { scr = S_SPLASH; splash_t0 = now_ms(); }
   else after_splash();
   need_full = true;
@@ -1878,6 +1929,7 @@ static void draw_full(void) {
   case S_ASSIST: assist_draw_full(); break;
   case S_CABLE: cable_draw_full(); break;
   case S_S21: s21_draw_full(); break;
+  case S_CALHINT: calhint_draw(); break;
   }
   need_full = false;
 }
@@ -1985,6 +2037,10 @@ static void action(int id, bool hold) {
       cfg_save();
       ham_from_multi = true; ham_range(); sweep_pause(false); go(S_HAM);
     }
+    break;
+  case S_CALHINT:
+    if (id == H_OK) start_cal();
+    else if (id == H_LATER) { if (calhint_reason == 0) open_fav_or_main(); else go(S_MAIN); }
     break;
   case S_S21:
     if (s21_state == 3) break;
@@ -2166,6 +2222,7 @@ void ui_task(void) {
   case S_MAIN: case S_SETUP:
     if (now_ms() - t_ui > 5000) { t_ui = now_ms(); if (scr == S_MAIN && now_ms() > toast_until && toast_until) { toast_until = 0; need_full = true; } }
     if (toast_until && now_ms() > toast_until) { toast_until = 0; need_full = true; }
+    if (scr == S_MAIN) calhint_check_temp();
     break;
   case S_HAM: case S_FREE:
     if (sweep_step() || need_data) {

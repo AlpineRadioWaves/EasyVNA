@@ -159,6 +159,8 @@ int rf_measure_s21_raw(cf_t *ref, cf_t *p2, uint32_t n, int gain) {
   ref->re = 1000; ref->im = 0; p2->re = g.re * 1000; p2->im = g.im * 1000;
   return 1;
 }
+static int sim_temp_mv = 1400;
+int rf_chip_temp_mv(void) { return sim_temp_mv; }
 float rf_level_db(const cf_t *z, uint32_t n) { (void)n; return 20 * log10f(sqrtf(z->re * z->re + z->im * z->im) + 1e-9f) - 80; }
 int rf_measure_s11(cf_t *g, uint32_t n) {
   if (sim_cable) { clk += n / 1500; return cable_s11(g); }
@@ -230,6 +232,7 @@ int main(int argc, char **argv) {
   /* touch "calibration" that maps 1:1 */
   cfg.touch_ok = 1; cfg.touch[0] = 0; cfg.touch[1] = 60; cfg.touch[2] = 360; cfg.touch[3] = 150; cfg.touch[4] = 500;
   cfg_save();
+  for (int i = 0; i < CALAGE_STARTS + 2; i++) calage_boot();   /* 22 starts without calibration */
   input_init();
   ui_init();
   run_ms(1500); shot("splash");
@@ -243,7 +246,9 @@ int main(int argc, char **argv) {
   shot("setup_callsign");
   tap(375, 228 + 6 * 54 + 28);          /* SAVE -> boot preview */
   run_ms(1200); shot("splash_callsign");
-  run_ms(2500); shot("main");
+  run_ms(2500); shot("calhint_starts");
+  tap(282, 674);                        /* LATER */
+  run_ms(300); shot("main");
   hold(188, 392, 1200); shot("hold_bar");
   hold(188, 392, 1000); release(); shot("favorite_set");
   run_ms(3000);
@@ -273,6 +278,12 @@ int main(int argc, char **argv) {
   side(1); run_ms(200); shot("main_tools");
   tile(0); run_ms(200); shot("cal_start");
   tap(282, 630); run_ms(300); shot("cal_after_open");
+  press(BTN_MID); run_ms(300); press(BTN_MID); run_ms(300);   /* short, load */
+  press(BTN_MID); run_ms(300); shot("cal_saved");               /* save */
+  press(BTN_MID); run_ms(300);                                  /* done -> main menu */
+  sim_temp_mv -= 55;                                            /* about 13 degrees warmer */
+  run_ms(100000); shot("calhint_temp");
+  tap(282, 674); run_ms(300);
   side(0);
   side(1); tile(1); run_ms(200); shot("assist_intro");
   tap(282, 660); run_ms(200); shot("assist_bands");

@@ -1,14 +1,15 @@
 # EasyVNA TNG – Manual
 
-**Version 0.2.9** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
+**Version 0.3.0** · Firmware for the NanoVNA-F V2 (Rev.D, AT32F403A) · Author: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG turns the NanoVNA-F V2 into an easy antenna analyzer with an LCARS-style interface:
 portrait 480 × 800, big values, tiles instead of nested menus, operated by touch or with the three
 keys. EasyVNA TNG is licensed under the GNU GPL v3.
 
-> **Version 0.2.9**, tested on a real NanoVNA-F V2 Rev.D, S21 included (only the Web App screen
-> mirror is still being worked on). The bootloader is never changed – the stock firmware
+> **Version 0.3.0.** Version 0.2.9 was tested on a real NanoVNA-F V2 Rev.D, S21 included (only the Web App screen
+> mirror is still being worked on). New in 0.3.0 is the calibration reminder – not yet checked on a
+> real unit. The bootloader is never changed – the stock firmware
 > (`update.bin` from SYSJOINT) always gets you back.
 
 > Deutsche Version: [HANDBUCH.md](HANDBUCH.md) · For NanoVNA-H and H4 there is
@@ -74,7 +75,7 @@ The NanoVNA-F V2 has its own bootloader: it appears on the PC as a USB drive and
 
 ### By hand
 
-1. Download `EasyVNA-TNG-FV2-0.2.9.bin` and rename it to **`update.bin`**
+1. Download `EasyVNA-TNG-FV2-0.3.0.bin` and rename it to **`update.bin`**
    (on Windows, turn on file extensions first, otherwise you get `update.bin.bin`).
 2. Hold the middle key, connect USB, switch on.
 3. Copy `update.bin` to the drive, eject it, switch off and on.
@@ -310,7 +311,7 @@ For exact values [calibrate](#14-calibration) first, over the whole range (FULL)
 <img src="images/s21_no_thru.png" width="200"> <img src="images/s21_thru_ask.png" width="200"> <img src="images/s21_thru_done.png" width="200"> <img src="images/s21_filter.png" width="200">
 
 EXTRA → **S21** measures what comes through from **port 1 to port 2** – for filters, attenuators,
-amplifiers or cables. New in 0.2.9.
+amplifiers or cables. New since 0.2.9.
 
 1. **RANGE** picks the range: 1–30 MHz, 1–60 MHz, 50–200 MHz, 100–500 MHz, 400 MHz–1 GHz,
    50 kHz–1.5 GHz, 50 kHz–3 GHz.
@@ -342,9 +343,28 @@ TOOLS → **CALIB**. The assistant leads through **OPEN**, **SHORT** and **LOAD*
 
 One run calibrates **three ranges at once**: full (50 kHz – 3 GHz), HF (50 kHz – 60 MHz, fine
 steps for 160 m to 6 m) and VHF/UHF (50 – 500 MHz). Every measurement uses the best fitting one
-automatically. THRU (port 2) is not measured yet in this version.
+automatically. THRU for port 2 belongs to the [S21 measurement](#13-s21--transmission) and is done
+there.
 
 Calibrate at the end of the cable that the antenna will be connected to.
+
+### Reminder: calibrate regularly
+
+<img src="images/calhint_starts.png" width="200"> <img src="images/calhint_temp.png" width="200">
+
+A calibration does not last for ever: **temperature**, **another cable or adapter** and **worn
+plugs** shift the readings over time. So EasyVNA TNG reminds you:
+
+- **After 20 starts** since the last calibration, "TIME TO CALIBRATE" appears after the boot
+  screen (also when it was never calibrated).
+- When the **temperature** inside the unit has changed by **10 °C or more** since calibrating –
+  e.g. calibrated indoors, measuring outdoors in winter. The unit checks this in the main menu
+  every 30 seconds (from 90 seconds after switching on); the note comes once per power-on. It uses
+  the processor's own temperature sensor; the value shows the change, not the room temperature.
+
+**CALIBRATE NOW** starts the calibration wizard, **LATER** carries on as usual (the note after
+starts comes back at the next start). SETUP → INFO shows under **CAL AGE** how many starts old the
+calibration is and how the temperature has changed since.
 
 ## 15. Entering a frequency
 

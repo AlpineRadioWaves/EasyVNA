@@ -69,6 +69,39 @@ int cfg_save(void) {
   return flash2_erase(CFG_ADDR, FLASH2_SECTOR) && flash2_write(CFG_ADDR, &cfg, sizeof cfg) ? 0 : -1;
 }
 
+/* ------------------------------------------------------------------ calibration age */
+/* Starts since the last calibration and the chip temperature then, in their own flash sector so
+   the settings record keeps its layout. */
+#define CALAGE_ADDR (FLASH2_BASE + 0x800u)
+typedef struct { uint32_t magic; uint16_t starts, has_temp; int32_t temp_mv; uint32_t checksum; } calage_t;
+static calage_t calage;
+static void calage_save(void) {
+  calage.magic = TNG_MAGIC;
+  calage.checksum = checksum(&calage, offsetof(calage_t, checksum));
+  if (flash2_erase(CALAGE_ADDR, FLASH2_SECTOR)) flash2_write(CALAGE_ADDR, &calage, sizeof calage);
+}
+void calage_boot(void) {
+  const calage_t *c = (const calage_t *)fptr(CALAGE_ADDR);
+  if (c->magic == TNG_MAGIC && c->checksum == checksum(c, offsetof(calage_t, checksum))) calage = *c;
+  else memset(&calage, 0, sizeof calage);
+  if (calage.starts < 60000) calage.starts++;
+  calage_save();
+}
+void calage_calibrated(void) {
+  calage.starts = 0;
+  calage.temp_mv = rf_chip_temp_mv();
+  calage.has_temp = calage.temp_mv > 0;
+  calage_save();
+}
+int calage_starts(void) { return calage.starts; }
+/* degrees since calibration (+ = warmer now); 0 when not known */
+int calage_temp_delta(void) {
+  if (!calage.has_temp) return 0;
+  int mv = rf_chip_temp_mv();
+  if (mv <= 0) return 0;
+  return (int)((float)(calage.temp_mv - mv) / 4.2f + (calage.temp_mv >= mv ? 0.5f : -0.5f));
+}
+
 /* ------------------------------------------------------------------ time, idle */
 uint32_t ms(void) { return now_ms(); }
 void idle_hook(void) {
@@ -388,6 +421,7 @@ int cal_finish(void) {
     if (!(flash2_erase(SLOT_ADDR(s), 0x2000) && flash2_write(SLOT_ADDR(s), &work, sizeof work))) err = -1;
   }
   sw_slot = slot_for(sw_f0, sw_f1);
+  if (!err) calage_calibrated();
   return err;
 }
 

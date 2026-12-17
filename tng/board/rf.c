@@ -30,6 +30,9 @@
 #define ADC1_SQR1  REG(0x4001242C)
 #define ADC1_SQR3  REG(0x40012434)
 #define ADC1_DR_ADDR 0x4001244C
+#define ADC1_SMPR1 REG(0x4001240C)
+#define ADC1_JSQR  REG(0x40012438)
+#define ADC1_JDR1  REG(0x4001243C)
 #define DMA_CCR1   REG(0x40020008)
 #define DMA_CNDTR1 REG(0x4002000C)
 #define DMA_CPAR1  REG(0x40020010)
@@ -344,6 +347,30 @@ static int adc_start(void) {
   delay_ms(3);
   uint32_t a = adc_wr(); delay_ms(1);
   return adc_wr() != a || DMA_CNDTR1 != NBUF;
+}
+
+/* The processor's own temperature sensor (ADC1 channel 16, on AT32F403A and GD32F103 alike), read
+   as an injected conversion beside the running sampling. Call it between measurements only: it
+   puts a gap of a few microseconds into the samples. Gives the sensor voltage in mV (about
+   -4.2 mV per degree), only to compare with the voltage at calibration. */
+int rf_chip_temp_mv(void) {
+  static int ready;
+  if (!(ADC1_CR2 & 1)) return 0;
+  if (!ready) {
+    ADC1_SMPR1 |= 7u << 18;                           /* channel 16: longest sample time */
+    ADC1_JSQR = 16u << 15;                            /* one injected conversion: channel 16 */
+    ADC1_CR2 |= (1u << 23) | (7u << 12) | (1u << 15); /* sensor on, injected start by software */
+    delay_ms(2);                                      /* the sensor needs a moment to start */
+    ready = 1;
+  }
+  uint32_t sum = 0;
+  for (int k = 0; k < 16; k++) {
+    ADC1_SR &= ~(1u << 2);
+    ADC1_CR2 |= 1u << 21;
+    for (int i = 0; i < 100000 && !(ADC1_SR & (1u << 2)); i++) {}
+    sum += ADC1_JDR1 & 0xFFF;
+  }
+  return (int)(sum / 16 * 3300 / 4095);
 }
 
 /* ---------------- public ---------------- */

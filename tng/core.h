@@ -8,7 +8,7 @@
 #include "board/hw.h"
 #include "board/rf.h"
 
-#define TNG_VERSION "0.2.9"
+#define TNG_VERSION "0.3.0"
 #define TNG_VERSION_SHORT "V " TNG_VERSION
 
 #define FREQ_MIN 50000u
@@ -37,6 +37,13 @@ typedef struct {
 } config_t;
 extern config_t cfg;
 void cfg_defaults(void);
+/* calibration age: starts since the last calibration, and the temperature change since then */
+void calage_boot(void);
+void calage_calibrated(void);
+int  calage_starts(void);
+int  calage_temp_delta(void);                    /* degrees C, + = warmer now; 0 when not known */
+#define CALAGE_STARTS 20                         /* remind after this many starts */
+#define CALAGE_DEG    10                         /* or after this much temperature change */
 void cfg_load(void);
 int  cfg_save(void);
 extern const uint16_t points_list[3];

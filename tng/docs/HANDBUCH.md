@@ -1,6 +1,6 @@
 # EasyVNA TNG – Handbuch
 
-**Version 0.2.9** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
+**Version 0.3.0** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG macht aus dem NanoVNA-F V2 einen einfach bedienbaren Antennenanalysator mit
@@ -8,8 +8,9 @@ einer Oberfläche im LCARS-Stil: Hochformat 480 × 800, große Werte, Kacheln st
 verschachtelter Menüs, bedienbar per Touch oder mit den drei Tasten. EasyVNA TNG steht unter
 der GNU GPL v3.
 
-> **Version 0.2.9**, getestet auf einem echten NanoVNA-F V2 Rev.D, auch die S21-Messung (nur der
-> Bildschirm-Spiegel der Web App ist noch in Arbeit). Der Bootloader wird nie verändert –
+> **Version 0.3.0.** Version 0.2.9 wurde auf einem echten NanoVNA-F V2 Rev.D getestet, auch die S21-Messung (nur der
+> Bildschirm-Spiegel der Web App ist noch in Arbeit). Neu in 0.3.0 ist die Erinnerung ans Kalibrieren –
+> sie ist am Gerät noch nicht geprüft. Der Bootloader wird nie verändert –
 > mit der Original-Firmware (`update.bin` von SYSJOINT) kommst du jederzeit zurück.
 
 > English version: [MANUAL.md](MANUAL.md) · Für NanoVNA-H und H4 gibt es
@@ -75,7 +76,7 @@ Datei `update.bin` übernimmt. **Der Bootloader selbst wird nie verändert.**
 
 ### Von Hand
 
-1. `EasyVNA-TNG-FV2-0.2.9.bin` herunterladen und in **`update.bin`** umbenennen
+1. `EasyVNA-TNG-FV2-0.3.0.bin` herunterladen und in **`update.bin`** umbenennen
    (unter Windows zuerst die Dateiendungen einblenden, sonst entsteht `update.bin.bin`).
 2. Mittlere Taste halten, USB anstecken, einschalten.
 3. `update.bin` auf das Laufwerk kopieren, auswerfen, aus- und einschalten.
@@ -312,7 +313,7 @@ Für genaue Werte vorher [kalibrieren](#14-kalibrieren), über den ganzen Bereic
 <img src="images/s21_no_thru.png" width="200"> <img src="images/s21_thru_ask.png" width="200"> <img src="images/s21_thru_done.png" width="200"> <img src="images/s21_filter.png" width="200">
 
 EXTRA → **S21** misst, was von **Port 1 nach Port 2** durchkommt – für Filter, Dämpfungsglieder,
-Verstärker oder Kabel. Neu in 0.2.9.
+Verstärker oder Kabel. Neu seit 0.2.9.
 
 1. **RANGE** wählt den Bereich: 1–30 MHz, 1–60 MHz, 50–200 MHz, 100–500 MHz, 400 MHz–1 GHz,
    50 kHz–1,5 GHz, 50 kHz–3 GHz.
@@ -346,9 +347,29 @@ TOOLS → **CALIB**. Der Assistent führt durch **OPEN**, **SHORT** und **LOAD**
 
 Ein Durchgang kalibriert **drei Bereiche auf einmal**: voll (50 kHz – 3 GHz), HF
 (50 kHz – 60 MHz, feine Schritte für 160 m bis 6 m) und VHF/UHF (50 – 500 MHz). Jede Messung
-verwendet automatisch den passendsten. THRU (Port 2) wird in dieser Version noch nicht gemessen.
+verwendet automatisch den passendsten. THRU für Port 2 gehört zur [S21-Messung](#13-s21--durchgang-messen)
+und wird dort gemacht.
 
 Am besten direkt am Ende des Kabels kalibrieren, an dem später die Antenne hängt.
+
+### Erinnerung: regelmäßig kalibrieren
+
+<img src="images/calhint_starts.png" width="200"> <img src="images/calhint_temp.png" width="200">
+
+Eine Kalibrierung gilt nicht ewig: **Temperatur**, ein **anderes Kabel oder ein Adapter** und
+**abgenutzte Stecker** verschieben die Werte mit der Zeit. Deshalb erinnert EasyVNA TNG daran:
+
+- **Nach 20 Starts** seit der letzten Kalibrierung erscheint nach dem Boot-Screen
+  „TIME TO CALIBRATE“ (auch, wenn noch nie kalibriert wurde).
+- Wenn sich die **Temperatur** im Gerät seit der Kalibrierung um **10 °C oder mehr** geändert hat –
+  z. B. drinnen kalibriert, draußen im Winter gemessen. Das prüft das Gerät im Hauptmenü alle
+  30 Sekunden (ab 90 Sekunden nach dem Einschalten), der Hinweis kommt einmal pro Einschalten.
+  Gemessen wird mit dem Temperaturfühler im Prozessor; der Wert zeigt die Änderung, nicht die
+  Raumtemperatur.
+
+**CALIBRATE NOW** startet den Kalibrier-Assistenten, **LATER** geht weiter wie gewohnt (der Hinweis
+nach Starts kommt dann beim nächsten Start wieder). SETUP → INFO zeigt unter **CAL AGE**, wie viele
+Starts die Kalibrierung alt ist und wie sich die Temperatur seither geändert hat.
 
 ## 15. Frequenz eingeben
 
