@@ -107,7 +107,7 @@ static void frame(const char *title, const char *sub, const side_t *side, int ac
   txt(440, 4, &f_27, 1, TX(C_PE), AL_RIGHT, title);
   if (sub) txt(464, 44, &f_20, 1, TX(C_LA), AL_RIGHT, sub);
   /* side buttons */
-  int ns = side_count, pitch = ns == 7 ? 63 : 88, sh = pitch - 6;
+  int ns = side_count, pitch = ns == 7 ? 82 : 88, sh = pitch - 6;   /* SETUP: square 76 x 76 */
   for (int i = 0; i < ns && side; i++) {
     int y = 110 + pitch * i;
     if (!side[i].label) { fill(0, y, 76, sh, A(side[i].role)); continue; }
@@ -122,8 +122,9 @@ static void frame(const char *title, const char *sub, const side_t *side, int ac
     hit(0, y, 76, sh, H_SIDE0 + i);
   }
   /* bottom elbow and bar */
-  gfx_rbox(0, 550, 170, 250, 0, 0, 0, 64, A(C_LA));
-  gfx_rbox(76, 550, 94, 220, 0, 0, 0, 34, BG());
+  int ey = ns == 7 ? 110 + 7 * pitch : 550;        /* SETUP: the elbow moves down below its square buttons */
+  gfx_rbox(0, ey, 170, 800 - ey, 0, 0, 0, 64, A(C_LA));
+  gfx_rbox(76, ey, 94, 770 - ey, 0, 0, 0, 34, BG());
   fill(176, 770, 210, 30, A(C_LA));
   fill(392, 770, 40, 30, A(C_BL));
   gfx_rbox(438, 770, 42, 30, 0, 15, 15, 0, A(C_OR));
