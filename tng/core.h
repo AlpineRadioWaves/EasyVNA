@@ -8,7 +8,7 @@
 #include "board/hw.h"
 #include "board/rf.h"
 
-#define TNG_VERSION "0.3.2"
+#define TNG_VERSION "0.3.1"
 #define TNG_VERSION_SHORT "V " TNG_VERSION
 
 #define FREQ_MIN 50000u
@@ -41,8 +41,6 @@ void cfg_defaults(void);
 void calage_boot(void);
 void calage_calibrated(void);
 int  calage_starts(void);
-int  extra_bright(void);                         /* backlight step 0..4 (20 .. 100 %) */
-void extra_set_bright(int b);
 int  calage_temp_delta(void);                    /* degrees C, + = warmer now; 0 when not known */
 #define CALAGE_STARTS 10                         /* remind from this many starts on */
 #define CALAGE_DEG    10                         /* or after this much temperature change */

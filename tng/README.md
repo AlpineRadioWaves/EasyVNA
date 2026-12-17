@@ -2,20 +2,20 @@
 
 An LCARS-style firmware for the **SYSJOINT NanoVNA-F V2** (4.3" touch screen, 480 × 800, 50 kHz – 3 GHz), by OE4JHW.
 
-**Manual:** [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md) · PDF: [English](docs/EasyVNA_TNG_MANUAL_v0.3.2.pdf) · [Deutsch](docs/EasyVNA_TNG_HANDBUCH_v0.3.2.pdf)
+**Manual:** [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md) · PDF: [English](docs/EasyVNA_TNG_MANUAL_v0.3.1.pdf) · [Deutsch](docs/EasyVNA_TNG_HANDBUCH_v0.3.1.pdf)
 
-> **Version 0.3.2.** Version 0.3.1 was tested on a real NanoVNA-F V2 Rev.D, S21 and the calibration reminder included (only the Web App screen mirror is still being worked on); 0.3.2 adds adjustable brightness, not yet checked on a real unit. The Rev.C test build is still untested. The bootloader is never changed; SYSJOINT's stock firmware (`update.bin`) always gets you back.
+> **Version 0.3.1**, tested on a real NanoVNA-F V2 Rev.D, S21 and the calibration reminder included (only the Web App screen mirror is still being worked on). The Rev.C test build is still untested. The bootloader is never changed; SYSJOINT's stock firmware (`update.bin`) always gets you back.
 
 ![Screens of EasyVNA-TNG, drawn by the PC simulator](docs/screens.png)
 
 ## Which units
 
 Only **Rev.D with the Artery AT32F403A** processor.
-Older units with a GigaDevice processor (Rev.C) have a different memory layout and clock: this build is not for them. For Rev.C there is a **test build**, `firmware/EasyVNA-TNG-FV2-RevC-0.3.2-test.bin` (`make revc`): untested on a real unit, no USB (Rev.C runs at 84 MHz, which gives no 48 MHz USB clock), 101 points at most (64 KB RAM); install it the same way. Not for the NanoVNA-F V3 either (other synthesizers, 1 MHz – 6 GHz; a V3 build is possible once a test unit is available) nor the first NanoVNA-F (64 KB RAM is too little, other receiver).
+Older units with a GigaDevice processor (Rev.C) have a different memory layout and clock: this build is not for them. For Rev.C there is a **test build**, `firmware/EasyVNA-TNG-FV2-RevC-0.3.1-test.bin` (`make revc`): untested on a real unit, no USB (Rev.C runs at 84 MHz, which gives no 48 MHz USB clock), 101 points at most (64 KB RAM); install it the same way. Not for the NanoVNA-F V3 either (other synthesizers, 1 MHz – 6 GHz; a V3 build is possible once a test unit is available) nor the first NanoVNA-F (64 KB RAM is too little, other receiver).
 
 ## Install
 
-1. Download `EasyVNA-TNG-FV2-0.3.2.bin` and rename it to **`update.bin`**. On Windows, turn on file extensions first so that you do not get `update.bin.bin`.
+1. Download `EasyVNA-TNG-FV2-0.3.1.bin` and rename it to **`update.bin`**. On Windows, turn on file extensions first so that you do not get `update.bin.bin`.
 2. Switch the unit off. Hold the **middle key**, connect USB and switch it on. A drive appears on the computer.
 3. Copy `update.bin` to the drive, wait until the copy has finished, eject the drive, then switch the unit off and on.
 4. The first time it starts, it asks you to tap three crosses to calibrate the touch screen.
@@ -23,7 +23,7 @@ Older units with a GigaDevice processor (Rev.C) have a different memory layout a
 The bootloader is never changed. To go back, do the same with SYSJOINT's stock `update.bin`.
 Settings and calibrations live in the second flash bank (0x08080000), away from the stock firmware's own data.
 
-## What it does (0.3.2)
+## What it does (0.3.1)
 
 | Screen | What you get |
 |---|---|
@@ -39,7 +39,7 @@ Settings and calibrations live in the second flash bank (0x08080000), away from 
 | S21 | EXTRA → S21: transmission port 1 → port 2 in dB over 7 ranges, THRU normalisation (stored), optional ISOLATION, marker with phase, peak and −3 dB bandwidth; `data 1` / `scan … 4` over USB |
 | CALIB | Open / Short / Load wizard; one run calibrates three ranges at once (50 kHz–3 GHz, 50 kHz–60 MHz, 50–500 MHz), the best one is used automatically |
 | Themes | LCARS colour, black/white, white/black (THEME corner or Setup) |
-| Display | Turn screen and touch by 180° (SETUP → SCREEN, or the DISPLAY corner); brightness in 5 steps with DIM / BRIGHT in the bottom bar on every screen, or SETUP → SCREEN |
+| Display | Turn screen and touch by 180° (SETUP → SCREEN, or the DISPLAY corner) |
 | Setup | CALL (callsign / CB skip keyboard), IARU (region 1, 2, 3), SCREEN (theme, rotate 180°, touch calibration), BOOT (splash, favourite, ask again), INFO |
 | USB | Serial port (CDC, VID/PID 0483:5740) with a NanoVNA-style command line: `info version sweep scan data frequencies pause resume callsign capture ecap easy etap ekey lcdtest touchcal reset`; screen mirror, remote control and measuring in the [Web App](https://alpineradiowaves.github.io/EasyVNA/#app) |
 
@@ -48,13 +48,13 @@ Keys: left / right = the arrow buttons (or the next page in the main menu), midd
 ### Not yet
 
 - S21 switches the receiver to port 2 as the hardware notes describe (tested on a Rev.D unit); `s21test` over USB shows the levels at all receiver gains.
-- The clock.
+- Backlight dimming, the clock.
 - USB and the screen read-back for `capture` / `ecap` (Web App mirror) are written from the data sheets and tested in the PC simulator; `lcdtest` shows what the panel hands back if the mirror stays black.
 
 ## Build
 
 ```
-make            # build/EasyVNA-TNG-FV2-0.3.2.bin (needs only arm-none-eabi-gcc)
+make            # build/EasyVNA-TNG-FV2-0.3.1.bin (needs only arm-none-eabi-gcc)
 make sim        # build/sim: draws every screen into PPM pictures on a PC
 make fonts      # regenerates fonts.c from fonts/*.woff (python3 + pillow)
 tools/mkmanual.sh   # docs/*.md -> PDF (pandoc + wkhtmltopdf)

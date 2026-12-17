@@ -382,43 +382,6 @@ void lcd_blit(int x, int y, int w, int h, const uint16_t *px) {
 }
 /* EasyVNA-TNG: picture turned by 180 degrees (both mirror bits of the memory access register) */
 void lcd_set_flip(int on) { lcd_reg(0x3600, on ? 0xC0 : 0x00); }
-/* EasyVNA-TNG: backlight brightness. PA10 is timer 1 channel 3 (no remap); the timer makes a 20 kHz
-   PWM on its own (no interrupts, inaudible, no flicker). Timer 1's clock is the core clock on both
-   Rev.D (APB2 /2, doubled for the timers) and Rev.C (APB2 /1). */
-#define TIM1_BASE  0x40012C00u
-#define TIM1_CR1   REG(TIM1_BASE + 0x00)
-#define TIM1_EGR   REG(TIM1_BASE + 0x14)
-#define TIM1_CCMR2 REG(TIM1_BASE + 0x1C)
-#define TIM1_CCER  REG(TIM1_BASE + 0x20)
-#define TIM1_PSC   REG(TIM1_BASE + 0x28)
-#define TIM1_ARR   REG(TIM1_BASE + 0x2C)
-#define TIM1_CCR3  REG(TIM1_BASE + 0x3C)
-#define TIM1_BDTR  REG(TIM1_BASE + 0x44)
-void lcd_backlight(int pct) {
-#if defined(DT_F1) || defined(DT_FV3)
-  (void)pct;                                       /* other pin there: left as it is */
-#else
-  static int on;
-  if (pct < 1) pct = 1;
-  if (pct > 100) pct = 100;
-  uint32_t arr = cpu_hz / 20000u - 1;
-  if (!on) {
-    RCC_APB2ENR |= 1u << 11;                       /* timer 1 */
-    TIM1_CR1 = 0;
-    TIM1_PSC = 0;
-    TIM1_ARR = arr;
-    TIM1_CCR3 = arr + 1;
-    TIM1_CCMR2 = (6u << 4) | (1u << 3);            /* channel 3: PWM mode 1, preload */
-    TIM1_CCER = 1u << 8;                           /* channel 3 output on, active high */
-    TIM1_BDTR = 1u << 15;                          /* main output on (advanced timer) */
-    TIM1_EGR = 1;
-    TIM1_CR1 = (1u << 7) | 1u;                     /* auto-reload preload, counting */
-    pin_mode(GPIOA, 10, PM_AF50);
-    on = 1;
-  }
-  TIM1_CCR3 = pct >= 100 ? arr + 1 : (arr + 1) * (uint32_t)pct / 100u;
-#endif
-}
 /* EasyVNA-TNG: read back pixels for the USB screen copy. Panels hand them back in different ways
    (OTM8009A / NT35510 at 16 bits per pixel: R G B bytes packed two pixels to three words; others one
    word per pixel, or two words per pixel), so shell.c tries which one gives back what it drew and

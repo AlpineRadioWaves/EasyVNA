@@ -38,7 +38,7 @@ static int hit_at(int x, int y) {
   return 0;
 }
 enum {
-  H_NONE = 0, H_SIDE0 = 1, H_SIDE4 = 5, H_DISPLAY = 10, H_THEME, H_BR_DOWN, H_BR_UP, H_TILE0 = 20, H_TILE3 = 23,
+  H_NONE = 0, H_SIDE0 = 1, H_SIDE4 = 5, H_DISPLAY = 10, H_THEME, H_TILE0 = 20, H_TILE3 = 23,
   H_SKIP = 30, H_OK, H_CANCEL, H_LATER, H_HAMCALL, H_CBSKIP, H_OPT0 = 40, H_OPT1, H_OPT2, H_OPT3, H_OPT4,
   H_KEY0 = 50, /* .. 50 + 39 keyboard keys */ H_KEYEND = 95, H_TITLE = 100, H_CHART, H_SWRVAL, H_BANDS, H_ROW0 = 110, H_ROW4 = 114,
   H_TOGGLE_HAM = 120, H_TOGGLE_CB, H_SAVE, H_DEL, H_SPECIAL
@@ -81,20 +81,6 @@ static void fmt_freq_auto(char *b, uint32_t hz) {          /* "14.200 MHZ", "475
 typedef struct { const char *label; uint8_t role; uint8_t dark; } side_t;
 static int frame_role = C_OR;                    /* the colour of the top elbow and bar */
 
-static void toast(const char *s);
-/* backlight: five steps, 20 .. 100 %, kept with the calibration age */
-static int bright = 4;
-static void bright_set(int b) {
-  b = b < 0 ? 0 : b > 4 ? 4 : b;
-  if (b == bright) return;
-  bright = b;
-  lcd_backlight((bright + 1) * 20);
-  extra_set_bright(bright);
-  if (scr == S_MAIN) {
-    char t[24], *p = sc(t, "BRIGHTNESS "); p = fmt_int(p, (bright + 1) * 20); sc(p, " %");
-    toast(t);
-  }
-}
 static int side_count = 5;                       /* 6 only in SETUP */
 static void frame(const char *title, const char *sub, const side_t *side, int active, const char *footer) {
   uint16_t top = A(frame_role);
@@ -124,21 +110,16 @@ static void frame(const char *title, const char *sub, const side_t *side, int ac
   /* bottom elbow and bar */
   gfx_rbox(0, 550, 170, 250, 0, 0, 0, 64, A(C_LA));
   gfx_rbox(76, 550, 94, 220, 0, 0, 0, 34, BG());
-  fill(176, 770, 104, 30, A(C_LA));
-  fill(286, 770, 92, 30, A(C_BL));
-  gfx_rbox(384, 770, 96, 30, 0, 15, 15, 0, A(C_OR));
-  /* brightness on every screen */
-  txt_on(332, 778, &f_18b, 1, ON(), A(C_BL), AL_CENTER, "DIM");
-  txt_on(426, 778, &f_18b, 1, ON(), A(C_OR), AL_CENTER, "BRIGHT");
-  hit(286, 756, 92, 44, H_BR_DOWN); hit(384, 756, 96, 44, H_BR_UP);
+  fill(176, 770, 210, 30, A(C_LA));
+  fill(392, 770, 40, 30, A(C_BL));
+  gfx_rbox(438, 770, 42, 30, 0, 15, 15, 0, A(C_OR));
   if (footer) txt(464, 740, &f_20, 1, TX(C_PE), AL_RIGHT, footer);
 }
 /* the corner labels of the main menu and their touch areas */
 static void frame_corners(void) {
   txt_on(80, 9, &f_18b, 1, ON(), A(frame_role), AL_LEFT, "DISPLAY");
   txt_on(84, 778, &f_18b, 1, ON(), A(C_LA), AL_LEFT, "THEME");
-  txt_on(186, 778, &f_18b, 1, ON(), A(C_LA), AL_LEFT, TNG_VERSION_SHORT);
-
+  txt_on(256, 778, &f_18b, 1, ON(), A(C_LA), AL_LEFT, TNG_VERSION_SHORT);
   hit(0, 0, 76, 104, H_DISPLAY); hit(76, 0, 94, 30, H_DISPLAY);
   hit(0, 550, 76, 250, H_THEME); hit(76, 770, 100, 30, H_THEME);
 }
@@ -605,22 +586,6 @@ static void setup_draw(void) {
     }
     option_row(100, 368, 364, 70, C_BL, "ROTATE 180" S_DEG, cfg.flip ? "TURNED " S_DOT " TAP TO TURN BACK" : "NORMAL " S_DOT " TAP TO TURN", H_OPT3);
     option_row(100, 448, 364, 70, C_TA, "TOUCH", "CALIBRATE THE TOUCH PANEL (3 TARGETS)", H_OPT4);
-    /* brightness: - [five steps] + */
-    {
-      int y = 528;
-      gfx_rbox(100, y, 70, 70, 35, 0, 0, 35, A(C_PE));
-      txt_on(135, y + (70 - f_34.height) / 2, &f_34, 1, ON(), A(C_PE), AL_CENTER, S_DASH);
-      hit(100, y, 70, 70, H_BR_DOWN);
-      gfx_rbox(394, y, 70, 70, 0, 35, 35, 0, A(C_PE));
-      txt_on(429, y + (70 - f_34.height) / 2, &f_34, 1, ON(), A(C_PE), AL_CENTER, "+");
-      hit(394, y, 70, 70, H_BR_UP);
-      txt(282, y + 4, &f_18b, 1, TX(C_LA), AL_CENTER, "BRIGHTNESS");
-      for (int k = 0; k < 5; k++) {
-        int x = 180 + k * 42;
-        fill(x, y + 30, 36, 40, k <= bright ? A(C_OR) : (T->outline ? BG() : A(C_DIM)));
-        if (k > bright && T->outline) gfx_rframe(x, y + 30, 36, 40, 0, 0, 0, 0, 2, LINE());
-      }
-    }
   } else if (setup_page == 4) {
     txt(100, 80, &f_27, 3, TX(C_PE), AL_LEFT, "BOOT");
     option_row(100, 124, 364, 84, C_OR, cfg.splash ? "SPLASH ON" : "SPLASH OFF", "TAP TO CHANGE", H_OPT0);
@@ -1937,8 +1902,6 @@ void ui_init(void) {
   sweep_set(1000000, 30000000, 101);
   sweep_pause(true);
   ui_t0 = now_ms();
-  bright = extra_bright();
-  lcd_backlight((bright + 1) * 20);
   if (cfg.splash) { scr = S_SPLASH; splash_t0 = now_ms(); }
   else after_splash();
   need_full = true;
@@ -1973,11 +1936,6 @@ static void draw_full(void) {
 }
 
 static void action(int id, bool hold) {
-  if (id == H_BR_DOWN || id == H_BR_UP) {         /* the bottom bar, on every screen */
-    bright_set(bright + (id == H_BR_UP ? 1 : -1));
-    if (scr == S_SETUP && setup_page == 3) need_full = true;
-    return;
-  }
   switch (scr) {
   case S_SPLASH: after_splash(); break;
   case S_FIRST:

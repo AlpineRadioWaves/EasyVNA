@@ -1,6 +1,6 @@
 # EasyVNA TNG – Handbuch
 
-**Version 0.3.2** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
+**Version 0.3.1** · Firmware für den NanoVNA-F V2 (Rev.D, AT32F403A) · Autor: OE4JHW ·
 [youtube.com/@AH6UN_OE4JHW](https://youtube.com/@AH6UN_OE4JHW)
 
 EasyVNA TNG macht aus dem NanoVNA-F V2 einen einfach bedienbaren Antennenanalysator mit
@@ -8,9 +8,8 @@ einer Oberfläche im LCARS-Stil: Hochformat 480 × 800, große Werte, Kacheln st
 verschachtelter Menüs, bedienbar per Touch oder mit den drei Tasten. EasyVNA TNG steht unter
 der GNU GPL v3.
 
-> **Version 0.3.2.** Version 0.3.1 wurde auf einem echten NanoVNA-F V2 Rev.D getestet, auch die S21-Messung
-> und die Erinnerung ans Kalibrieren (nur der Bildschirm-Spiegel der Web App ist noch in Arbeit).
-> Neu in 0.3.2 ist die einstellbare Helligkeit – am Gerät noch nicht geprüft. Der
+> **Version 0.3.1**, getestet auf einem echten NanoVNA-F V2 Rev.D, auch die S21-Messung und die
+> Erinnerung ans Kalibrieren (nur der Bildschirm-Spiegel der Web App ist noch in Arbeit). Der
 > Test-Build für Rev.C ist weiterhin ungetestet. Der Bootloader wird nie verändert –
 > mit der Original-Firmware (`update.bin` von SYSJOINT) kommst du jederzeit zurück.
 
@@ -77,7 +76,7 @@ Datei `update.bin` übernimmt. **Der Bootloader selbst wird nie verändert.**
 
 ### Von Hand
 
-1. `EasyVNA-TNG-FV2-0.3.2.bin` herunterladen und in **`update.bin`** umbenennen
+1. `EasyVNA-TNG-FV2-0.3.1.bin` herunterladen und in **`update.bin`** umbenennen
    (unter Windows zuerst die Dateiendungen einblenden, sonst entsteht `update.bin.bin`).
 2. Mittlere Taste halten, USB anstecken, einschalten.
 3. `update.bin` auf das Laufwerk kopieren, auswerfen, aus- und einschalten.
@@ -120,10 +119,6 @@ Bildschirm; der oberste Knopf ist fast immer **BACK**.
 **Ecken des Hauptmenüs:**
 - links oben **DISPLAY**: Bildschirm um 180° drehen (mit Rückfrage)
 - links unten **THEME**: Farbschema wählen
-
-**Helligkeit:** Rechts in der unteren Leiste – auf **jedem** Bildschirm – stehen **DIM** (dunkler)
-und **BRIGHT** (heller), in fünf Stufen von 20 bis 100 %. Die Stufe bleibt gespeichert. Dasselbe
-geht unter SETUP → SCREEN → BRIGHTNESS. Dunkler spart Akku.
 
 ## 5. Hauptmenü
 
@@ -393,7 +388,7 @@ Erlaubt sind 50 kHz bis 3000 MHz.
 |---|---|
 | **CALL** | Tastatur für das Rufzeichen; oben umschalten zwischen **HAM CALLSIGN** und **CB SKIP** (bei CB gibt es eine Leertaste statt „/“). Bis zu 10 Zeichen. **SAVE** speichert und zeigt den Boot-Screen zur Kontrolle. |
 | **IARU** | IARU-Region 1, 2 oder 3 (Bandgrenzen in HAM) |
-| **SCREEN** | Farbschema · **ROTATE 180°** (Bild und Touch drehen) · **TOUCH** (Touch neu kalibrieren, 3 Ziele) · **BRIGHTNESS** (Helligkeit in 5 Stufen) |
+| **SCREEN** | Farbschema · **ROTATE 180°** (Bild und Touch drehen) · **TOUCH** (Touch neu kalibrieren, 3 Ziele) |
 | **INFO** | Version, Gerät, Display-ID, Akku, Kalibrierstatus, USB, Lizenzen |
 | **BOOT** | Splash ein/aus · Favorit (antippen löscht) · ASK AT START (Rufzeichen vergessen, beim nächsten Start neu fragen) |
 
@@ -436,7 +431,6 @@ einer Befehlszeile im NanoVNA-Stil (Prompt `ch> `):
 | `etap x y [ms]` | Tippen auf den Schirm (Fernbedienung) |
 | `ekey left\|mid\|right\|long` | Taste drücken (`long` = mittlere Taste lang) |
 | `s21test` | Pegel von Referenz und Port 2 bei 9 Frequenzen und 4 Verstärkungen |
-| `bright 1…100` | Hintergrundbeleuchtung in % zum Ausprobieren (nicht gespeichert) |
 | `s21gain [0…3]` | Empfänger-Verstärkung für Port 2 lesen / setzen |
 | `lcdtest` | prüft, wie das Display Pixel zurückliefert (Fehlersuche Bildschirmkopie) |
 | `touchcal`, `reset` | Touch-Kalibrierung / Neustart |
