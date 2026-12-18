@@ -7,6 +7,21 @@ Manual: [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md)
 
 ---
 
+## EasyVNA XP 0.2.0 – 2026-12-18 (test, NanoVNA-H only)
+
+Look of the XP mockup ("EasyVNA XP · NanoVNA-H"):
+- Dark cards with rounded corners, accent color for actions, white values, green / yellow /
+  red verdicts; header "GROUP · SCREEN" with a calibration pill (CAL ✓, CAL ?, NO CAL, CAL …)
+- Main menu: big ANTENNA tile and 2 × 2 tiles with line icons, battery in percent
+- Bottom bar: rounded buttons, main action filled, inactive buttons greyed
+- Single: frequency as tappable line, big colored SWR, rounded scale 1.0–3.0+, advice box
+  (resonant / too long / too short from the sign of X), R, X and RL cards
+- HAM: MIN SWR row with hint, SWR chart 1.0–3.0 with band edges, NOW / BEFORE cards with HOLD
+- Frequency entry: digits in a card (leading zeros dimmed), jog step shown, rounded band keys
+- Calibration: step pills, sketch of the standard on PORT 1, RANGE and SAVE TO cards
+- Cable: big result, cards for resonance, cable end (open / shorted) and VF
+- Bound, TDR, Free, Smith, Multi, Memory, Config and Info in the same style
+
 ## EasyVNA XP 0.1.0 – 2026-12-18 (test, NanoVNA-H only)
 
 New edition next to CLASSIC (CLASSIC stays unchanged and keeps its own firmware).

@@ -50,29 +50,43 @@
 #endif
 
 // Color themes (selected in Config, stored in config._vna_mode bits 12..13)
-enum {CI_BG = 0, CI_FG, CI_TEXT, CI_GRID, CI_DIM, CI_SEL, CI_MARK, CI_LOW, CI_OK, CI_COUNT};
+enum {CI_BG = 0, CI_FG, CI_TEXT, CI_GRID, CI_DIM, CI_SEL, CI_MARK, CI_LOW, CI_OK,
+      CI_CARD, CI_SUB, CI_WARN, CI_OKBG, CI_COUNT};
 #define THEME_COUNT   4
 #define THEME_SHIFT   12
 #define THEME_MASK    (3 << THEME_SHIFT)
 static const char * const s_theme_name[THEME_COUNT] = {"Orange", "Black/White", "White/Black", "Green"};
 static const pixel_t s_themes[THEME_COUNT][CI_COUNT] = {
-  // background         values / lines         labels                 grid                   out of band            selected               min marker             warning                good
-  {RGB565(  0,  0,  0), RGB565(255,135, 10), RGB565(255,255,255), RGB565( 80, 80, 80), RGB565( 80, 30,  0), RGB565(135, 58,  0), RGB565(255, 64, 64), RGB565(255,  0,  0), RGB565(  0,220,  0)},
-  {RGB565(255,255,255), RGB565(  0,  0,  0), RGB565( 70, 70, 70), RGB565(190,190,190), RGB565(225,225,225), RGB565(200,200,200), RGB565(220,  0,  0), RGB565(220,  0,  0), RGB565(  0,150,  0)},
-  {RGB565(  0,  0,  0), RGB565(255,255,255), RGB565(190,190,190), RGB565( 80, 80, 80), RGB565( 50, 50, 50), RGB565( 90, 90, 90), RGB565(255, 64, 64), RGB565(255,  0,  0), RGB565(  0,220,  0)},
-  {RGB565(  0,  0,  0), RGB565(160,255,  0), RGB565(255,255,255), RGB565( 80, 80, 80), RGB565( 40, 60,  0), RGB565( 60,100,  0), RGB565(255, 80, 80), RGB565(255,  0,  0), RGB565(  0,200,255)},
+  // background, action / accent, values, lines, out of band, focus, min marker, bad, good,
+  // card, labels, fair, good background
+  {RGB565( 11, 11, 11), RGB565(255,138,  0), RGB565(255,255,255), RGB565( 46, 46, 46), RGB565( 30, 30, 30),
+   RGB565(106,106,106), RGB565( 61,220,132), RGB565(255, 77, 77), RGB565( 61,220,132),
+   RGB565( 26, 26, 26), RGB565(189,189,189), RGB565(255,210, 63), RGB565( 30, 58, 42)},
+  {RGB565(255,255,255), RGB565(  0,  0,  0), RGB565( 20, 20, 20), RGB565(200,200,200), RGB565(230,230,230),
+   RGB565(190,190,190), RGB565(  0,150,  0), RGB565(220,  0,  0), RGB565(  0,150,  0),
+   RGB565(240,240,240), RGB565( 90, 90, 90), RGB565(180,140,  0), RGB565(210,240,210)},
+  {RGB565(  0,  0,  0), RGB565(255,255,255), RGB565(255,255,255), RGB565( 58, 58, 58), RGB565( 30, 30, 30),
+   RGB565( 80, 80, 80), RGB565(  0,220,  0), RGB565(255, 64, 64), RGB565(  0,220,  0),
+   RGB565( 26, 26, 26), RGB565(176,176,176), RGB565(255,210, 63), RGB565( 16, 48, 16)},
+  {RGB565(  0,  0,  0), RGB565(160,255,  0), RGB565(255,255,255), RGB565( 46, 58, 46), RGB565( 24, 36, 10),
+   RGB565( 60,100,  0), RGB565(  0,200,255), RGB565(255, 80, 80), RGB565(  0,200,255),
+   RGB565( 20, 28, 12), RGB565(176,192,160), RGB565(255,210, 63), RGB565( 12, 44, 60)},
 };
 static pixel_t s_col[CI_COUNT];
 
 #define C_BG          s_col[CI_BG]
-#define C_FG          s_col[CI_FG]
-#define C_WHITE       s_col[CI_TEXT]                // secondary text, symbols
-#define C_GRID        s_col[CI_GRID]
+#define C_FG          s_col[CI_FG]                  // accent: actions, curves, headings
+#define C_WHITE       s_col[CI_TEXT]                // values
+#define C_GRID        s_col[CI_GRID]                // lines, borders
 #define C_DIM         s_col[CI_DIM]                 // out of band stripes
-#define C_SEL         s_col[CI_SEL]                 // selected tile / row
+#define C_SEL         s_col[CI_SEL]                 // inactive borders
 #define C_MARK        s_col[CI_MARK]                // minimum marker
-#define C_LOW         s_col[CI_LOW]                 // battery low / warnings
+#define C_LOW         s_col[CI_LOW]                 // bad result / warnings
 #define C_OK          s_col[CI_OK]                  // good result
+#define C_CARD        s_col[CI_CARD]                // card background
+#define C_SUB         s_col[CI_SUB]                 // labels
+#define C_WARN        s_col[CI_WARN]                // fair result
+#define C_OKBG        s_col[CI_OKBG]                // background of done steps
 
 static int  s_theme(void) {return (config._vna_mode & THEME_MASK) >> THEME_SHIFT;}
 static void s_theme_apply(void) {memcpy(s_col, s_themes[s_theme()], sizeof s_col);}
@@ -83,10 +97,12 @@ static void s_theme_apply(void) {memcpy(s_col, s_themes[s_theme()], sizeof s_col
 #define G_LARR        "\x03"                     // left triangle
 #define G_RARR        "\x04"                     // right triangle
 #define G_AT          "\x05"                     // "@"
+#define G_DOT         "\x06"                     // middle dot (header separator)
+#define G_CHECK       "\x07"                     // check mark
 
 // Calibration range used when calibration is started from EasyVNA
 #define EASYVNA_VERSION     "0.6.3"              // USB protocol level (same as CLASSIC)
-#define XP_VERSION          "0.1.0"              // EasyVNA XP version
+#define XP_VERSION          "0.2.0"              // EasyVNA XP version
 #define STICK_CAL_START     50000U
 
 uint8_t stick_ui_active = 1;
@@ -176,6 +192,37 @@ static void s_triangle(int x, int y, int w, int h, bool right, pixel_t c) {
   s_poly(p, 3, c);
 }
 
+// Rounded box filled with c (corner radius r)
+static int s_isqrt(int v) {int r = 0; while ((r + 1) * (r + 1) <= v) r++; return r;}
+static void s_rfill(int x, int y, int w, int h, int r, pixel_t c) {
+  if (r * 2 > h) r = h / 2;
+  if (r * 2 > w) r = w / 2;
+  int y0 = y < band_y0 ? band_y0 : y, y1 = y + h > band_y1 ? band_y1 : y + h;
+  for (int yy = y0; yy < y1; yy++) {
+    int d = yy - y < r ? r - (yy - y) : yy - (y + h - 1 - r);   // distance into the corner
+    int in = d > 0 ? r - s_isqrt(r * r - d * d) : 0;
+    s_fill(x + in, yy, w - 2 * in, 1, c);
+  }
+}
+// Card: rounded box, fill f, border b of thickness t (t = 0: no border)
+static void s_card(int x, int y, int w, int h, int r, pixel_t f, pixel_t b, int t) {
+  if (t) {s_rfill(x, y, w, h, r, b); s_rfill(x + t, y + t, w - 2 * t, h - 2 * t, r > t ? r - t : 0, f);}
+  else s_rfill(x, y, w, h, r, f);
+}
+
+// Ring with center (cx, cy) and radius r, drawn as 64 segments
+static void s_ring(int cx, int cy, int r, int t, pixel_t c) {
+  const float cs = 0.99518473f, sn = 0.09801714f;      // 2 pi / 64
+  float x = r, y = 0;
+  int px = cx + r, py = cy;
+  for (int i = 0; i < 64; i++) {
+    float nx = x * cs - y * sn; y = x * sn + y * cs; x = nx;
+    int sx = cx + (int)x, sy = cy + (int)y;
+    s_line(px, py, sx, sy, t, c);
+    px = sx; py = sy;
+  }
+}
+
 //------------------------------------------------------------------------------
 // Text: system font scaled with independent x / y factors (tall LCD look)
 //------------------------------------------------------------------------------
@@ -208,6 +255,11 @@ static int s_char(uint8_t ch, int x, int y, int sx, int sy, pixel_t c) {
         s_fill(x, y + h / 3 - t / 2, gw, t, c);
         s_fill(x + gw / 2 - t / 2, y + h / 8, t, h * 3 / 8, c);
         s_fill(x, y + h * 3 / 4, gw, t, c);
+        break;
+      case 6: s_fill(x + gw / 2 - t, y + h / 2 - t, 2 * t, 2 * t, c); break;     // middle dot
+      case 7:                                                                     // check mark
+        s_line(x, y + h / 2, x + gw / 3, y + h - 2 * t, t + 1, c);
+        s_line(x + gw / 3, y + h - 2 * t, x + gw - 1, y + h / 5, t + 1, c);
         break;
       case 3: s_triangle(x, y + h / 6, gw - sx, h * 2 / 3, false, c); break;
       case 4: s_triangle(x, y + h / 6, gw - sx, h * 2 / 3, true,  c); break;
@@ -275,10 +327,9 @@ static void splash_draw(void);
 static const char *s_message;            // popup message, cleared by any key
 
 static void s_draw_popup(void) {
-  int h = SC(70), y = SH / 2 - h / 2;
-  s_fill(SC(10), y, SW - SC(20), h, C_BG);
-  s_rect(SC(10), y, SW - SC(20), h, 3, C_FG);
-  s_text_fit(SW / 2, y + (h - s_text_h(T_MED)) / 2, s_message, T_MED, SW - SC(30), C_FG);
+  int h = SC(56), y = SH / 2 - h / 2;
+  s_card(SC(12), y, SW - SC(24), h, SC(8), C_CARD, C_FG, 2);
+  s_text_fit(SW / 2, y + (h - s_text_h(T_SMALL)) / 2, s_message, T_SMALL, SW - SC(36), C_WHITE);
 }
 
 static void s_render(int y0, int y1) {
@@ -325,18 +376,23 @@ static void s_z(float re, float im, float *r, float *x) {
   *x = z0 * 2.0f * im / d;
 }
 
-// SWR scale: 1.0 1.2 1.5 3 5 10, equal distance like on the Stick
-static const float swr_grid[] = {1.0f, 1.2f, 1.5f, 3.0f, 5.0f, 10.0f};
+// SWR scale: linear 1.0 .. 3.0 (above 3 at the top), grid at 1.5, 2.0 and 3.0
+static const float swr_grid[] = {1.5f, 2.0f, 3.0f};
 #define SWR_GRID_N (sizeof(swr_grid) / sizeof(swr_grid[0]))
-static const char * const swr_grid_txt[] = {"1.0", "1.2", "1.5", "3", "5", "10"};
+static const char * const swr_grid_txt[] = {"1.5", "2.0", "3.0"};
 
 static int s_swr_y(float swr, int top, int bottom) {
-  float seg = (float)(bottom - top) / (SWR_GRID_N - 1);
-  if (swr <= swr_grid[0]) return bottom;
-  for (uint32_t i = 1; i < SWR_GRID_N; i++)
-    if (swr <= swr_grid[i])
-      return bottom - (int)(seg * ((i - 1) + (swr - swr_grid[i-1]) / (swr_grid[i] - swr_grid[i-1])));
-  return top;
+  if (swr <= 1.0f) return bottom;
+  if (swr >= 3.0f) return top;
+  return bottom - (int)((swr - 1.0f) * (bottom - top) / 2.0f);
+}
+
+// Frequency in MHz, trailing zeros removed: "145.08", "7.1"
+static void s_fmt_f(char *buf, int len, freq_t f) {
+  uint32_t khz = (f + 500) / 1000;
+  plot_printf(buf, len, "%u.%03u", khz / 1000, khz % 1000);
+  int n = strlen(buf);
+  while (n > 2 && buf[n - 1] == '0' && buf[n - 2] != '.') buf[--n] = 0;
 }
 
 // Format frequency in MHz with 3 decimals and 'M' suffix: "7.096M"
@@ -473,42 +529,49 @@ static void s_popup(const char *msg);
 static void s_touch_pos(int *x, int *y);
 void stick_touch_cal(void);
 
-// Bottom bar and the usable height above it
-#define BB_H           SC(42)
+// Bottom bar and the usable height above it, header on top
+#define BB_H           SC(40)
 #define SHB            (SH - BB_H)
+#define HD_H           SC(28)
 
-// Shared layout of chart screens
+// Shared layout of chart screens: header, range line (tap = edit), chart, value card
 #define CH_TITLE_Y     SC(4)
-#define CH_LINE1_Y     SC(50)
-static int16_t s_ch_top = SC(60);                 // chart top, HAM mode moves it down
+#define CH_LINE1_Y     SC(58)                         // content starts here
+static int16_t s_ch_top = SC(66);                     // chart top, HAM moves it down
 #define CH_TOP         s_ch_top
-#define CH_BOTTOM      (SHB - SC(48))
-#define CH_LEFT        SC(40)
-#define CH_RIGHT       (SW - SC(6))
-#define CH_LINE2_Y     (SHB - SC(40))
-#define CH_VALUE_Y     (SHB - SC(36))
+#define CH_BOTTOM      (SHB - SC(58))
+#define CH_LEFT        SC(8)
+#define CH_RIGHT       (SW - SC(8))
+#define CH_LINE2_Y     (SHB - SC(40))                 // value card
+#define CH_VALUE_Y     (SHB - SC(32))
 
 // XP bottom bar on every screen: BACK | main action | MORE (same place everywhere)
-#define BK_Y           SHB                            // top of the bottom bar
-#define BOT_CX         (SW / 2)                       // value line above the bar
+#define BOT_CX         (SW / 2)
 #define BOT_W          (SW - SC(8))
 static uint8_t s_bar_hi;                              // main action shown as active (HOLD on)
 static const char *s_act_ovr, *s_more_ovr;            // labels set by a draw function (NULL = static)
 static uint8_t s_more_off;                            // right button not usable now
+static uint8_t s_pill_busy;                           // calibration running: "CAL ..."
 
-static void s_bar_btn(int i, const char *t, bool hi) {
-  int w = SW / 3, x = i * w + SC(2), y = SHB + SC(2), bw = w - SC(4), bh = BB_H - SC(4);
-  if (t == NULL) {s_rect(x, y, bw, bh, 1, C_GRID); return;}       // not used here
-  if (hi) s_fill(x, y, bw, bh, i == 1 ? C_WHITE : C_FG);
-  else if (i == 1) s_fill(x, y, bw, bh, C_FG);
-  else s_rect(x, y, bw, bh, 2, C_FG);
-  s_text_fit(x + bw / 2, y + (bh - s_text_h(T_SMALL)) / 2, t, T_SMALL, bw - SC(4), (hi || i == 1) ? C_BG : C_FG);
+enum {BT_OUTLINE = 0, BT_PRIMARY, BT_ACTIVE, BT_OFF};
+static void s_bar_btn(int i, const char *t, int st) {
+  int g = SC(5), m = SC(6), bw = (SW - 2 * m - 2 * g) / 3;
+  int x = m + i * (bw + g), y = SHB + SC(1), bh = BB_H - SC(7), r = SC(6);
+  pixel_t tc;
+  switch (st) {
+    case BT_PRIMARY: s_rfill(x, y, bw, bh, r, C_FG);              tc = C_BG;  break;
+    case BT_ACTIVE:  s_rfill(x, y, bw, bh, r, C_WHITE);           tc = C_BG;  break;
+    case BT_OFF:     s_card(x, y, bw, bh, r, C_DIM, C_GRID, 2);   tc = C_SEL; break;
+    default:         s_card(x, y, bw, bh, r, C_CARD, C_FG, 2);    tc = C_FG;  break;
+  }
+  if (t) s_text_fit(x + bw / 2, y + (bh - s_text_h(T_SMALL)) / 2, t, T_SMALL, bw - SC(8), tc);
 }
 
 static void s_draw_back(void) {
-  s_bar_btn(0, s_scr == &s_scr_menu ? NULL : "BACK", false);
-  s_bar_btn(1, s_act_ovr ? s_act_ovr : s_scr->act, s_bar_hi);
-  s_bar_btn(2, s_more_off ? NULL : s_more_ovr ? s_more_ovr : s_scr->more, false);
+  const char *more = s_more_ovr ? s_more_ovr : s_scr->more;
+  s_bar_btn(0, "BACK", s_scr == &s_scr_menu ? BT_OFF : BT_OUTLINE);
+  s_bar_btn(1, s_act_ovr ? s_act_ovr : s_scr->act, s_bar_hi ? BT_ACTIVE : BT_PRIMARY);
+  s_bar_btn(2, more, s_more_off || !more ? BT_OFF : BT_OUTLINE);
 }
 
 // Calibration state: 0 = no calibration, 1 = sweep inside the calibrated range, 2 = outside
@@ -517,17 +580,42 @@ static int s_cal_state(void) {
   return get_sweep_frequency(ST_START) + 1 >= cal_frequency0 && get_sweep_frequency(ST_STOP) <= cal_frequency1 + 1 ? 1 : 2;
 }
 
-// Small warning in the top left corner when the measurement is not calibrated
-static bool s_cal_tag(void) {
-  int c = s_cal_state();
-  if (c == 1) return false;
-  s_text(SC(2), SC(2), c ? "CAL?" : "NOCAL", 1, 2, C_LOW);
-  return true;
+// Calibration pill, right aligned at rx: green CAL ok, yellow outside / running, red none
+static int s_cal_pill(int rx) {
+  static const char * const txt[] = {"NO CAL", "CAL " G_CHECK, "CAL ?", "CAL ..."};
+  int st = s_pill_busy ? 3 : s_cal_state();
+  pixel_t bg = st == 1 ? C_OK : st == 0 ? C_LOW : C_WARN;
+  int w = s_text_w(txt[st], 1, 1) + SC(12), h = SC(17), x = rx - w;
+  s_rfill(x, SC(5), w, h, SC(4), bg);
+  s_text(x + SC(6), SC(5) + (h - s_text_h(1, 1)) / 2, txt[st], 1, 1, st == 0 ? C_WHITE : C_BG);
+  return x;
 }
 
-static void s_title(const char *t) {
-  int pad = s_cal_tag() ? SC(70) : SC(8);
-  s_text_fit(SW / 2, CH_TITLE_Y, t, T_BIG, SW - pad, C_FG);
+static void s_hdr_title(char *buf, int len, const char *extra);
+// Header: "GROUP · NAME [· extra]" in the accent color, calibration pill on the right
+static void s_title(const char *extra) {
+  char t[40];
+  s_hdr_title(t, sizeof t, extra);
+  int px = s_cal_pill(SW - SC(8));
+  int sx = 2;
+  while (sx > 1 && s_text_w(t, sx, 2) > px - SC(14)) sx--;
+  s_text(SC(8), SC(4), t, sx, 2, C_FG);
+  s_fill(0, HD_H - 2, SW, 2, C_GRID);
+}
+
+// Tappable value under the header (frequency, range): accent color, dashed underline
+static void s_range_line(const char *t) {
+  int w = s_text_w(t, T_SMALL), x = SW / 2 - w / 2, y = HD_H + SC(5);
+  s_text(x, y, t, T_SMALL, C_FG);
+  for (int k = 0; k < w; k += SC(6)) s_fill(x + k, y + s_text_h(T_SMALL) + SC(2), SC(4), 2, C_FG);
+}
+
+// Value card: label left, value right (or centered without label)
+static void s_value_card(int x, int y, int w, int h, const char *label, const char *value, pixel_t vc) {
+  s_card(x, y, w, h, SC(6), C_CARD, 0, 0);
+  if (!label) {s_text_fit(x + w / 2, y + (h - s_text_h(T_SMALL)) / 2, value, T_SMALL, w - SC(10), vc); return;}
+  s_text(x + SC(6), y + SC(4), label, 1, 1, C_SUB);
+  s_text_rfit(x + w - SC(6), y + h - s_text_h(T_SMALL) - SC(3), value, T_SMALL, w - SC(12), vc);
 }
 
 // Default touch zones: left third = -, right third = +, middle = OK, top = OK long
@@ -568,18 +656,27 @@ static void s_chart_grid(int n, const char *fmt) {
     for (uint32_t i = 0; i < SWR_GRID_N; i++) {
       int y = s_swr_y(swr_grid[i], CH_TOP, CH_BOTTOM);
       s_fill(CH_LEFT, y, w, 1, C_GRID);
-      s_text_r(CH_LEFT - SC(3), y - s_text_h(T_SMALL) / 2, swr_grid_txt[i], T_SMALL, C_WHITE);
+      s_text_r(CH_RIGHT - SC(2), y + SC(2), swr_grid_txt[i], 1, 1, C_SUB);
     }
   } else {
-    for (int i = 0; i <= n; i++) {
+    for (int i = 1; i <= n; i++) {
       float v = ch_lo + (ch_hi - ch_lo) * i / n;
       int y = s_ymap(v);
       s_fill(CH_LEFT, y, w, 1, C_GRID);
       plot_printf(buf, sizeof buf, fmt, v);
-      s_text_fit(CH_LEFT / 2, y - s_text_h(T_SMALL) / 2, buf, T_SMALL, CH_LEFT - 2, C_WHITE);
+      s_text_r(CH_RIGHT - SC(2), y + SC(2), buf, 1, 1, C_SUB);
     }
   }
-  for (int i = 1; i < 4; i++) s_fill(CH_LEFT + w * i / 4, CH_TOP, 1, CH_BOTTOM - CH_TOP, C_GRID);
+  s_fill(CH_LEFT, CH_BOTTOM, w, 2, C_SEL);
+}
+
+// Frequency labels below the chart: start, center, stop
+static void s_chart_xlabels(void) {
+  char b[12];
+  int y = CH_BOTTOM + SC(4);
+  s_fmt_f(b, sizeof b, get_sweep_frequency(ST_START)); s_text(CH_LEFT, y, b, 1, 1, C_SUB);
+  s_fmt_f(b, sizeof b, (get_sweep_frequency(ST_START) + get_sweep_frequency(ST_STOP)) / 2); s_text_c(SW / 2, y, b, 1, 1, C_WHITE);
+  s_fmt_f(b, sizeof b, get_sweep_frequency(ST_STOP));  s_text_r(CH_RIGHT, y, b, 1, 1, C_SUB);
 }
 
 // Shade frequencies outside [lo, hi]
@@ -603,7 +700,7 @@ static void s_trace(s_val_t val, pixel_t c) {
   int px = 0, py = 0;
   for (int i = 0; i < sweep_points; i++) {
     int x = s_xmap(i), y = s_ymap(val(i));
-    if (i) s_line(px, py, x, y, SC(3), c);
+    if (i) s_line(px, py, x, y, SC(2) + 1, c);
     px = x; py = y;
   }
 }
@@ -612,12 +709,11 @@ static void s_set_swr_axis(void) {ch_lin = false;}
 static void s_set_lin_axis(float lo, float hi) {ch_lin = true; ch_lo = lo; ch_hi = hi;}
 
 static void s_draw_chart_frame(const char *title, const char *value) {
-  s_ch_top = SC(60);
+  s_ch_top = SC(66);
   s_more_ovr = s_loop ? "STOP" : NULL;
-  s_title(title);
-  s_fill(0, CH_LINE1_Y, SW, 2, C_WHITE);
-  s_fill(0, CH_LINE2_Y, SW, 2, C_WHITE);
-  s_text_fit(BOT_CX, CH_VALUE_Y, value, T_MED, BOT_W, C_FG);
+  s_title(NULL);
+  s_range_line(title);
+  s_value_card(SC(6), CH_LINE2_Y, SW - SC(12), SC(34), NULL, value, C_WHITE);
 }
 
 //------------------------------------------------------------------------------
@@ -656,10 +752,22 @@ static const g_item_t g_items[G_COUNT][G_ITEMS] = {
 static const uint8_t g_count[G_COUNT] = {5, 5, 3, 3, 4};
 static uint8_t s_grp, s_item;                    // focused group (main menu), item (group list)
 
-#define MN_STATUS_H    SC(26)
-#define MN_TILE_TOP    (MN_STATUS_H + SC(2))
-#define MN_TILE_BOT    (SHB - SC(2))
-#define MN_ROW_H       ((MN_TILE_BOT - MN_TILE_TOP) / 3)
+#define MN_TILE_TOP    (HD_H + SC(6))
+#define MN_TILE_BOT    (SHB - SC(4))
+#define MN_GAP         SC(6)
+#define MN_ROW_H       ((MN_TILE_BOT - MN_TILE_TOP - 2 * MN_GAP) * 20 / 63)   // rows 1.15 : 1 : 1
+#define MN_ROW0_H      (MN_TILE_BOT - MN_TILE_TOP - 2 * MN_GAP - 2 * MN_ROW_H)
+
+// Header text of the current screen: "GROUP · NAME [· extra]"
+static void s_hdr_title(char *buf, int len, const char *extra) {
+  const char *g = NULL, *n = NULL;
+  for (int i = 0; i < G_COUNT && !g; i++)
+    for (int k = 0; k < g_count[i]; k++)
+      if (g_items[i][k].scr == s_scr) {g = g_name[i]; n = g_items[i][k].name; break;}
+  if (g) plot_printf(buf, len, extra ? "%s " G_DOT " %s " G_DOT " %s" : "%s " G_DOT " %s", g, n, extra);
+  else   plot_printf(buf, len, "%s", extra ? extra : "");
+  for (char *p = buf; *p; p++) if (*p >= 'a' && *p <= 'z') *p -= 32;
+}
 
 // Favorite = start screen after power on, stored in config._reserved[0]:
 // 0 = main menu, 0xC0 | (group * 8 + item). CLASSIC values (0x80 | n) are ignored.
@@ -692,56 +800,103 @@ static void s_fav_toggle(void) {
   s_message = msg;
 }
 
-static void s_draw_battery(void) {
+static void s_draw_battery(int rx) {
   int16_t vbat = adc_vbat_read();
-  int x = SW - SC(46), y = SC(4), w = SC(36), h = SC(18);
-  pixel_t c = vbat < 3300 ? C_LOW : C_FG;
+  int w = SC(22), h = SC(11), x = rx - w - SC(3), y = SC(8);
+  pixel_t c = vbat < 3300 ? C_LOW : C_SUB;
+  int pct = (vbat - 3200) * 100 / (4100 - 3200);
+  if (pct < 0) pct = 0; else if (pct > 100) pct = 100;
   s_rect(x, y, w, h, 2, c);
   s_fill(x + w, y + h / 4, SC(3), h / 2, c);
-  int lvl = (vbat - 3200) * (w - 6) / (4100 - 3200);
-  if (lvl < 0) lvl = 0; else if (lvl > w - 6) lvl = w - 6;
-  s_fill(x + 3, y + 3, lvl, h - 6, c);
+  s_fill(x + 3, y + 3, pct * (w - 6) / 100, h - 6, c);
+  char b[8];
+  plot_printf(b, sizeof b, "%d%%", pct);
+  s_text_r(x - SC(5), SC(8), b, 1, 1, c);
 }
 
 // Tile of the main menu: 0 = ANTENNA (full width), 1..4 = 2 x 2
-static void s_tile_rect(int i, int *x, int *y, int *w) {
-  if (i == 0) {*x = 0; *y = MN_TILE_TOP; *w = SW; return;}
-  *x = (i - 1) & 1 ? SW / 2 : 0;
-  *y = MN_TILE_TOP + (1 + (i - 1) / 2) * MN_ROW_H;
-  *w = SW / 2;
+static void s_tile_rect(int i, int *x, int *y, int *w, int *h) {
+  int m = SC(8);
+  if (i == 0) {*x = m; *y = MN_TILE_TOP; *w = SW - 2 * m; *h = MN_ROW0_H; return;}
+  *w = (SW - 2 * m - MN_GAP) / 2;
+  *h = MN_ROW_H;
+  *x = (i - 1) & 1 ? SW - m - *w : m;
+  *y = MN_TILE_TOP + MN_ROW0_H + MN_GAP + ((i - 1) / 2) * (MN_ROW_H + MN_GAP);
 }
 
 static int s_tile_hit(int x, int y) {
-  int r = (y - MN_TILE_TOP) / MN_ROW_H;
-  if (r <= 0) return 0;
-  return 1 + (r > 2 ? 2 : r - 1) * 2 + (x >= SW / 2);
+  if (y < MN_TILE_TOP + MN_ROW0_H + MN_GAP / 2) return 0;
+  int r = (y - MN_TILE_TOP - MN_ROW0_H - MN_GAP) / (MN_ROW_H + MN_GAP);
+  return 1 + (r > 1 ? 1 : r) * 2 + (x >= SW / 2);
+}
+
+// Line icons of the tasks (24 x 24 design, top left at x, y, size s)
+static void s_icon(int i, int x, int y, int s, pixel_t c) {
+  #define IX(v) (x + (v) * s / 24)
+  #define IY(v) (y + (v) * s / 24)
+  int t = s >= SC(30) ? SC(3) : SC(2);
+  switch (i) {
+    case G_ANT:                                          // antenna with waves
+      s_line(IX(12), IY(23), IX(12), IY(9), t, c);
+      s_line(IX(12), IY(9), IX(6), IY(2), t, c);  s_line(IX(12), IY(9), IX(18), IY(2), t, c);
+      s_line(IX(12), IY(9), IX(9), IY(2), t, c);  s_line(IX(12), IY(9), IX(15), IY(2), t, c);
+      s_line(IX(4), IY(8), IX(3), IY(12), t, c);  s_line(IX(3), IY(12), IX(4), IY(16), t, c);
+      s_line(IX(20), IY(8), IX(21), IY(12), t, c); s_line(IX(21), IY(12), IX(20), IY(16), t, c);
+      break;
+    case G_CABLE: {                                      // cable arc with two plugs
+      static const int8_t p[] = {3,18, 5,11, 8,7, 12,6, 16,7, 19,11, 21,18};
+      for (int k = 0; k < 6; k++) s_line(IX(p[2*k]), IY(p[2*k+1]), IX(p[2*k+2]), IY(p[2*k+3]), t, c);
+      s_fill(IX(1), IY(17), IX(5) - IX(1), IY(21) - IY(17), c);
+      s_fill(IX(19), IY(17), IX(23) - IX(19), IY(21) - IY(17), c);
+      break;
+    }
+    case G_PARTS: {                                      // resistor zigzag
+      static const int8_t p[] = {1,12, 6,12, 8,7, 11,17, 14,7, 17,17, 19,12, 23,12};
+      for (int k = 0; k < 7; k++) s_line(IX(p[2*k]), IY(p[2*k+1]), IX(p[2*k+2]), IY(p[2*k+3]), t, c);
+      break;
+    }
+    case G_EXPERT:                                       // Smith chart
+      s_ring(IX(12), IY(12), s * 9 / 24, t, c);
+      s_ring(IX(16), IY(12), s * 5 / 24, t, c);
+      s_fill(IX(3), IY(12) - t / 2, IX(21) - IX(3), t, c);
+      break;
+    default:                                             // gear
+      s_ring(IX(12), IY(12), s * 4 / 24, t, c);
+      for (int k = 0; k < 8; k++) {
+        static const int8_t d[8][2] = {{0,-1},{1,-1},{1,0},{1,1},{0,1},{-1,1},{-1,0},{-1,-1}};
+        int a = d[k][0] && d[k][1] ? 5 : 7, b = d[k][0] && d[k][1] ? 7 : 10;
+        s_line(IX(12 + d[k][0] * a), IY(12 + d[k][1] * a), IX(12 + d[k][0] * b), IY(12 + d[k][1] * b), t, c);
+      }
+      break;
+  }
+  #undef IX
+  #undef IY
 }
 
 static void s_menu_draw(void) {
-  // status line: name, calibration, battery
-  int xe = s_text(SC(4), SC(4), "EasyVNA", T_SMALL, C_FG);
-  s_text(xe + SC(5), SC(4), "XP", T_SMALL, C_WHITE);
-  if (cal_status & CALSTAT_APPLY) {
-    s_fill(SC(130), SC(3), SC(52), SC(20), C_OK);
-    s_text_c(SC(156), SC(4), "CAL", T_SMALL, C_BG);
-  } else
-    s_text(SC(126), SC(4), "NOCAL", T_SMALL, C_LOW);
-  s_draw_battery();
-  s_fill(0, MN_STATUS_H - 2, SW, 2, C_FG);
+  // header: name, calibration, battery
+  int xe = s_text(SC(8), SC(4), "EasyVNA", T_SMALL, C_FG);
+  s_text(xe + SC(4), SC(10), "XP", 1, 1, C_SUB);
+  s_draw_battery(SW - SC(6));
+  s_cal_pill(SW - SC(66));
+  s_fill(0, HD_H - 2, SW, 2, C_GRID);
   int fav = s_fav();
   for (int i = 0; i < G_COUNT; i++) {
-    int x, y, w, h = MN_ROW_H;
-    s_tile_rect(i, &x, &y, &w);
-    if (i == s_grp) {
-      s_fill(x + 3, y + 3, w - 6, h - 6, C_SEL);
-      s_rect(x + 3, y + 3, w - 6, h - 6, 2, C_WHITE);
-    } else
-      s_rect(x + 3, y + 3, w - 6, h - 6, 1, C_GRID);
-    int ny = y + h / 2 - s_text_h(T_MED) + SC(4);
-    if (i == 0) s_text_fit(x + w / 2, y + h / 2 - s_text_h(T_BIG) + SC(10), g_name[i], T_BIG, w - SC(16), C_FG);
-    else        s_text_fit(x + w / 2, ny, g_name[i], T_MED, w - SC(12), C_FG);
-    s_text_fit(x + w / 2, y + h / 2 + SC(14), g_sub[i], 1, 2, w - SC(10), C_WHITE);
-    if (fav >= 0 && (fav >> 3) == i) mu_star(x + w - SC(16), y + SC(16), SC(8), true, C_FG);
+    int x, y, w, h;
+    s_tile_rect(i, &x, &y, &w, &h);
+    if (i == s_grp) s_card(x, y, w, h, SC(8), C_CARD, C_WHITE, 2);
+    else            s_card(x, y, w, h, SC(8), C_CARD, C_GRID, 1);
+    if (i == 0) {                                        // big tile: icon left, name and sub text
+      int is = SC(34);
+      s_icon(i, x + SC(12), y + (h - is) / 2, is, C_FG);
+      s_text(x + SC(56), y + h / 2 - s_text_h(T_SMALL) - SC(1), g_name[i], T_SMALL, C_FG);
+      s_text(x + SC(56), y + h / 2 + SC(5), g_sub[i], 1, 1, C_SUB);
+    } else {                                             // small tile: icon top left, text bottom left
+      s_icon(i, x + SC(9), y + SC(8), SC(20), C_FG);
+      s_text(x + SC(9), y + h - SC(38), g_name[i], T_SMALL, C_FG);
+      s_text(x + SC(9), y + h - SC(15), g_sub[i], 1, 1, C_SUB);
+    }
+    if (fav >= 0 && (fav >> 3) == i) mu_star(x + w - SC(12), y + SC(12), SC(6), true, C_WARN);
   }
 }
 
@@ -770,26 +925,24 @@ static void s_menu_enter(void) {s_sweep_stop();}
 
 static const s_screen_t s_scr_menu = {s_menu_enter, s_menu_draw, s_menu_key, s_menu_tap, NULL, 0, "OK", "ROTATE"};
 
-// Group list: the measurements of one task
-#define GR_TOP         (CH_LINE1_Y + SC(6))
+// Group list: the measurements of one task, one card per row
+#define GR_TOP         (HD_H + SC(8))
+#define GR_GAP         SC(5)
 #define GR_ROW_H       ((SHB - SC(4) - GR_TOP) / G_ITEMS)
 
 static void s_grp_draw(void) {
-  s_title(g_name[s_grp]);
-  s_fill(0, CH_LINE1_Y, SW, 2, C_WHITE);
+  char t[12];
+  plot_printf(t, sizeof t, "%s", g_name[s_grp]);
+  s_title(t);
   int fav = s_fav();
   for (int i = 0; i < g_count[s_grp]; i++) {
-    int y = GR_TOP + i * GR_ROW_H;
-    if (i == s_item) {
-      s_fill(2, y + 1, SW - 4, GR_ROW_H - 3, C_SEL);
-      s_rect(2, y + 1, SW - 4, GR_ROW_H - 3, 2, C_WHITE);
-    } else if (i) s_fill(SC(6), y, SW - SC(12), 1, C_GRID);
-    int ty = y + (GR_ROW_H - s_text_h(T_MED)) / 2;
-    int xe = s_text(SC(8), ty, g_items[s_grp][i].name, T_MED, C_FG);
+    int y = GR_TOP + i * GR_ROW_H, h = GR_ROW_H - GR_GAP, x = SC(8), w = SW - SC(16);
+    s_card(x, y, w, h, SC(7), C_CARD, i == s_item ? C_WHITE : C_GRID, i == s_item ? 2 : 1);
+    int xe = s_text(x + SC(10), y + (h - s_text_h(T_SMALL)) / 2, g_items[s_grp][i].name, T_SMALL, C_FG);
     bool star = fav == s_grp * 8 + i;
-    if (star) mu_star(SW - SC(16), y + GR_ROW_H / 2, SC(8), true, C_FG);
-    s_text_rfit(SW - (star ? SC(30) : SC(8)), y + (GR_ROW_H - s_text_h(1, 2)) / 2,
-                g_items[s_grp][i].info, 1, 2, SW - (star ? SC(30) : SC(8)) - xe - SC(8), C_WHITE);
+    if (star) mu_star(x + w - SC(14), y + h / 2, SC(6), true, C_WARN);
+    int rx = x + w - (star ? SC(26) : SC(10));
+    s_text_rfit(rx, y + (h - s_text_h(1, 1)) / 2, g_items[s_grp][i].info, 1, 1, rx - xe - SC(8), C_SUB);
   }
 }
 
@@ -836,38 +989,47 @@ static void   (*fe_done)(freq_t f);           // NULL on cancel callback target
 static const s_screen_t *fe_return;
 static const char *fe_title;
 
-#define FE_DIG_Y   SC(60)
-#define FE_BAND_Y  SC(134)                     // 4 x 4 band keys below the digits
-#define FE_BAND_H  ((SHB - SC(4) - FE_BAND_Y) / 4)
+#define FE_DIG_Y   (HD_H + SC(12))
+#define FE_BAND_Y  SC(124)                     // 4 x 4 band keys below the digits
+#define FE_BAND_H  ((SHB - SC(2) - FE_BAND_Y) / 4)
 
 static int fe_digit_x(int i, int *w) {
-  // digits + '.' between 4 and 5
+  // digits + '.' between 4 and 5, "MHz" right of them
   int cw = s_char_w('0', T_BIG);
-  int total = FE_DIGITS * cw + cw / 2;
+  int total = FE_DIGITS * cw + cw / 2 + SC(26);
   int x = (SW - total) / 2 + i * cw + (i >= 4 ? cw / 2 : 0);
   if (w) *w = cw;
   return x;
 }
 
 static void fe_draw(void) {
+  static const char * const step[FE_DIGITS] = {"1 GHz", "100 MHz", "10 MHz", "1 MHz", "100 kHz", "10 kHz", "1 kHz"};
+  char buf[32];
   s_title(fe_title);
-  s_fill(0, CH_LINE1_Y, SW, 2, C_WHITE);
+  s_card(SC(8), HD_H + SC(6), SW - SC(16), SC(72), SC(8), C_CARD, 0, 0);
   uint32_t v = fe_khz, div = 1000000;
+  bool lead = true;
   for (int i = 0; i < FE_DIGITS; i++, div /= 10) {
     int w, x = fe_digit_x(i, &w);
-    char d = '0' + (v / div) % 10;
-    if (i == fe_pos) s_fill(x - 1, FE_DIG_Y - 3, w, s_text_h(T_BIG) + 6, C_FG);
-    s_char(d, x, FE_DIG_Y, T_BIG, i == fe_pos ? C_BG : C_FG);
+    int d = (v / div) % 10;
+    if (d || i >= 3) lead = false;
+    if (i == fe_pos) s_rfill(x - 1, FE_DIG_Y - SC(3), w, s_text_h(T_BIG) + SC(5), SC(4), C_FG);
+    s_char('0' + d, x, FE_DIG_Y, T_BIG, i == fe_pos ? C_BG : lead ? C_SEL : C_WHITE);
   }
   int w, x = fe_digit_x(4, &w);
-  s_fill(x - w / 2 + 1, FE_DIG_Y + s_text_h(T_BIG) - SC(4), SC(4), SC(4), C_FG);
-  s_text_c(SW / 2, FE_DIG_Y + s_text_h(T_BIG) + SC(6), "MHz  " G_LARR G_RARR " digit value", 1, 2, C_WHITE);
+  s_fill(x - w / 2 + 1, FE_DIG_Y + s_text_h(T_BIG) - SC(5), SC(4), SC(4), C_WHITE);
+  x = fe_digit_x(FE_DIGITS - 1, &w) + w + SC(4);
+  s_text(x, FE_DIG_Y + s_text_h(T_BIG) - s_text_h(1, 2), "MHz", 1, 2, C_SUB);
+  plot_printf(buf, sizeof buf, "Jog: step %s", step[fe_pos]);
+  s_text_fit(SW / 2, HD_H + SC(60), buf, 1, 1, SW - SC(24), C_SUB);
+  s_text(SC(10), FE_BAND_Y - SC(14), "BANDS " G_DOT " IARU R1", 1, 1, C_SUB);
   // band keys: tap sets the band center
   for (int b = 0; b < S_BANDS_N; b++) {
-    int bx = (b & 3) * SW / 4 + SC(2), by = FE_BAND_Y + (b >> 2) * FE_BAND_H, bw = SW / 4 - SC(4), bh = FE_BAND_H - SC(4);
+    int g = SC(5), bw = (SW - SC(16) - 3 * g) / 4;
+    int bx = SC(8) + (b & 3) * (bw + g), by = FE_BAND_Y + (b >> 2) * FE_BAND_H, bh = FE_BAND_H - SC(5);
     bool in = fe_khz * 1000 >= s_bands[b].start && fe_khz * 1000 <= s_bands[b].stop;
-    if (in) s_fill(bx, by, bw, bh, C_FG); else s_rect(bx, by, bw, bh, 1, C_GRID);
-    s_text_fit(bx + bw / 2, by + (bh - s_text_h(T_SMALL)) / 2, s_bands[b].name, T_SMALL, bw - SC(4), in ? C_BG : C_FG);
+    if (in) s_rfill(bx, by, bw, bh, SC(6), C_FG); else s_card(bx, by, bw, bh, SC(6), C_CARD, C_GRID, 1);
+    s_text_fit(bx + bw / 2, by + (bh - s_text_h(T_SMALL)) / 2, s_bands[b].name, T_SMALL, bw - SC(6), in ? C_BG : C_WHITE);
   }
 }
 
@@ -899,14 +1061,14 @@ static void fe_push(void) {fe_pos = (fe_pos + 1) % FE_DIGITS; s_dirty = 1;}
 
 static uint8_t fe_tap(int x, int y) {
   if (y >= FE_BAND_Y) {                                    // band key
-    int b = ((y - FE_BAND_Y) / FE_BAND_H) * 4 + x * 4 / SW;
+    int b = ((y - FE_BAND_Y) / FE_BAND_H) * 4 + (x < SC(8) ? 0 : (x - SC(8)) * 4 / (SW - SC(16)));
     if (b < S_BANDS_N && s_bands[b].stop <= FREQUENCY_MAX) {
       fe_khz = (s_bands[b].start + s_bands[b].stop) / 2000;
       s_dirty = 1;
     }
     return K_NONE;
   }
-  if (y >= FE_DIG_Y - SC(14) && y < FE_DIG_Y + s_text_h(T_BIG) + SC(14)) {
+  if (y >= FE_DIG_Y - SC(10) && y < FE_DIG_Y + s_text_h(T_BIG) + SC(8)) {
     for (int i = 0; i < FE_DIGITS; i++) {
       int w, dx = fe_digit_x(i, &w);
       if (x >= dx - 2 && x < dx + w + 2) {
@@ -953,95 +1115,121 @@ static void sg_data(void) {
   s_dirty = 1;
 }
 
+// Row card: label small top left, value big right (white)
 static void sg_line(int y, const char *label, const char *value) {
-  s_text(SC(8), y, label, T_MED, C_WHITE);
-  s_text_r(SW - SC(8), y, value, T_BIG, C_FG);
+  int h = SC(52), x = SC(8), w = SW - SC(16);
+  s_card(x, y, w, h, SC(7), C_CARD, 0, 0);
+  s_text(x + SC(8), y + SC(5), label, 1, 1, C_SUB);
+  s_text_rfit(x + w - SC(8), y + h - s_text_h(T_MED) - SC(4), value, T_MED, w - SC(60), C_WHITE);
 }
 
-// Verdict color of an SWR value: good / acceptable / bad
-static pixel_t s_swr_col(float swr) {return swr <= 1.5f ? C_OK : swr <= 2.0f ? C_FG : C_LOW;}
+// Verdict color of an SWR value: good / fair / bad
+static pixel_t s_swr_col(float swr) {return swr <= 1.5f ? C_OK : swr <= 2.0f ? C_WARN : C_LOW;}
 
-// Colored SWR bar 1.0 .. 3.0 (green / orange / red) with a white marker
+// Rounded SWR scale 1.0 .. 3.0+ (green / yellow / red) with a white marker
 static void s_swr_bar(int y, float swr) {
-  int x0 = SC(10), w = SW - SC(20), h = SC(12);
-  s_fill(x0, y, w / 4, h, C_OK);                   // 1.0 .. 1.5
-  s_fill(x0 + w / 4, y, w / 4, h, C_FG);           // 1.5 .. 2.0
-  s_fill(x0 + w / 2, y, w - w / 2, h, C_LOW);      // 2.0 .. 3.0+
-  float p = swr <= 1.0f ? 0.0f : swr <= 2.0f ? (swr - 1.0f) / 2.0f : swr <= 3.0f ? 0.5f + (swr - 2.0f) / 2.0f : 1.0f;
-  int mx = x0 + (int)(p * (w - SC(4)));
-  s_fill(mx - SC(1), y - SC(5), SC(5), h + SC(10), C_WHITE);
-  static const char * const t[] = {"1.0", "1.5", "2.0", "3+"};
-  for (int i = 0; i < 4; i++) {
-    int tx = x0 + i * w / 4 + (i == 3 ? w / 4 : 0);
-    if (i == 0) s_text(tx, y + h + SC(4), t[i], 1, 2, C_WHITE);
-    else if (i == 3) s_text_r(tx, y + h + SC(4), t[i], 1, 2, C_WHITE);
-    else s_text_c(tx, y + h + SC(4), t[i], 1, 2, C_WHITE);
+  int x0 = SC(10), w = SW - SC(20), h = SC(7);
+  s_rfill(x0, y, w, h, h / 2, C_LOW);
+  s_rfill(x0, y, w / 2 + h, h, h / 2, C_WARN);
+  s_rfill(x0, y, w / 4 + h, h, h / 2, C_OK);
+  s_fill(x0 + w / 4, y, w / 4, h, C_WARN);
+  s_fill(x0 + w / 2, y, h, h, C_LOW);
+  float p = swr <= 1.0f ? 0.0f : swr >= 3.0f ? 1.0f : (swr - 1.0f) / 2.0f;
+  int mx = x0 + (int)(p * (w - SC(3)));
+  s_rfill(mx, y - SC(4), SC(3), h + SC(8), SC(1), C_WHITE);
+  static const char * const t[] = {"1.0", "1.5", "2.0", "3.0+"};
+  int ty = y + h + SC(4);
+  s_text(x0, ty, t[0], 1, 1, C_SUB);
+  s_text_c(x0 + w / 4, ty, t[1], 1, 1, C_SUB);
+  s_text_c(x0 + w / 2, ty, t[2], 1, 1, C_SUB);
+  s_text_r(x0 + w, ty, t[3], 1, 1, C_SUB);
+}
+
+// Advice from the reactance at one frequency: X > 0 resonance below (too long)
+static void sg_advice(int y, float r, float x) {
+  int h = SC(42), bx = SC(8), w = SW - SC(16);
+  s_card(bx, y, w, h, SC(7), C_CARD, C_FG, 2);
+  const char *t, *u;
+  int k;
+  if (vna_fabsf(x) < 5.0f || vna_fabsf(x) < 0.1f * r) {t = "Resonant"; u = "X close to 0"; k = 0;}
+  else if (x > 0) {t = "Too long";  u = "X > 0: resonance lower"; k = 1;}
+  else            {t = "Too short"; u = "X < 0: resonance higher"; k = 2;}
+  // icon: arrow into a bar (cut / add) or a check mark
+  int ix = bx + SC(10), iy = y + h / 2, s3 = SC(3);
+  if (k == 0) {s_line(ix, iy, ix + SC(6), iy + SC(6), s3, C_OK); s_line(ix + SC(6), iy + SC(6), ix + SC(18), iy - SC(7), s3, C_OK);}
+  else {
+    int dir = k == 1 ? 1 : -1, xb = k == 1 ? ix + SC(18) : ix;
+    s_fill(xb - SC(1), iy - SC(8), SC(3), SC(17), C_FG);
+    s_line(ix + (k == 1 ? 0 : SC(18)), iy, xb - dir * SC(3), iy, s3, C_FG);
+    s_line(xb - dir * SC(8), iy - SC(5), xb - dir * SC(3), iy, s3, C_FG);
+    s_line(xb - dir * SC(8), iy + SC(5), xb - dir * SC(3), iy, s3, C_FG);
   }
+  s_text(bx + SC(38), y + SC(4), t, T_SMALL, k ? C_WHITE : C_OK);
+  s_text_rfit(bx + w - SC(8), y + h - s_text_h(1, 1) - SC(4), u, 1, 1, w - SC(46), C_SUB);
 }
 
 static void sg_draw(void) {
   char buf[24], buf2[24];
   uint32_t khz = (sg_freq + 500) / 1000;
-  s_cal_tag();
-  plot_printf(buf, sizeof buf, "%u.%03u", khz / 1000, khz % 1000);
-  s_text_fit(SW / 2 - SC(8), CH_TITLE_Y, buf, T_BIG, SW - SC(76), C_FG);
-  s_text_r(SW - SC(4), CH_TITLE_Y + s_text_h(T_BIG) - s_text_h(T_SMALL), "M", T_SMALL, C_FG);
+  s_title(NULL);
+  plot_printf(buf, sizeof buf, "%u.%03u MHz", khz / 1000, khz % 1000);
+  s_range_line(buf);
   bool run = sweep_mode & SWEEP_ENABLE;
-  if (run) s_fill(SW - SC(12), SC(6), SC(8), SC(8), (chVTGetSystemTimeX() >> 9) & 1 ? C_FG : C_BG);
+  if (run && ((chVTGetSystemTimeX() >> 9) & 1)) s_rfill(SW - SC(16), HD_H + SC(12), SC(8), SC(8), SC(4), C_FG);
   s_act_ovr = run ? "STOP" : "RUN";
-  s_fill(0, CH_LINE1_Y, SW, 2, C_WHITE);
   // page dots
   for (int i = 0; i < 5; i++)
-    s_fill(SW / 2 - SC(34) + i * SC(14), CH_LINE1_Y + SC(6), SC(8), SC(6), i == sg_page ? C_FG : C_GRID);
-  if (!sg_valid) {s_text_c(SW / 2, SHB / 2 - SC(20), "...", T_BIG, C_FG); return;}
+    s_rfill(SW / 2 - SC(30) + i * SC(12), HD_H + SC(32), i == sg_page ? SC(10) : SC(6), SC(4), SC(2), i == sg_page ? C_FG : C_SEL);
+  if (!sg_valid) {s_text_c(SW / 2, SHB / 2 - SC(10), "...", T_BIG, C_FG); return;}
 
   float r, x, w = 2.0f * VNA_PI * sg_freq;
   s_z(sg_re, sg_im, &r, &x);
   float z = vna_sqrtf(r * r + x * x);
   float rp = (r * r + x * x) / (r > 1e-6f ? r : 1e-6f);
   float xp = (r * r + x * x) / (vna_fabsf(x) > 1e-6f ? x : 1e-6f);
-  int y = SC(70), dy = SC(64);
+  int y = SC(72), dy = SC(58);
   switch (sg_page) {
     case 0: {
       float swr = s_swr(sg_re, sg_im);
-      pixel_t c = s_swr_col(swr);
-      s_text_c(SW / 2, SC(64), swr <= 1.5f ? "SWR  good" : swr <= 2.0f ? "SWR  fair" : "SWR  high", T_SMALL, C_WHITE);
+      s_text_c(SW / 2, SC(70), "SWR", 1, 1, C_SUB);
       s_fmt_swr(buf, sizeof buf, swr);
-      s_text_fit(SW / 2, SC(90), buf, T_HUGE, SW - 8, c);
-      s_swr_bar(SC(176), swr);
+      s_text_fit(SW / 2, SC(84), buf, 4, 5, SW - SC(16), s_swr_col(swr));
+      s_swr_bar(SC(146), swr);
+      sg_advice(SC(176), r, x);
       float g = s_gamma_abs(sg_re, sg_im);
-      plot_printf(buf, sizeof buf, "%.1f", g > 1e-6f ? -vna_log10f_x_10(g * g) : 99.9f);
-      plot_printf(buf2, sizeof buf2, "%.0f%+.0fj", r, x);
-      s_text(SC(8), SC(222), "RL", T_SMALL, C_WHITE);
-      s_text_r(SW / 2 - SC(6), SC(218), buf, T_MED, C_FG);
-      s_text(SW / 2 + SC(4), SC(222), "Z", T_SMALL, C_WHITE);
-      s_text_rfit(SW - SC(6), SC(218), buf2, T_MED, SW / 2 - SC(30), C_FG);
+      int cw = (SW - SC(16) - 2 * SC(5)) / 3, cy = SC(224), ch = SC(50);
+      plot_printf(buf, sizeof buf, "%.1f", r);
+      s_value_card(SC(8), cy, cw, ch, "R " S_OHM, buf, C_WHITE);
+      plot_printf(buf, sizeof buf, "%+.1f", x);
+      s_value_card(SC(8) + cw + SC(5), cy, cw, ch, "X " S_OHM, buf, C_WHITE);
+      plot_printf(buf2, sizeof buf2, "%.1f", g > 1e-6f ? -vna_log10f_x_10(g * g) : 99.9f);
+      s_value_card(SC(8) + 2 * (cw + SC(5)), cy, cw, ch, "RL dB", buf2, C_WHITE);
       break;
     }
     case 1:
-      plot_printf(buf, sizeof buf, "%.1f", z);   sg_line(y,          "|Z|", buf);
-      plot_printf(buf, sizeof buf, "%.1f", r);   sg_line(y + dy,     "R",   buf);
-      plot_printf(buf, sizeof buf, "%+.1f", x);  sg_line(y + 2 * dy, "X",   buf);
-      s_text_c(SW / 2, y + 3 * dy - SC(10), "series " S_OHM, T_SMALL, C_WHITE);
+      plot_printf(buf, sizeof buf, "%.1f", z);   sg_line(y,          "|Z| " S_OHM, buf);
+      plot_printf(buf, sizeof buf, "%.1f", r);   sg_line(y + dy,     "R " S_OHM,   buf);
+      plot_printf(buf, sizeof buf, "%+.1f", x);  sg_line(y + 2 * dy, "X " S_OHM,   buf);
+      s_text_c(SW / 2, y + 3 * dy, "series", 1, 1, C_SUB);
       break;
     case 2:
-      plot_printf(buf, sizeof buf, "%.1f", z);                    sg_line(y,          "|Z|", buf);
-      plot_printf(buf, sizeof buf, "%F" S_HENRY, x / w);            sg_line(y + dy,     "L",   buf);
+      plot_printf(buf, sizeof buf, "%.1f", z);                    sg_line(y,          "|Z| " S_OHM, buf);
+      plot_printf(buf, sizeof buf, "%F" S_HENRY, x / w);            sg_line(y + dy,     "L", buf);
       plot_printf(buf2, sizeof buf2, "%F" S_FARAD, -1.0f / (w * (vna_fabsf(x) > 1e-6f ? x : 1e-6f)));
       sg_line(y + 2 * dy, "C", buf2);
-      s_text_c(SW / 2, y + 3 * dy - SC(10), "series", T_SMALL, C_WHITE);
+      s_text_c(SW / 2, y + 3 * dy, "series", 1, 1, C_SUB);
       break;
     case 3:
       plot_printf(buf, sizeof buf, "%.3f", s_gamma_abs(sg_re, sg_im)); sg_line(y, "|G|", buf);
-      plot_printf(buf, sizeof buf, "%.1f", rp);  sg_line(y + dy,     "Rp", buf);
-      plot_printf(buf, sizeof buf, "%+.1f", xp); sg_line(y + 2 * dy, "Xp", buf);
-      s_text_c(SW / 2, y + 3 * dy - SC(10), "parallel " S_OHM, T_SMALL, C_WHITE);
+      plot_printf(buf, sizeof buf, "%.1f", rp);  sg_line(y + dy,     "Rp " S_OHM, buf);
+      plot_printf(buf, sizeof buf, "%+.1f", xp); sg_line(y + 2 * dy, "Xp " S_OHM, buf);
+      s_text_c(SW / 2, y + 3 * dy, "parallel", 1, 1, C_SUB);
       break;
     case 4:
-      plot_printf(buf, sizeof buf, "%.1f" S_DEGREE, vna_atan2f_deg(sg_im, sg_re)); sg_line(y, "Ph", buf);
+      plot_printf(buf, sizeof buf, "%.1f" S_DEGREE, vna_atan2f_deg(sg_im, sg_re)); sg_line(y, "Phase", buf);
       plot_printf(buf, sizeof buf, "%F" S_HENRY, xp / w);         sg_line(y + dy, "Lp", buf);
       plot_printf(buf2, sizeof buf2, "%F" S_FARAD, -1.0f / (w * xp)); sg_line(y + 2 * dy, "Cp", buf2);
-      s_text_c(SW / 2, y + 3 * dy - SC(10), "parallel", T_SMALL, C_WHITE);
+      s_text_c(SW / 2, y + 3 * dy, "parallel", 1, 1, C_SUB);
       break;
   }
 }
@@ -1063,7 +1251,7 @@ static void sg_key(uint8_t key, uint8_t rep) {
 }
 
 static uint8_t sg_tap(int x, int y) {
-  if (y < CH_LINE1_Y + SC(10)) {s_freq_edit("Frequency", sg_freq, sg_set_freq); return K_NONE;}
+  if (y < HD_H + SC(34)) {s_freq_edit("FREQUENCY", sg_freq, sg_set_freq); return K_NONE;}
   return s_tap_default(x, y);
 }
 
@@ -1095,6 +1283,7 @@ static union {
   uint8_t hold[SWEEP_POINTS_MAX];            // y offset from the chart top per point
 } s_shared;
 static uint8_t ham_hold;                     // number of held points, 0 = no HOLD
+static uint16_t ham_hold_swr, ham_hold_idx;  // minimum of the held curve (SWR * 100)
 
 // Antenna length for the "cut / add" hint, config._reserved[2]:
 // 0 = off, 1..100 = cm, above in 25 cm steps (max 39.75 m)
@@ -1126,61 +1315,99 @@ static void ham_data(void) {
 // Antenna length hint: resonance (minimum SWR) compared with the band.
 // Resonance below the band center: antenna too long, above: too short.
 // Length and resonance frequency are inversely proportional: dL/L = -df/f.
-static void ham_hint(void) {
-  char pct[12];
+static void ham_hint(int y) {
+  char txt[32];
   const char *msg;
   pixel_t c;
   freq_t lo = s_bands[ham_band].start, hi = s_bands[ham_band].stop;
   freq_t fc = (lo + hi) / 2, fr = getFrequency(ham_min_idx), q = (hi - lo) / 4;
   float dev = (float)fr / fc - 1.0f;
   bool edge = ham_min_idx == 0 || ham_min_idx == sweep_points - 1;   // resonance outside the chart
-  pct[0] = 0;
-  if (!edge && fr >= lo + q && fr <= hi - q) {msg = "OK"; c = C_OK;}
+  if (!edge && fr >= lo + q && fr <= hi - q) {msg = "resonance in the band - OK"; c = C_OK;}
   else {
-    if (dev < 0) {msg = "too long, shorten";   c = C_FG;}
-    else         {msg = "too short, lengthen"; c = C_LOW;}
     uint16_t len = s_len_cm();
+    c = C_WARN;
     if (!edge && len) {                      // length known: L_new = L * f_res / f_center
       char l[12];
       s_fmt_len(l, sizeof l, (uint32_t)(len * vna_fabsf(dev) + 0.5f));
-      plot_printf(pct, sizeof pct, "%s %s", dev < 0 ? "cut" : "add", l);
-      msg = dev < 0 ? "too long" : "too short";
-    } else if (!edge) plot_printf(pct, sizeof pct, "by %.1f%%", vna_fabsf(dev) * 100.0f);
+      plot_printf(txt, sizeof txt, dev < 0 ? "too long " G_DOT " cut %s" : "too short " G_DOT " add %s", l);
+    } else if (!edge)
+      plot_printf(txt, sizeof txt, dev < 0 ? "too long " G_DOT " shorten %.1f%%" : "too short " G_DOT " lengthen %.1f%%", vna_fabsf(dev) * 100.0f);
+    else
+      plot_printf(txt, sizeof txt, dev < 0 ? "too long " G_DOT " resonance below" : "too short " G_DOT " resonance above");
+    msg = txt;
   }
-  if (pct[0]) {
-    s_text_fit(SW / 2, CH_LINE1_Y + SC(4), msg, T_SMALL, SW - SC(8), c);
-    s_text_fit(SW / 2, CH_LINE1_Y + SC(4) + s_text_h(T_SMALL) + SC(2), pct, T_SMALL, SW - SC(8), c);
-  } else
-    s_text_fit(SW / 2, CH_LINE1_Y + SC(8), msg, T_MED, SW - SC(8), c);
+  s_text_fit(SW / 2, y, msg, 1, 1, SW - SC(12), c);
+}
+
+// Legend card: sample line + label + value
+static void ham_legend(int x, int y, int w, int h, bool held, const char *label, const char *value) {
+  s_card(x, y, w, h, SC(6), C_CARD, 0, 0);
+  int ly = y + SC(9);
+  if (held) for (int k = 0; k < SC(16); k += SC(6)) s_fill(x + SC(7) + k, ly, SC(4), 2, C_SUB);
+  else s_fill(x + SC(7), ly - 1, SC(16), 3, C_FG);
+  s_text(x + SC(27), y + SC(4), label, 1, 1, C_SUB);
+  s_text_rfit(x + w - SC(6), y + h - s_text_h(1, 2) - SC(1), value, 1, 2, w - SC(12), held ? C_SUB : C_WHITE);
 }
 
 static void ham_draw(void) {
-  char title[20], value[24], f[12];
-  plot_printf(title, sizeof title, "SWR " G_AT " %s", s_bands[ham_band].name);
+  char t[20], v[16], f[12];
+  plot_printf(t, sizeof t, G_LARR " %s " G_RARR, s_bands[ham_band].name);
+  s_title(t);
+  s_ch_top = SC(88);
+  s_bar_hi = ham_hold != 0;
+  s_more_ovr = s_loop ? "STOP" : "RUN";
+  // top row: minimum SWR, its frequency, hint
+  s_text(SC(8), HD_H + SC(14), "MIN SWR", 1, 1, C_SUB);
   if (ham_valid) {
-    s_fmt_swr(value, sizeof value, ham_min_swr);
-    s_fmt_mhz(f, sizeof f, getFrequency(ham_min_idx));
-    plot_printf(value + strlen(value), sizeof value - strlen(value), G_AT "%s", f);
-    memmove(value + 1, value, strlen(value) + 1); value[0] = G_MIN[0];
+    s_fmt_swr(v, sizeof v, ham_min_swr);
+    s_text_c(SW / 2 + SC(4), HD_H + SC(5), v, 3, 3, s_swr_col(ham_min_swr));
+    s_fmt_f(f, sizeof f, getFrequency(ham_min_idx));
+    plot_printf(v, sizeof v, G_AT "%s", f);
+    s_text_r(SW - SC(8), HD_H + SC(9), v, 1, 2, C_WHITE);
+    ham_hint(HD_H + SC(42));
   } else
-    plot_printf(value, sizeof value, s_loop ? "loop..." : "...");
-  s_draw_chart_frame(title, value);
-  s_ch_top = SC(102);                                                              // room for the hint
-  s_triangle(SC(4), CH_TITLE_Y + SC(4), SC(26), SC(34), false, C_WHITE);           // band down
-  s_triangle(SW - SC(30), CH_TITLE_Y + SC(4), SC(26), SC(34), true, C_WHITE);      // band up
-  if (ham_valid) ham_hint();
+    s_text_c(SW / 2, HD_H + SC(9), s_loop ? "measuring..." : "...", 1, 2, C_FG);
+  // chart
   s_set_swr_axis();
   s_chart_band(s_bands[ham_band].start, s_bands[ham_band].stop);
   s_chart_grid(0, NULL);
-  s_bar_hi = ham_hold != 0;
-  s_more_ovr = s_loop ? "STOP" : "RUN";
-  if (ham_hold) {                            // held curve: dashed, behind the live one
-    for (int i = 1; i < ham_hold; i++)
-      if ((i / 3) & 1) s_line(s_xmap(i - 1), CH_TOP + s_shared.hold[i - 1], s_xmap(i), CH_TOP + s_shared.hold[i], SC(2), C_WHITE);
+  freq_t f0 = get_sweep_frequency(ST_START), f1 = get_sweep_frequency(ST_STOP);
+  int cw = CH_RIGHT - CH_LEFT;
+  if (f1 > f0) {                                 // band edges below the chart
+    s_fmt_f(f, sizeof f, s_bands[ham_band].start);
+    s_text_c(CH_LEFT + (int)((uint64_t)(s_bands[ham_band].start - f0) * cw / (f1 - f0)), CH_BOTTOM + SC(4), f, 1, 1, C_WHITE);
+    s_fmt_f(f, sizeof f, s_bands[ham_band].stop);
+    s_text_c(CH_LEFT + (int)((uint64_t)(s_bands[ham_band].stop - f0) * cw / (f1 - f0)), CH_BOTTOM + SC(4), f, 1, 1, C_WHITE);
   }
-  if (!ham_valid) return;
-  s_chart_markers(-1, ham_min_idx);
-  s_trace(s_val_swr, C_FG);
+  if (ham_hold) {                                // held curve: dashed, behind the live one
+    for (int i = 1; i < ham_hold; i++)
+      if ((i / 3) & 1) s_line(s_xmap(i - 1), CH_TOP + s_shared.hold[i - 1], s_xmap(i), CH_TOP + s_shared.hold[i], SC(2), C_SUB);
+  }
+  int cy = CH_LINE2_Y - SC(2), chh = SC(38);
+  if (ham_valid) {
+    s_dashed_vline(s_xmap(ham_min_idx), CH_TOP, CH_BOTTOM, 1, C_MARK);
+    s_trace(s_val_swr, C_FG);
+    int mx = s_xmap(ham_min_idx), my = s_ymap(ham_min_swr);
+    s_rfill(mx - SC(4), my - SC(4), SC(9), SC(9), SC(4), C_MARK);
+  }
+  if (ham_hold) {
+    int w2 = (SW - SC(16) - SC(6)) / 2;
+    s_fmt_swr(v, sizeof v, ham_valid ? ham_min_swr : 0);
+    s_fmt_f(f, sizeof f, ham_valid ? getFrequency(ham_min_idx) : 0);
+    plot_printf(t, sizeof t, "%s " G_AT "%s", v, f);
+    ham_legend(SC(8), cy, w2, chh, false, "NOW", ham_valid ? t : "...");
+    s_fmt_swr(v, sizeof v, ham_hold_swr / 100.0f);
+    s_fmt_f(f, sizeof f, getFrequency(ham_hold_idx));
+    plot_printf(t, sizeof t, "%s " G_AT "%s", v, f);
+    ham_legend(SC(8) + w2 + SC(6), cy, w2, chh, true, "BEFORE", t);
+  } else {
+    char a[12], b[12], r[28];
+    s_fmt_f(a, sizeof a, s_bands[ham_band].start);
+    s_fmt_f(b, sizeof b, s_bands[ham_band].stop);
+    plot_printf(r, sizeof r, "%s - %s MHz", a, b);
+    s_value_card(SC(8), cy, SW - SC(16), chh, "BAND", r, C_WHITE);
+  }
 }
 
 // HOLD: keep the current curve as reference (before / after tuning)
@@ -1189,6 +1416,8 @@ static void ham_hold_toggle(void) {
   s_set_swr_axis();
   for (int i = 0; i < sweep_points; i++) s_shared.hold[i] = s_ymap(s_val_swr(i)) - CH_TOP;
   ham_hold = sweep_points;
+  ham_hold_swr = (uint16_t)(ham_min_swr * 100.0f + 0.5f);
+  ham_hold_idx = ham_min_idx;
 }
 
 static void free_set_center_span(freq_t c, freq_t span);
@@ -1214,7 +1443,7 @@ static void ham_key(uint8_t key, uint8_t rep) {
 }
 
 static uint8_t ham_tap(int x, int y) {
-  if (y < CH_LINE1_Y) return x < SW / 2 ? K_LEFT : K_RIGHT;    // title: change band
+  if (y < HD_H + SC(4)) return x < SW / 2 ? K_LEFT : K_RIGHT;  // header: change band
   return s_tap_default(x, y);
 }
 
@@ -1350,12 +1579,13 @@ static void free_draw(void) {
   if (!fr_valid) plot_printf(value, sizeof value, s_loop ? "loop..." : "...");
   s_draw_chart_frame(title, value);
   s_chart_grid(4, fmt);
+  s_chart_xlabels();
   if (!fr_valid) return;
   s_chart_markers(mid, mk);
   if (tr2) {
     s_trace(tr2, C_WHITE);
-    s_text(CH_LEFT + SC(4), CH_TOP + SC(2), "R", T_SMALL, C_FG);
-    s_text(CH_LEFT + SC(22), CH_TOP + SC(2), "X", T_SMALL, C_WHITE);
+    s_text(CH_LEFT + SC(4), CH_TOP + SC(2), "R", 1, 2, C_FG);
+    s_text(CH_LEFT + SC(18), CH_TOP + SC(2), "X", 1, 2, C_WHITE);
   }
   s_trace(tr, C_FG);
 }
@@ -1433,7 +1663,7 @@ static void free_key(uint8_t key, uint8_t rep) {
 }
 
 static uint8_t free_tap(int x, int y) {
-  if (y < CH_LINE1_Y) {s_freq_edit("Center", fr_center, free_set_center); return K_NONE;}
+  if (y < CH_LINE1_Y) {s_freq_edit("CENTER", fr_center, free_set_center); return K_NONE;}
   return s_tap_default(x, y);
 }
 
@@ -1460,7 +1690,7 @@ S_FREE_SCREEN(s_scr_smith, FV_SMITH, smith_draw)
 //------------------------------------------------------------------------------
 enum {CB_LEN = 0, CB_STUB, CB_IMP};
 enum {CS_IDLE = 0, CS_COARSE, CS_FINE, CS_Z0, CS_DONE, CS_FAIL};
-static uint8_t cb_mode, cb_state;
+static uint8_t cb_mode, cb_state, cb_short;     // cb_short: parallel resonance = shorted end
 static float   cb_fq, cb_z0;
 static freq_t  stub_target = 7100000;
 
@@ -1494,9 +1724,11 @@ static void cb_data(void) {
     case CS_FINE: {
       float m;
       if (i < 0) cb_fq = (getFrequency(0) + getFrequency(n - 1)) / 2;
-      else if (s_val_x(i - 1) > 0)                   // parallel resonance: |Z| maximum
+      else if (s_val_x(i - 1) > 0) {                 // parallel resonance: |Z| maximum
         cb_fq = getFrequency(s_find_max(s_val_z, &m));
-      else {                                         // series resonance: interpolate X = 0
+        cb_short = 1;
+      } else {                                       // series resonance: interpolate X = 0
+        cb_short = 0;
         float x0 = s_val_x(i - 1), x1 = s_val_x(i);
         cb_fq = getFrequency(i - 1) + (getFrequency(i) - getFrequency(i - 1)) * x0 / (x0 - x1);
       }
@@ -1520,38 +1752,50 @@ static void cb_data(void) {
 }
 
 static void cb_draw(void) {
-  static const char * const ttl[] = {"cLen", "StubT", "cImp"};
   char buf[24], f[12];
-  s_title(ttl[cb_mode]);
-  s_fill(0, CH_LINE1_Y, SW, 2, C_WHITE);
-  int y = SC(80), dy = SC(40);
-  s_text_fit(SW / 2, CH_LINE1_Y + SC(6), "cable end open or shorted", 1, 2, SW - SC(8), C_WHITE);
-  if (cb_mode == CB_STUB) {s_fmt_mhz(f, sizeof f, stub_target); sg_line(y, "Target", f); y += dy;}
-  if (cb_state == CS_FAIL) {s_text_c(SW / 2, y + dy, "No resonance", T_MED, C_LOW); return;}
-  if (cb_state == CS_IDLE) {s_text_c(SW / 2, y + dy, "push OK", T_MED, C_FG); return;}
-  if (cb_state != CS_DONE) {s_text_c(SW / 2, y + dy, "Measuring...", T_MED, C_FG); return;}
-  s_fmt_mhz(f, sizeof f, (freq_t)cb_fq);
-  sg_line(y, "Res", f);
-  y += dy;
-  pixel_t c = C_OK;
+  s_title(NULL);
+  if (cb_mode == CB_LEN)  {plot_printf(buf, sizeof buf, "VF %u%%", velocity_factor); s_range_line(buf);}
+  if (cb_mode == CB_STUB) {s_fmt_f(f, sizeof f, stub_target); plot_printf(buf, sizeof buf, "target %s MHz", f); s_range_line(buf);}
+  if (cb_mode == CB_IMP)  s_text_c(SW / 2, HD_H + SC(10), "cable end open or shorted", 1, 1, C_SUB);
+  int y = SC(84);
+  if (cb_state == CS_FAIL) {s_text_c(SW / 2, y, "No resonance", T_SMALL, C_LOW);
+                            s_text_c(SW / 2, y + SC(30), "open or shorted end?", 1, 1, C_SUB); return;}
+  if (cb_state == CS_IDLE) {s_text_c(SW / 2, y, "push MEASURE", T_SMALL, C_FG); return;}
+  if (cb_state != CS_DONE) {s_text_c(SW / 2, y, "Measuring...", T_SMALL, C_FG); return;}
+  static const char * const lbl[] = {"LENGTH", "STUB", "IMPEDANCE"};
+  s_text(SC(10), SC(68), lbl[cb_mode], 1, 1, C_SUB);
+  pixel_t c = C_WHITE;
+  const char *unit = "";
   switch (cb_mode) {
     case CB_LEN:
-      plot_printf(buf, sizeof buf, "%.2fm", velocity_factor * (SPEED_OF_LIGHT / 400.0f) / cb_fq);
-      plot_printf(f, sizeof f, "%u%%", velocity_factor);
-      sg_line(y, "VF", f);
+      plot_printf(buf, sizeof buf, "%.2f", velocity_factor * (SPEED_OF_LIGHT / 400.0f) / cb_fq);
+      unit = "m";
       break;
     case CB_STUB: {
       float dev = cb_fq / stub_target - 1.0f;          // < 0: stub too long
-      if (vna_fabsf(dev) < 0.005f) plot_printf(buf, sizeof buf, "OK");
-      else if (dev < 0) {plot_printf(buf, sizeof buf, "cut %.1f%%", -dev * 100.0f); c = C_FG;}
+      if (vna_fabsf(dev) < 0.005f) {plot_printf(buf, sizeof buf, "OK"); c = C_OK;}
+      else if (dev < 0) {plot_printf(buf, sizeof buf, "cut %.1f%%", -dev * 100.0f); c = C_WARN;}
       else              {plot_printf(buf, sizeof buf, "add %.1f%%",  dev * 100.0f); c = C_LOW;}
       break;
     }
     case CB_IMP:
-      plot_printf(buf, sizeof buf, "%.1f" S_OHM, cb_z0);
+      plot_printf(buf, sizeof buf, "%.1f", cb_z0);
+      unit = S_OHM;
       break;
   }
-  s_text_fit(SW / 2, y + dy, buf, T_HUGE, SW - SC(8), c);
+  int xe = SW / 2 + s_text_w(buf, 4, 5) / 2;
+  if (xe > SW - SC(30)) xe = SW - SC(30);
+  s_text_fit(SW / 2 - SC(10), SC(82), buf, 4, 5, SW - SC(50), c);
+  s_text(xe - SC(6), SC(82) + s_text_h(4, 5) - s_text_h(T_SMALL), unit, T_SMALL, C_SUB);
+  int cw = (SW - SC(16) - SC(6)) / 2, cy = SC(146), ch = SC(44);
+  s_fmt_f(f, sizeof f, (freq_t)cb_fq);
+  plot_printf(buf, sizeof buf, "%s MHz", f);
+  s_value_card(SC(8), cy, cw, ch, "RESONANCE", buf, C_WHITE);
+  s_value_card(SC(8) + cw + SC(6), cy, cw, ch, "CABLE END", cb_short ? "shorted" : "open", C_WHITE);
+  if (cb_mode == CB_LEN) {
+    plot_printf(buf, sizeof buf, "%u%%", velocity_factor);
+    s_value_card(SC(8), cy + ch + SC(6), cw, ch, "VF", buf, C_FG);
+  }
 }
 
 static void stub_set(freq_t f) {stub_target = f; cb_run();}
@@ -1571,7 +1815,7 @@ static void cb_key(uint8_t key, uint8_t rep) {
 }
 
 static uint8_t cb_tap(int x, int y) {
-  if (cb_mode == CB_STUB && y < CH_LINE1_Y) {s_freq_edit("Target", stub_target, stub_set); return K_NONE;}
+  if (cb_mode == CB_STUB && y < CH_LINE1_Y) {s_freq_edit("TARGET", stub_target, stub_set); return K_NONE;}
   return s_tap_default(x, y);
 }
 
@@ -1588,49 +1832,43 @@ S_CABLE_SCREEN(s_scr_cimp, CB_IMP)
 static const uint8_t bd_limits[] = {15, 20, 25, 30};      // SWR limit * 10
 static uint8_t bd_lim = 1;                                  // 2.0
 
-static void bd_line(int y, const char *label, const char *value) {
-  s_text(SC(8), y, label, T_MED, C_WHITE);
-  s_text_r(SW - SC(8), y, value, T_MED, C_FG);
-}
-
 static void bd_draw(void) {
   char buf[24], f[12];
   float lim = bd_limits[bd_lim] / 10.0f;
-  plot_printf(buf, sizeof buf, "Bound %.1f", lim);
+  plot_printf(buf, sizeof buf, "SWR < %.1f", lim);
   s_title(buf);
-  s_fill(0, CH_LINE1_Y, SW, 2, C_WHITE);
   uint32_t khz = (fr_center + 500) / 1000;
   s_fmt_span(f, sizeof f, fr_span / 2);
   plot_printf(buf, sizeof buf, "%u.%03u" G_PM "%s", khz / 1000, khz % 1000, f);
-  s_text_c(SW / 2, CH_LINE1_Y + SC(8), buf, T_MED, C_WHITE);
+  s_range_line(buf);
   s_more_ovr = s_loop ? "STOP" : NULL;
-  if (!fr_valid) {s_text_c(SW / 2, SHB / 2, s_loop ? "loop..." : "...", T_BIG, C_FG); return;}
+  if (!fr_valid) {s_text_c(SW / 2, SHB / 2, s_loop ? "measuring..." : "...", T_SMALL, C_FG); return;}
   int n = sweep_points, lo = fr_min_idx, hi = fr_min_idx;
   bool ok = fr_min_swr <= lim;
   while (ok && lo > 0     && s_val_swr(lo - 1) <= lim) lo--;
   while (ok && hi < n - 1 && s_val_swr(hi + 1) <= lim) hi++;
-  // color bar: whole sweep, green part = SWR below limit, white line = center
-  int by = SC(98), bh = SC(26);
-  s_fill(CH_LEFT, by, CH_RIGHT - CH_LEFT, bh, C_LOW);
+  // bar: whole sweep, green part = SWR below the limit, white line = center
+  int by = SC(70), bh = SC(18);
+  s_rfill(CH_LEFT, by, CH_RIGHT - CH_LEFT, bh, SC(5), C_LOW);
   if (ok) s_fill(s_xmap(lo), by, s_xmap(hi) - s_xmap(lo) + 2, bh, C_OK);
-  s_fill(s_xmap(n / 2), by - SC(4), 2, bh + SC(8), C_WHITE);
-  int y = SC(134), dy = SC(34);
+  s_fill(s_xmap(n / 2) - 1, by - SC(4), SC(3), bh + SC(8), C_WHITE);
+  int cw = (SW - SC(16) - SC(6)) / 2, ch = SC(40), y = SC(104);
   if (!ok) {
     s_fmt_swr(f, sizeof f, fr_min_swr);
-    plot_printf(buf, sizeof buf, "SWR %s", f);
-    s_text_c(SW / 2, y, buf, T_BIG, C_LOW);
-    s_text_c(SW / 2, y + dy, "above limit", T_MED, C_LOW);
+    plot_printf(buf, sizeof buf, "min SWR %s", f);
+    s_text_c(SW / 2, y + SC(10), buf, T_SMALL, C_LOW);
+    s_text_c(SW / 2, y + SC(40), "above the limit", 1, 1, C_SUB);
     return;
   }
-  s_fmt_mhz(f, sizeof f, getFrequency(lo));
-  plot_printf(buf, sizeof buf, "%s%s", lo == 0 ? "<" : "", f);       bd_line(y, "Lo", buf);
-  s_fmt_mhz(f, sizeof f, getFrequency(hi));
-  plot_printf(buf, sizeof buf, "%s%s", hi == n - 1 ? ">" : "", f);   bd_line(y + dy, "Hi", buf);
+  s_fmt_f(f, sizeof f, getFrequency(lo));
+  plot_printf(buf, sizeof buf, "%s%s", lo == 0 ? "<" : "", f);       s_value_card(SC(8), y, cw, ch, "FROM MHz", buf, C_WHITE);
+  s_fmt_f(f, sizeof f, getFrequency(hi));
+  plot_printf(buf, sizeof buf, "%s%s", hi == n - 1 ? ">" : "", f);   s_value_card(SC(14) + cw, y, cw, ch, "TO MHz", buf, C_WHITE);
   s_fmt_span(f, sizeof f, getFrequency(hi) - getFrequency(lo));
-  bd_line(y + 2 * dy, "BW", f);
+  plot_printf(buf, sizeof buf, "%sHz", f);
+  s_value_card(SC(8), y + ch + SC(6), cw, ch, "BANDWIDTH", buf, C_FG);
   s_fmt_swr(f, sizeof f, fr_min_swr);
-  plot_printf(buf, sizeof buf, G_MIN "%s", f);
-  bd_line(y + 3 * dy, "SWR", buf);
+  s_value_card(SC(14) + cw, y + ch + SC(6), cw, ch, "MIN SWR", f, s_swr_col(fr_min_swr));
 }
 
 static void bd_key(uint8_t key, uint8_t rep) {
@@ -1674,7 +1912,7 @@ static void td_data(void) {td_valid = 1; s_dirty = 1;}
 
 static void td_draw(void) {
   char title[20], value[24];
-  plot_printf(title, sizeof title, "TDR %um", td_ranges[td_range]);
+  plot_printf(title, sizeof title, "range %u m " G_DOT " VF %u%%", td_ranges[td_range], velocity_factor);
   int n = sweep_points, pk = 0;
   float m = 0;
   if (td_valid)
@@ -1682,11 +1920,15 @@ static void td_draw(void) {
       float v = s_val_abs(i);
       if (v > m) {m = v; pk = i;}
     }
-  if (td_valid) plot_printf(value, sizeof value, "%.1fm VF%u", td_dist(pk), velocity_factor);
+  if (td_valid) plot_printf(value, sizeof value, "fault at %.1f m", td_dist(pk));
   else          plot_printf(value, sizeof value, s_loop ? "loop..." : "...");
   s_draw_chart_frame(title, value);
   s_set_lin_axis(0.0f, 1.0f);
   s_chart_grid(4, "%.2f");
+  char b[8];
+  s_text(CH_LEFT, CH_BOTTOM + SC(4), "0", 1, 1, C_SUB);
+  plot_printf(b, sizeof b, "%u m", td_ranges[td_range]);
+  s_text_r(CH_RIGHT, CH_BOTTOM + SC(4), b, 1, 1, C_SUB);
   if (!td_valid) return;
   s_chart_markers(-1, pk);
   s_trace(s_val_abs, C_FG);
@@ -1774,7 +2016,7 @@ static void mu_star(int cx, int cy, int r, bool filled, pixel_t c) {
 
 static void mu_draw(void) {
   char buf[24], f[12];
-  s_title("Multi");
+  s_title(NULL);
   s_fill(0, CH_LINE1_Y, SW, 2, C_WHITE);
   if (mu_scanning) {
     int n = mu_scan < S_BANDS_N ? mu_scan : S_BANDS_N - 1;
@@ -1834,12 +2076,15 @@ static const s_screen_t s_scr_multi = {mu_start, mu_draw, mu_key, mu_tap, mu_dat
 //                                Info screen
 //------------------------------------------------------------------------------
 static void info_draw(void) {
-  s_title("EasyVNA XP");
-  s_fill(0, CH_LINE1_Y, SW, 2, C_WHITE);
-  static const char * const t[] = {
-    "Version " XP_VERSION, "Board " BOARD_NAME, "USB protocol " EASYVNA_VERSION, "By OE4JHW", "youtube.com/@AH6UN_OE4JHW", "", "GPL v3",
-  };
-  for (uint32_t i = 0; i < sizeof t / sizeof t[0]; i++) s_text_fit(SW / 2, SC(70) + i * SC(26), t[i], T_SMALL, SW - SC(8), C_FG);
+  s_title(NULL);
+  int xe = s_text_w("EasyVNA ", T_BIG), xw = s_text_w("XP", T_BIG);
+  s_text(SW / 2 - (xe + xw) / 2, HD_H + SC(10), "EasyVNA", T_BIG, C_FG);
+  s_text(SW / 2 - (xe + xw) / 2 + xe, HD_H + SC(10), "XP", T_BIG, C_WHITE);
+  s_value_card(SC(8), SC(92),  SW - SC(16), SC(32), "VERSION", XP_VERSION, C_WHITE);
+  s_value_card(SC(8), SC(130), SW - SC(16), SC(32), "BOARD", BOARD_NAME, C_WHITE);
+  s_value_card(SC(8), SC(168), SW - SC(16), SC(32), "USB PROTOCOL", EASYVNA_VERSION, C_WHITE);
+  s_text_c(SW / 2, SC(212), "by OE4JHW " G_DOT " GPL v3", 1, 1, C_SUB);
+  s_text_c(SW / 2, SC(230), "youtube.com/@AH6UN_OE4JHW", 1, 1, C_SUB);
 }
 static void info_key(uint8_t key, uint8_t rep) {(void)key; if (!rep) s_back();}
 static uint8_t info_tap(int x, int y) {(void)x; (void)y; return K_OK;}
@@ -1863,7 +2108,7 @@ static const s_list_t *ls;
 static uint8_t ls_sel;
 
 #define LS_ROW_H    SC(32)
-#define LS_TOP      (CH_LINE1_Y + SC(6))
+#define LS_TOP      (HD_H + SC(10))
 #define LS_VIS      ((SHB - SC(18) - LS_TOP) / LS_ROW_H)
 
 static int ls_first(void) {
@@ -1874,18 +2119,17 @@ static int ls_first(void) {
 
 static void ls_draw(void) {
   char a[20], b[20];
-  s_title(ls->title);
-  s_fill(0, CH_LINE1_Y, SW, 2, C_WHITE);
+  s_title(ls->parent ? ls->title : NULL);
   int f = ls_first();
   for (int i = f; i < ls->count && i < f + LS_VIS; i++) {
-    int y = LS_TOP + (i - f) * LS_ROW_H;
-    if (i == ls_sel) s_fill(0, y, SW, LS_ROW_H - 2, C_SEL);
+    int y = LS_TOP + (i - f) * LS_ROW_H, h = LS_ROW_H - SC(4);
+    s_card(SC(8), y, SW - SC(16), h, SC(6), C_CARD, i == ls_sel ? C_WHITE : C_CARD, 2);
     ls->label(i, a);
     b[0] = 0;
     ls->value(i, b);
-    int ty = y + (LS_ROW_H - 2 - s_text_h(T_MED)) / 2;
-    int lw = s_text(SC(6), ty, a, T_MED, C_WHITE);
-    s_text_rfit(SW - SC(6), ty, b, T_MED, SW - SC(14) - lw, C_FG);
+    int ty = y + (h - s_text_h(T_SMALL)) / 2;
+    int lw = s_text(SC(16), ty, a, T_SMALL, C_WHITE);
+    s_text_rfit(SW - SC(16), ty, b, T_SMALL, SW - SC(24) - lw, C_FG);
   }
   // scroll marks
   if (f > 0) {                   // more rows above
@@ -1944,33 +2188,48 @@ static uint8_t cw_step;
 
 static void cw_draw(void) {
   char buf[24];
-  s_title("Calib");
-  s_fill(0, CH_LINE1_Y, SW, 2, C_WHITE);
-  s_fmt_range(buf, sizeof buf, STICK_CAL_START, (freq_t)cal_stops[cal_range] * 1000000);
-  s_text_c(SW / 2, CH_LINE1_Y + SC(8), buf, T_MED, C_WHITE);
-  // progress: O S L T
-  int bw = SC(48), bx = SW / 2 - 2 * bw, by = SC(96);
+  s_pill_busy = cw_step > CW_OPEN && cw_step < CW_DONE;
+  s_title(NULL);
+  // steps: done (green), current (accent), open (outline)
+  int g = SC(4), pw = (SW - SC(16) - 3 * g) / 4, py = HD_H + SC(8), ph = SC(22);
   for (int i = 0; i < 4; i++) {
     bool done = i < cw_step && (i != CW_THRU || (cal_status & CALSTAT_THRU));
-    int x = bx + i * bw + SC(3);
-    if (done)           s_fill(x, by, bw - SC(6), SC(34), C_OK);
-    else if (i == cw_step) s_fill(x, by, bw - SC(6), SC(34), C_SEL);
-    s_rect(x, by, bw - SC(6), SC(34), 2, C_FG);
-    char c[2] = {cw_name[i][0], 0};
-    s_text_c(x + (bw - SC(6)) / 2, by + (SC(34) - s_text_h(T_MED)) / 2, c, T_MED, done ? C_BG : C_FG);
+    int px = SC(8) + i * (pw + g);
+    pixel_t tc;
+    if (done)              {s_rfill(px, py, pw, ph, SC(5), C_OKBG); tc = C_OK;}
+    else if (i == cw_step) {s_rfill(px, py, pw, ph, SC(5), C_FG);   tc = C_BG;}
+    else                   {s_card(px, py, pw, ph, SC(5), C_BG, C_SEL, 1); tc = C_SUB;}
+    plot_printf(buf, sizeof buf, done ? "%s" G_CHECK : "%s", cw_name[i]);
+    s_text_fit(px + pw / 2, py + (ph - s_text_h(1, 1)) / 2, buf, 1, 1, pw - SC(4), tc);
   }
-  int y = SC(146);
+  int y = SC(68);
   if (cw_step < CW_DONE) {
-    s_text_c(SW / 2, y, "Connect", T_MED, C_WHITE);
-    s_text_c(SW / 2, y + SC(34), cw_name[cw_step], T_BIG, C_FG);
-    s_text_c(SW / 2, y + SC(82), cw_step == CW_THRU ? "port 1 to port 2" : "to port 1", T_SMALL, C_WHITE);
-    if (cw_step == CW_THRU) s_text_c(SW / 2, y + SC(106), "optional, for S21", 1, 2, C_WHITE);
+    // sketch: NanoVNA, PORT 1, standard
+    static const char * const std[] = {"OPEN", "SHORT", "50 " S_OHM, "THRU"};
+    int bx = SC(26), by = y, bw = SC(56), bh = SC(44);
+    s_card(bx, by, bw, bh, SC(6), C_CARD, C_SEL, 1);
+    s_text_c(bx + bw / 2, by + (bh - s_text_h(1, 1)) / 2, "NanoVNA", 1, 1, C_SUB);
+    s_fill(bx + bw, by + SC(14), SC(16), SC(16), C_SEL);
+    s_text_c(bx + bw + SC(8), by + bh + SC(3), "PORT 1", 1, 1, C_WHITE);
+    s_line(bx + bw + SC(36), by + bh / 2, bx + bw + SC(24), by + bh / 2, SC(2), C_WHITE);
+    s_line(bx + bw + SC(24), by + bh / 2, bx + bw + SC(29), by + bh / 2 - SC(5), SC(2), C_WHITE);
+    s_line(bx + bw + SC(24), by + bh / 2, bx + bw + SC(29), by + bh / 2 + SC(5), SC(2), C_WHITE);
+    s_fill(bx + bw + SC(40), by + SC(12), SC(18), SC(20), C_SUB);
+    s_rfill(bx + bw + SC(58), by + SC(7), SC(48), SC(30), SC(5), C_FG);
+    s_text_fit(bx + bw + SC(82), by + SC(22) - s_text_h(1, 1) / 2, std[cw_step], 1, 1, SC(44), C_BG);
+    plot_printf(buf, sizeof buf, "Connect %s", cw_name[cw_step]);
+    s_text_c(SW / 2, SC(132), buf, T_SMALL, C_WHITE);
+    static const char * const hint[] = {"open standard on PORT 1", "short standard on PORT 1",
+                                         "50 " S_OHM " load on PORT 1", "cable PORT 1 to PORT 2 (S21)"};
+    s_text_c(SW / 2, SC(160), hint[cw_step], 1, 1, C_SUB);
   } else {
-    s_text_c(SW / 2, y, "Calibration", T_MED, C_WHITE);
-    s_text_c(SW / 2, y + SC(34), "saved", T_BIG, C_OK);
-    plot_printf(buf, sizeof buf, "in slot %d", lastsaveid + 1);
-    s_text_c(SW / 2, y + SC(82), buf, T_MED, C_WHITE);
+    s_text_c(SW / 2, y + SC(4), "Calibration", T_SMALL, C_WHITE);
+    s_text_c(SW / 2, y + SC(32), "saved", T_BIG, C_OK);
   }
+  s_fmt_range(buf, sizeof buf, STICK_CAL_START, (freq_t)cal_stops[cal_range] * 1000000);
+  s_value_card(SC(8), SC(184), SW - SC(16), SC(32), "RANGE", buf, C_FG);
+  plot_printf(buf, sizeof buf, cw_step == CW_DONE ? "slot %d" : "slot %d " G_DOT " auto", (lastsaveid < SAVEAREA_MAX ? lastsaveid : 0) + 1);
+  s_value_card(SC(8), SC(222), SW - SC(16), SC(32), cw_step == CW_DONE ? "SAVED IN" : "SAVE TO", buf, C_WHITE);
   s_more_off = cw_step != CW_THRU;                  // SKIP only for Thru
   s_act_ovr = cw_step == CW_DONE ? "DONE" : NULL;
 }
@@ -2235,18 +2494,6 @@ S_LIST_SCREEN(s_scr_dt, dt_list)
 //------------------------------------------------------------------------------
 #define SPLASH_MS     3000
 
-// Ring with center (cx, cy) and radius r, drawn as 64 segments
-static void s_ring(int cx, int cy, int r, int t, pixel_t c) {
-  const float cs = 0.99518473f, sn = 0.09801714f;      // 2 pi / 64
-  float x = r, y = 0;
-  int px = cx + r, py = cy;
-  for (int i = 0; i < 64; i++) {
-    float nx = x * cs - y * sn; y = x * sn + y * cs; x = nx;
-    int sx = cx + (int)x, sy = cy + (int)y;
-    s_line(px, py, sx, sy, t, c);
-    px = sx; py = sy;
-  }
-}
 
 static void splash_draw(void) {
   int xe = s_text_w("EasyVNA ", T_BIG), xw = s_text_w("XP", T_BIG);
@@ -2291,7 +2538,7 @@ static void s_goto(const s_screen_t *scr) {
   if (s_scr == &s_scr_tdr && scr != &s_scr_tdr) props_mode = td_old_mode;
   s_scr = scr;
   s_draw_fn = scr->draw;
-  s_bar_hi = 0; s_act_ovr = s_more_ovr = NULL; s_more_off = 0;
+  s_bar_hi = 0; s_act_ovr = s_more_ovr = NULL; s_more_off = 0; s_pill_busy = 0;
   s_message = NULL;
   if (scr->enter) scr->enter();
   s_dirty = 1;
