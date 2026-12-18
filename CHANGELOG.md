@@ -7,6 +7,28 @@ Manual: [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md)
 
 ---
 
+## EasyVNA XP 0.1.0 – 2026-12-18 (test, NanoVNA-H only)
+
+New edition next to CLASSIC (CLASSIC stays unchanged and keeps its own firmware).
+Build: `EDITION=XP TARGET=F072 make` or `tools/release_xp.sh` → `EasyVNA_XP_H_v0.1.0.bin`.
+- **Tasks instead of pages:** main menu with ANTENNA, CABLE, PARTS, EXPERT, DEVICE; each opens
+  a list of its measurements (two levels, no paging)
+- **Bottom bar on every screen:** BACK | main action | MORE, always in the same place
+  (main menu: OK / ROTATE, lists: OPEN / FAV)
+- **Visible instead of hidden gestures:** FAV button sets the start screen (2 s hold still
+  works), ROTATE button turns the screen; the 5-tap list view is gone
+- **Calibration status:** CAL / NOCAL in the main menu, "CAL?" on a screen when the sweep is
+  outside the calibrated range
+- **Single:** SWR colored by verdict (good / fair / high), colored bar 1.0–3+, RL and Z below;
+  RUN/STOP and PAGE in the bar, page dots
+- **HAM:** measures live; HOLD keeps the curve as dashed reference (before / after);
+  with the antenna length set (Config → Ant. len) the hint says "cut 10cm" / "add 12cm"
+- **Frequency entry:** band keys (IARU R1) below the digits, OK in the bar
+- **Calibration:** MEASURE / SKIP / DONE in the bar
+- USB: `easy` answers `EasyVNA 0.6.3 240 320 XP 0.1.0` (same protocol as CLASSIC 0.6.3,
+  screen mirror and remote control keep working); `ekey more` added
+- Screens on the PC: `tools/xp_sim/build.sh`
+
 ## Website – 2026-12-15
 
 One page at [alpineradiowaves.github.io/EasyVNA](https://alpineradiowaves.github.io/EasyVNA/)

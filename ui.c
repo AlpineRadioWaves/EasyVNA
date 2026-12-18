@@ -3855,5 +3855,9 @@ void ui_init() {
 }
 
 #ifdef __STICK_UI__
-#include "vna_modules/stick_ui.c"
+#ifdef __XP_UI__
+#include "vna_modules/xp_ui.c"   // EasyVNA XP
+#else
+#include "vna_modules/stick_ui.c" // EasyVNA CLASSIC
+#endif
 #endif

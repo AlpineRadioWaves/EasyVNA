@@ -105,6 +105,10 @@ ifeq ($(TARGET),F303)
 else
   PROJECT = H
 endif
+# Edition: CLASSIC (default, vna_modules/stick_ui.c) or XP (vna_modules/xp_ui.c)
+ifeq ($(EDITION),XP)
+  PROJECT := XP_$(PROJECT)
+endif
 
 # Imported source files and paths
 #CHIBIOS = ../ChibiOS-RT
@@ -252,6 +256,9 @@ ifeq ($(TARGET),F303)
  UDEFS = -DARM_MATH_CM4 -DVERSION=\"$(VERSION)\" -DNANOVNA_F303
 else
  UDEFS = -DARM_MATH_CM0 -DVERSION=\"$(VERSION)\" 
+endif
+ifeq ($(EDITION),XP)
+ UDEFS+= -D__XP_UI__
 endif
 #Enable if use RTC and need auto select source LSE or LSI
 UDEFS+= -DVNA_AUTO_SELECT_RTC_SOURCE

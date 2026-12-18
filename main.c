@@ -848,7 +848,13 @@ bool stick_cmd_key(const char *name);
 // Identification for PC software: "EasyVNA <version> <width> <height>" (portrait)
 VNA_SHELL_FUNCTION(cmd_easy) {
   (void)argc; (void)argv;
+#ifdef __XP_UI__
+  // XP: same USB protocol as CLASSIC (version = protocol level), edition appended
+  const char *stick_xp_version(void);
+  shell_printf("EasyVNA %s %d %d XP %s" VNA_SHELL_NEWLINE_STR, stick_version(), LCD_HEIGHT, LCD_WIDTH, stick_xp_version());
+#else
   shell_printf("EasyVNA %s %d %d" VNA_SHELL_NEWLINE_STR, stick_version(), LCD_HEIGHT, LCD_WIDTH);
+#endif
 }
 VNA_SHELL_FUNCTION(cmd_etap) {
   if (argc < 2) {shell_printf("usage: etap x y [ms]" VNA_SHELL_NEWLINE_STR); return;}
