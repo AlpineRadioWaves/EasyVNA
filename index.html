@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EasyVNA</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%23ff8a0a%22/%3E%3Ctext x=%2216%22 y=%2222%22 font-family=%22Arial%22 font-weight=%22bold%22 font-size=%2215%22 text-anchor=%22middle%22%3EEZ%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="site/style.css?v=6">
+<link rel="stylesheet" href="site/style.css?v=7">
 </head>
 <body>
 <header>
@@ -16,6 +16,7 @@
   <nav class="tabs">
     <a href="#home" data-tab="home" data-t="tab_home"></a>
     <a href="#h" data-tab="h" data-t="tab_h"></a>
+    <a href="#xp" data-tab="xp" data-t="tab_xp"></a>
     <a href="#tng" data-tab="tng" data-t="tab_tng"></a>
     <a href="#flasher" data-tab="flasher" data-t="tab_flash"></a>
     <a href="#app" data-tab="app" data-t="tab_app"></a>
@@ -28,14 +29,23 @@
     <h2 data-t="hm_h"></h2>
     <p data-t="hm_intro"></p>
   </div>
-  <div class="grid2">
+  <div class="grid3">
     <div class="card fw">
-      <img src="docs/images/menu_swr.png" alt="EasyVNA H & H4" width="240" height="320">
+      <img src="docs/images/menu_swr.png" alt="EasyVNA Classic" width="240" height="320">
       <div>
-        <h2>EasyVNA H &amp; H4</h2>
+        <h2>EasyVNA Classic</h2>
         <p data-t="hm_h_text"></p>
         <p class="mut" id="hm-version"></p>
         <a class="btn" href="#h" data-t="hm_more"></a>
+      </div>
+    </div>
+    <div class="card fw xp">
+      <img src="docs/images/xp_menu.png" alt="EasyVNA XP" width="240" height="320">
+      <div>
+        <h2>EasyVNA XP</h2>
+        <p data-t="hm_xp_text"></p>
+        <p class="mut" id="hm-xp-version">NanoVNA-H · 0.2.0</p>
+        <a class="btn" href="#xp" data-t="hm_more"></a>
       </div>
     </div>
     <div class="card fw tng">
@@ -65,7 +75,7 @@
   </div>
 </section>
 
-<!-- ======================================================== EasyVNA H & H4 -->
+<!-- ======================================================== EasyVNA Classic (H & H4) -->
 <section id="t-h" class="tab narrow" hidden>
   <div class="hero">
     <div>
@@ -110,6 +120,50 @@
       <li><a href="https://github.com/AlpineRadioWaves/EasyVNA" data-t="ov_l_source"></a></li>
       <li><a href="https://youtube.com/@AH6UN_OE4JHW">YouTube: @AH6UN_OE4JHW</a></li>
     </ul>
+  </div>
+</section>
+
+<!-- ======================================================== EasyVNA XP -->
+<section id="t-xp" class="tab narrow" hidden>
+  <div class="hero">
+    <div>
+      <h2>EasyVNA XP</h2>
+      <p data-t="xp_intro"></p>
+      <p class="buttons">
+        <a class="btn" href="#flasher" id="xp-to-flasher" data-t="xp_wf"></a>
+        <a class="btn ghost" id="xp-dl" href="firmware/EasyVNA_XP_H_v0.2.0.bin" download data-t="xp_dl"></a>
+        <a class="btn ghost" href="https://github.com/AlpineRadioWaves/EasyVNA/blob/main/CHANGELOG.md" data-t="ov_l_changes"></a>
+      </p>
+      <p class="mut" id="xp-version">EasyVNA XP 0.2.0 – EasyVNA_XP_H_v0.2.0.bin</p>
+    </div>
+    <div class="shots">
+      <img src="docs/images/xp_menu.png" alt="EasyVNA XP menu" width="240" height="320">
+      <img src="docs/images/xp_single.png" alt="EasyVNA XP Single" width="240" height="320">
+      <img src="docs/images/xp_ham.png" alt="EasyVNA XP HAM with HOLD" width="240" height="320">
+    </div>
+  </div>
+  <div class="card warn">
+    <h2 data-t="xp_warn_h"></h2>
+    <p data-t="xp_warn"></p>
+  </div>
+  <div class="card">
+    <h2 data-t="ov_feat_h"></h2>
+    <ul class="feat">
+      <li data-t="xp_f1"></li><li data-t="xp_f2"></li><li data-t="xp_f3"></li>
+      <li data-t="xp_f4"></li><li data-t="xp_f5"></li><li data-t="xp_f6"></li>
+    </ul>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h2 data-t="xp_inst_h"></h2>
+      <ol><li data-t="xp_i1"></li><li data-t="xp_i2"></li><li data-t="xp_i3"></li></ol>
+      <p class="mut" data-t="xp_back"></p>
+    </div>
+    <div class="card">
+      <h2 data-t="ov_dev_h"></h2>
+      <p data-t="xp_dev"></p>
+      <img src="docs/images/xp_calib.png" alt="EasyVNA XP calibration" width="120" height="160" class="shot1">
+    </div>
   </div>
 </section>
 
@@ -191,6 +245,7 @@
     <label><input type="radio" name="fw" value="auto" checked> <span data-t="fw_auto"></span></label>
     <label><input type="radio" name="fw" value="H"> <span id="fw-H">NanoVNA-H</span></label>
     <label><input type="radio" name="fw" value="H4"> <span id="fw-H4">NanoVNA-H4</span></label>
+    <label><input type="radio" name="fw" value="XP"> <span id="fw-XP">EasyVNA XP – NanoVNA-H</span></label>
     <label><input type="radio" name="fw" value="file"> <span data-t="fw_file"></span>
       <input type="file" id="file" accept=".bin"></label>
     <p class="mut" id="version"></p>
@@ -330,8 +385,9 @@
 <script src="flasher/dfuse.js?v=2"></script>
 <script src="site/i18n.js?v=2"></script>
 <script src="site/i18n_tng.js?v=35"></script>
-<script src="site/flasher.js?v=2"></script>
+<script src="site/i18n_xp.js?v=1"></script>
+<script src="site/flasher.js?v=3"></script>
 <script src="site/app.js?v=5"></script>
-<script src="site/main.js?v=4"></script>
+<script src="site/main.js?v=5"></script>
 </body>
 </html>

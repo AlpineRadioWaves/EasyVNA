@@ -3,7 +3,7 @@
 let manifest = null;
 
 function flasherApplyLang() {
-  if (manifest) $("version").textContent = t("version", manifest.version);
+  if (manifest) $("version").textContent = t("version", "Classic " + manifest.version + (manifest.files.XP ? " · XP " + manifest.files.XP.version : ""));
   if (manifest && manifest.files.TNG) $("tng-version").textContent = "EasyVNA TNG " + manifest.files.TNG.version + " – " + manifest.files.TNG.file;
 }
 
@@ -17,8 +17,15 @@ async function loadManifest() {
     manifest = await r.json();
     for (const k of ["H", "H4"]) {
       const f = manifest.files[k];
-      $("fw-" + k).textContent = `${f.name} (${f.cpu}) – ${f.file}`;
+      $("fw-" + k).textContent = `EasyVNA Classic – ${f.name} (${f.cpu}) – ${f.file}`;
     }
+    const x = manifest.files.XP;
+    if (x) {
+      $("fw-XP").textContent = `EasyVNA XP – ${x.name} (${x.cpu}) – ${x.file}`;
+      $("xp-dl").href = "firmware/" + x.file;
+      $("xp-version").textContent = `EasyVNA XP ${x.version} – ${x.file}`;
+      $("hm-xp-version").textContent = `${x.name} · ${x.version}`;
+    } else document.querySelector("input[name=fw][value=XP]").parentElement.hidden = true;
   } catch (e) { log("firmware.json: " + e); }
   applyLang();
 }
@@ -57,14 +64,17 @@ async function toIdle(dev) {
   } catch (e) { log("toIdle: " + e); }
 }
 
-async function getFirmware(kind) {
+async function getFirmware(kind) {   // kind: H or H4 (detected)
   const sel = document.querySelector("input[name=fw]:checked").value;
   if (sel === "file") {
     const f = $("file").files[0];
     if (!f) throw new Error(t("e_nofile"));
     return {name: f.name, data: await f.arrayBuffer()};
   }
-  if (sel !== "auto" && sel !== kind)
+  if (sel === "XP") {                       // EasyVNA XP: NanoVNA-H (STM32F072) only so far
+    if (kind !== "H") throw new Error(t("e_xp_h", manifest.files[kind].cpu));
+    kind = "XP";
+  } else if (sel !== "auto" && sel !== kind)
     throw new Error(t("e_mismatch", manifest.files[sel].name, manifest.files[kind].name));
   const file = manifest.files[kind].file;
   status(t("st_load", file));

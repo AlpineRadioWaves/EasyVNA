@@ -113,3 +113,11 @@ footer { text-align: center; color: var(--mut); font-size: 13px; padding: 10px 2
 .topnote b { color: #ffc414; }
 .topnote u { color: #ffc414; white-space: nowrap; }
 .topnote:hover { background: #3a3000; }
+
+/* overview: three firmwares side by side, picture above the text */
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.grid3 .card.fw { flex-direction: column; }
+.grid3 .card.fw img { width: 120px; height: 160px; }
+.grid3 .card.fw.tng img { height: 200px; }
+@media (max-width: 760px) { .grid3 { grid-template-columns: 1fr; } .grid3 .card.fw { flex-direction: row; } }
+.shot1 { width: 120px; height: 160px; border: 3px solid #333; border-radius: 6px; background: #000; }

@@ -11,6 +11,13 @@ and the measuring modes Single, Multi, HAM and Free (more to follow).
 **Download:** firmware in [firmware/](firmware/) ·
 manual as PDF: [English](docs/EasyVNA_MANUAL_v0.6.3.pdf) · [Deutsch](docs/EasyVNA_HANDBUCH_v0.6.3.pdf)
 
+**Editions:** **EasyVNA Classic** (this page, NanoVNA-H and H4) ·
+**EasyVNA XP** – task menu (ANTENNA, CABLE, PARTS, EXPERT, DEVICE), key bar BACK | action | MORE,
+colored verdicts, HAM HOLD and "cut / add cm" hint; NanoVNA-H only so far:
+[`firmware/EasyVNA_XP_H_v0.2.0.bin`](firmware/), source `vna_modules/xp_ui.c`, build `EDITION=XP TARGET=F072 make`
+
+<img src="docs/images/xp_menu.png" width="160"> <img src="docs/images/xp_single.png" width="160"> <img src="docs/images/xp_ham.png" width="160">
+
 **New:** [EasyVNA-TNG](tng/) – LCARS-style firmware for the NanoVNA-F V2 (4.3", 480 × 800) · manual: [English](tng/docs/MANUAL.md) · [Deutsch](tng/docs/HANDBUCH.md)
 
 **Manual:** [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md) · [Release notes](CHANGELOG.md)

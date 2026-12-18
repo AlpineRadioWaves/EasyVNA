@@ -18,6 +18,13 @@
       "cpu": "AT32F403A",
       "name": "NanoVNA-F V2",
       "version": "0.4.9"
+    },
+    "XP": {
+      "file": "EasyVNA_XP_H_v0.2.0.bin",
+      "cpu": "STM32F072",
+      "flash_kb": 128,
+      "name": "NanoVNA-H",
+      "version": "0.2.0"
     }
   }
 }

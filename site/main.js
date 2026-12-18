@@ -11,7 +11,7 @@ function applyLang() {
   const manT = "https://github.com/AlpineRadioWaves/EasyVNA/blob/main/tng/docs/" + (lang === "de" ? "HANDBUCH.md" : "MANUAL.md");
   document.querySelectorAll("a.manual-tng").forEach(a => { a.href = manT; });
   flasherApplyLang();
-  if (manifest) { $("ov-version").textContent = t("version", manifest.version); $("hm-version").textContent = t("version", manifest.version); }
+  if (manifest) { $("ov-version").textContent = t("version", "Classic " + manifest.version); $("hm-version").textContent = t("version", "Classic " + manifest.version); }
 }
 
 LANGS.forEach(l => {
@@ -28,7 +28,7 @@ LANGS.forEach(l => {
 
 function showTab() {
   let tab = (location.hash || "#home").slice(1);
-  const TABS = ["home", "h", "tng", "flasher", "app"];
+  const TABS = ["home", "h", "xp", "tng", "flasher", "app"];
   if (!TABS.includes(tab)) tab = "home";
   for (const s of TABS) $("t-" + s).hidden = s !== tab;
   window.scrollTo(0, 0);
@@ -42,6 +42,10 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) sche
 applyLang();
 flasherInit();
 $("tng-revc-jump").onclick = () => $("tng-revc").scrollIntoView({behavior: "smooth", block: "start"});
+$("xp-to-flasher").onclick = () => {
+  document.querySelector("input[name=dev][value=h]").checked = true; flasherDevice();
+  document.querySelector("input[name=fw][value=XP]").checked = true;
+};
 $("tng-to-flasher").onclick = () => { document.querySelector("input[name=dev][value=tng]").checked = true; flasherDevice(); };
 appInit();
 showTab();

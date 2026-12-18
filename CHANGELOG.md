@@ -7,7 +7,15 @@ Manual: [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md)
 
 ---
 
-## EasyVNA XP 0.2.0 – 2026-12-18 (test, NanoVNA-H only)
+## Website – 2026-12-18
+
+- Tab "EasyVNA H & H4" is now called **EasyVNA Classic**; new tab **EasyVNA XP** next to it
+  (description, screenshots, download, install in the Web Flasher)
+- Overview shows the three editions Classic, XP and TNG
+- Web Flasher: new choice "EasyVNA XP – NanoVNA-H"; it refuses a NanoVNA-H4 (STM32F303)
+  for XP. "Automatic" still installs EasyVNA Classic.
+
+## EasyVNA XP 0.2.0 – 2026-12-18 (NanoVNA-H, tested on the device)
 
 Look of the XP mockup ("EasyVNA XP · NanoVNA-H"):
 - Dark cards with rounded corners, accent color for actions, white values, green / yellow /
