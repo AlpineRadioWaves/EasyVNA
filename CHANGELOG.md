@@ -7,6 +7,13 @@ Manual: [English](docs/MANUAL.md) · [Deutsch](docs/HANDBUCH.md)
 
 ---
 
+## EasyVNA XP 0.2.0 for the NanoVNA-H4 – 2026-12-18 (not yet tested on a device)
+
+- `EasyVNA_XP_H4_v0.2.0.bin` (STM32F303), same code as the NanoVNA-H version; screens checked in
+  the PC simulator at 320 × 480. `tools/release_xp.sh` builds both.
+- Website: XP tab with downloads for H and H4; the Web Flasher's "EasyVNA XP" choice picks the
+  file for H or H4 by the processor.
+
 ## Website – 2026-12-18
 
 - Tab "EasyVNA H & H4" is now called **EasyVNA Classic**; new tab **EasyVNA XP** next to it

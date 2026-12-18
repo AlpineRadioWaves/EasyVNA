@@ -25,6 +25,13 @@
       "flash_kb": 128,
       "name": "NanoVNA-H",
       "version": "0.2.0"
+    },
+    "XP_H4": {
+      "file": "EasyVNA_XP_H4_v0.2.0.bin",
+      "cpu": "STM32F303",
+      "flash_kb": 256,
+      "name": "NanoVNA-H4",
+      "version": "0.2.0"
     }
   }
 }

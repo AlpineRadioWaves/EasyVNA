@@ -44,7 +44,7 @@
       <div>
         <h2>EasyVNA XP</h2>
         <p data-t="hm_xp_text"></p>
-        <p class="mut" id="hm-xp-version">NanoVNA-H · 0.2.0</p>
+        <p class="mut" id="hm-xp-version">NanoVNA-H &amp; H4 · 0.2.0</p>
         <a class="btn" href="#xp" data-t="hm_more"></a>
       </div>
     </div>
@@ -131,7 +131,8 @@
       <p data-t="xp_intro"></p>
       <p class="buttons">
         <a class="btn" href="#flasher" id="xp-to-flasher" data-t="xp_wf"></a>
-        <a class="btn ghost" id="xp-dl" href="firmware/EasyVNA_XP_H_v0.2.0.bin" download data-t="xp_dl"></a>
+        <a class="btn ghost" id="xp-dl" href="firmware/EasyVNA_XP_H_v0.2.0.bin" download>NanoVNA-H (.bin)</a>
+        <a class="btn ghost" id="xp-dl-h4" href="firmware/EasyVNA_XP_H4_v0.2.0.bin" download>NanoVNA-H4 (.bin)</a>
         <a class="btn ghost" href="https://github.com/AlpineRadioWaves/EasyVNA/blob/main/CHANGELOG.md" data-t="ov_l_changes"></a>
       </p>
       <p class="mut" id="xp-version">EasyVNA XP 0.2.0 – EasyVNA_XP_H_v0.2.0.bin</p>
@@ -245,7 +246,7 @@
     <label><input type="radio" name="fw" value="auto" checked> <span data-t="fw_auto"></span></label>
     <label><input type="radio" name="fw" value="H"> <span id="fw-H">NanoVNA-H</span></label>
     <label><input type="radio" name="fw" value="H4"> <span id="fw-H4">NanoVNA-H4</span></label>
-    <label><input type="radio" name="fw" value="XP"> <span id="fw-XP">EasyVNA XP – NanoVNA-H</span></label>
+    <label><input type="radio" name="fw" value="XP"> <span id="fw-XP">EasyVNA XP</span></label>
     <label><input type="radio" name="fw" value="file"> <span data-t="fw_file"></span>
       <input type="file" id="file" accept=".bin"></label>
     <p class="mut" id="version"></p>
@@ -385,8 +386,8 @@
 <script src="flasher/dfuse.js?v=2"></script>
 <script src="site/i18n.js?v=2"></script>
 <script src="site/i18n_tng.js?v=35"></script>
-<script src="site/i18n_xp.js?v=1"></script>
-<script src="site/flasher.js?v=3"></script>
+<script src="site/i18n_xp.js?v=2"></script>
+<script src="site/flasher.js?v=5"></script>
 <script src="site/app.js?v=5"></script>
 <script src="site/main.js?v=5"></script>
 </body>

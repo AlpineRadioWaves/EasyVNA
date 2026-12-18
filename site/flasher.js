@@ -3,6 +3,8 @@
 let manifest = null;
 
 function flasherApplyLang() {
+  const x = manifest && manifest.files.XP, x4 = manifest && manifest.files.XP_H4;
+  if (x) $("fw-XP").textContent = `EasyVNA XP – ${t("fw_xp_auto")} – ${x.file}` + (x4 ? ` / ${x4.file}` : "");
   if (manifest) $("version").textContent = t("version", "Classic " + manifest.version + (manifest.files.XP ? " · XP " + manifest.files.XP.version : ""));
   if (manifest && manifest.files.TNG) $("tng-version").textContent = "EasyVNA TNG " + manifest.files.TNG.version + " – " + manifest.files.TNG.file;
 }
@@ -19,12 +21,12 @@ async function loadManifest() {
       const f = manifest.files[k];
       $("fw-" + k).textContent = `EasyVNA Classic – ${f.name} (${f.cpu}) – ${f.file}`;
     }
-    const x = manifest.files.XP;
+    const x = manifest.files.XP, x4 = manifest.files.XP_H4;
     if (x) {
-      $("fw-XP").textContent = `EasyVNA XP – ${x.name} (${x.cpu}) – ${x.file}`;
       $("xp-dl").href = "firmware/" + x.file;
-      $("xp-version").textContent = `EasyVNA XP ${x.version} – ${x.file}`;
-      $("hm-xp-version").textContent = `${x.name} · ${x.version}`;
+      $("xp-version").textContent = `EasyVNA XP ${x.version} – ${x.file}` + (x4 ? `, ${x4.file}` : "");
+      $("hm-xp-version").textContent = (x4 ? "NanoVNA-H & H4" : x.name) + ` · ${x.version}`;
+      if (x4) $("xp-dl-h4").href = "firmware/" + x4.file; else $("xp-dl-h4").hidden = true;
     } else document.querySelector("input[name=fw][value=XP]").parentElement.hidden = true;
   } catch (e) { log("firmware.json: " + e); }
   applyLang();
@@ -71,9 +73,10 @@ async function getFirmware(kind) {   // kind: H or H4 (detected)
     if (!f) throw new Error(t("e_nofile"));
     return {name: f.name, data: await f.arrayBuffer()};
   }
-  if (sel === "XP") {                       // EasyVNA XP: NanoVNA-H (STM32F072) only so far
-    if (kind !== "H") throw new Error(t("e_xp_h", manifest.files[kind].cpu));
-    kind = "XP";
+  if (sel === "XP") {                       // EasyVNA XP: file by the processor
+    const k = kind === "H4" ? "XP_H4" : "XP";
+    if (!manifest.files[k]) throw new Error(t("e_xp_h", manifest.files[kind].cpu));
+    kind = k;
   } else if (sel !== "auto" && sel !== kind)
     throw new Error(t("e_mismatch", manifest.files[sel].name, manifest.files[kind].name));
   const file = manifest.files[kind].file;
