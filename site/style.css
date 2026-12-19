@@ -121,3 +121,9 @@ footer { text-align: center; color: var(--mut); font-size: 13px; padding: 10px 2
 .grid3 .card.fw.tng img { height: 200px; }
 @media (max-width: 760px) { .grid3 { grid-template-columns: 1fr; } .grid3 .card.fw { flex-direction: row; } }
 .shot1 { width: 120px; height: 160px; border: 3px solid #333; border-radius: 6px; background: #000; }
+
+/* other projects (as on the EasySA and EasyDV sites) */
+.tabs .tab-right { margin-left: auto; }
+.pr-shots { display: flex; gap: 10px; align-items: flex-start; height: 190px; margin: 12px 0; }
+.pr-shots img { max-height: 100%; width: auto; max-width: 100%; min-width: 0; object-fit: contain; object-position: top left; border-radius: 6px; }
+@media (max-width: 700px) { .tabs .tab-right { margin-left: 0; } .pr-shots { height: auto; } }

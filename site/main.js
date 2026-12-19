@@ -28,7 +28,7 @@ LANGS.forEach(l => {
 
 function showTab() {
   let tab = (location.hash || "#home").slice(1);
-  const TABS = ["home", "h", "xp", "tng", "flasher", "app"];
+  const TABS = ["home", "h", "xp", "tng", "flasher", "app", "projects"];
   if (!TABS.includes(tab)) tab = "home";
   for (const s of TABS) $("t-" + s).hidden = s !== tab;
   window.scrollTo(0, 0);

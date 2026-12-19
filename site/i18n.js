@@ -538,6 +538,20 @@ const SITE = {
 };
 for (const l in SITE) Object.assign(TXT[l], SITE[l]);
 
+// The other projects: the tab on the right (the same on the EasySA, EasyVNA and EasyDV sites)
+const PROJ = {
+  de: {"tab_projects": "Projekte", "pr_lead": "Weitere freie Firmware von OE4JHW.", "pr_sa": "Firmware für die Spektrumanalysatoren tinySA Ultra und den kleinen tinySA (EasySA Lite): Aufgabe wählen und große Werte mit einer klaren Bewertung ablesen. Mit Web Flasher und Web App.", "pr_dv": "Multimode-Firmware für das Funkgerät Baofeng DM-32UV: DMR, D-STAR, FM, M17, NXDN, P25 und YSF ohne Programmieren, mit Web Flasher."},
+  en: {"tab_projects": "Projects", "pr_lead": "More free firmware by OE4JHW.", "pr_sa": "Firmware for the tinySA Ultra and the small tinySA spectrum analyzers (EasySA Lite): pick a task and read big numbers with a clear verdict. With web flasher and web app.", "pr_dv": "Multimode firmware for the Baofeng DM-32UV radio: DMR, D-STAR, FM, M17, NXDN, P25 and YSF without programming, with web flasher."},
+  fr: {"tab_projects": "Projets", "pr_lead": "Autres firmwares libres d'OE4JHW.", "pr_sa": "Firmware pour les analyseurs de spectre tinySA Ultra et petit tinySA (EasySA Lite) : choisir une tâche et lire de grandes valeurs avec un verdict clair. Avec Web Flasher et Web App.", "pr_dv": "Firmware multimode pour la radio Baofeng DM-32UV : DMR, D-STAR, FM, M17, NXDN, P25 et YSF sans programmation, avec Web Flasher."},
+  es: {"tab_projects": "Proyectos", "pr_lead": "Más firmware libre de OE4JHW.", "pr_sa": "Firmware para los analizadores de espectro tinySA Ultra y tinySA pequeño (EasySA Lite): elige una tarea y lee valores grandes con un veredicto claro. Con Web Flasher y Web App.", "pr_dv": "Firmware multimodo para la radio Baofeng DM-32UV: DMR, D-STAR, FM, M17, NXDN, P25 y YSF sin programación, con Web Flasher."},
+  pt: {"tab_projects": "Projetos", "pr_lead": "Mais firmware livre de OE4JHW.", "pr_sa": "Firmware para os analisadores de espetro tinySA Ultra e tinySA pequeno (EasySA Lite): escolher uma tarefa e ler valores grandes com um veredicto claro. Com Web Flasher e Web App.", "pr_dv": "Firmware multimodo para o rádio Baofeng DM-32UV: DMR, D-STAR, FM, M17, NXDN, P25 e YSF sem programação, com Web Flasher."},
+  ru: {"tab_projects": "Проекты", "pr_lead": "Другие свободные прошивки от OE4JHW.", "pr_sa": "Прошивка для анализаторов спектра tinySA Ultra и маленького tinySA (EasySA Lite): выберите задачу и читайте крупные значения с ясной оценкой. С веб-прошивальщиком и веб-приложением.", "pr_dv": "Многорежимная прошивка для радиостанции Baofeng DM-32UV: DMR, D-STAR, FM, M17, NXDN, P25 и YSF без программирования, с веб-прошивальщиком."},
+  zh: {"tab_projects": "项目", "pr_lead": "OE4JHW 的其他自由固件。", "pr_sa": "适用于频谱仪 tinySA Ultra 和小 tinySA（EasySA Lite）的固件：选择任务，以大字读取数值并得到明确的评价。带网页刷机和网页应用。", "pr_dv": "适用于宝锋 DM-32UV 电台的多模式固件：DMR、D-STAR、FM、M17、NXDN、P25 和 YSF，无需写频，带网页刷机。"},
+  ja: {"tab_projects": "プロジェクト", "pr_lead": "OE4JHW のその他のフリーファームウェア。", "pr_sa": "スペクトラムアナライザー tinySA Ultra と小型 tinySA（EasySA Lite）用ファームウェア。作業を選ぶだけで、大きな数値と明快な判定を表示します。Web Flasher と Web App 付き。", "pr_dv": "無線機 Baofeng DM-32UV 用のマルチモードファームウェア。DMR、D-STAR、FM、M17、NXDN、P25、YSF をプログラミングなしで使えます。Web Flasher 付き。"},
+  ko: {"tab_projects": "프로젝트", "pr_lead": "OE4JHW의 다른 자유 펌웨어.", "pr_sa": "스펙트럼 분석기 tinySA Ultra와 작은 tinySA(EasySA Lite)용 펌웨어: 작업을 고르면 큰 숫자와 명확한 판정을 보여 줍니다. Web Flasher와 Web App을 제공합니다.", "pr_dv": "무전기 Baofeng DM-32UV용 멀티모드 펌웨어: DMR, D-STAR, FM, M17, NXDN, P25, YSF를 프로그래밍 없이 사용하며 Web Flasher를 제공합니다."},
+};
+for (const l in PROJ) Object.assign(TXT[l], PROJ[l]);
+
 const LANGS = ["de", "en", "fr", "es", "pt", "ru", "zh", "ja", "ko"];
 function startLang() {
   try { const l = localStorage.getItem("easyvna-lang"); if (LANGS.includes(l)) return l; } catch (e) {}
